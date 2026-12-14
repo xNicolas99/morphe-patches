@@ -1,5 +1,12 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.2 (14. Dezember 2026)
+
+- 121.544 deutsche und 115.272 englische Wortformen, 23.879 Kontexte für das nächste Wort, Sprachschätzung und Vorschläge für einfache Tippfehler.
+- Vier neue, getrennt wählbare Schalter für Autokorrektur mit Rückgängig-Funktion, persönliche Wörter, ein direktes Offline-Mikrofon und Einfügen des aktuellen Bild-Clips.
+- Ed25519-Signatur der veröffentlichten MPP und Manipulationsprüfung mit dem Morphe-Patcher. Die Remote-Quelladresse bleibt unverändert.
+- Keine Freigabe für echte Geräte. Original-APK, Samsung-Leiste und native Sprachmodelle sind weiterhin ungeprüft.
+
 ## 2.11.0-dev.1 (14. Dezember 2026)
 
 Experimentelle Vorschau auf Basis von 2.10.4. Eine Freigabe für echte Geräte steht aus.

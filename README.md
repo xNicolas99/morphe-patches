@@ -1,6 +1,6 @@
 # Nicolas Keyboard Patches
 
-Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.1 ist eine Testversion.** Die echte Samsung-APK und HyperOS sind noch nicht verifiziert. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
+Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.2 ist eine Testversion.** Die echte Samsung-APK und HyperOS sind noch nicht verifiziert. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
 
 ## Patch-Quelle einrichten
 
@@ -10,23 +10,39 @@ Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/m
    https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
    ```
 
-2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.1**, enthält 32 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
-3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.1.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die Vorschau hat keine separate Bundle-Signatur. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
+2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.2**, enthält 36 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
+3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.2.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
 4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
 5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
 
 ## Deutsch und Englisch auf HyperOS
 
-Für den Samsung-Download die Internetberechtigung erhalten. **Hide predictive text download prompt**, **Use bundled typing layouts**, **Stop remote updates**, **Always incognito** und **Local word completion** zunächst ausgeschaltet lassen. Für den Alltag **Disable telemetry** und **No GIF tracking** ergänzen, bei Bedarf **No contacts access**. Die Icons in der Sprachverwaltung beweisen keine funktionierende Vorhersage.
+Für den ersten Test der lokalen Funktionen in der Patch-Auswahl nur diese vier Optionen einschalten.
 
-Für lokale Vorschläge die APK neu mit **Local word completion** bauen. Falls DE/EN nicht auswählbar sind, zusätzlich **Use bundled typing layouts** testen. Ab zwei Buchstaben lassen sich Wortenden antippen. Die Listen unterstützen keine automatische Korrektur oder Personalisierung. Für rein lokalen Betrieb zusätzlich **Remove internet permission** wählen. Das blockiert auch direkte Online-Downloads der App. Optional ergänzt **On-device dictation for selected text** das Textauswahlmenü um **Offline dictation**.
+- **Enable non-One UI ROM support**
+- **Disable telemetry**
+- **No GIF tracking**
+- **Local word completion**
 
-[Kompatibilität aller 32 Schalter](PATCH_COMPATIBILITY.md) · [Testplan für Xiaomi](TESTING.md) · [Einschränkungen](KNOWN_LIMITATIONS.md) · [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) · [Audit](FINDINGS.md) · [Umsetzung](IMPLEMENTATION_PLAN.md) · [Änderungen](CHANGELOG.md)
+Bei freiem Paketnamen die Samsung-Namen behalten. Für reguläre Samsung-Downloads Internet erlauben und **Use bundled typing layouts**, **Hide predictive text download prompt**, **Stop remote updates** sowie **Always incognito** ausgeschaltet lassen. Für einen reinen Samsung-Vergleich auch **Local word completion** und alle zugehörigen Extras deaktivieren. Nur wenn DE/EN sonst nicht auswählbar sind, den Layoutschalter getrennt testen.
+
+Die lokale Funktion enthält 121.544 deutsche und 115.272 englische Wortformen. Sie schlägt nach einem Leerzeichen anhand von bis zu zwei vorangegangenen Wörtern ein nächstes Wort vor. Die Sprachauswahl ist eine Schätzung. „Ich gehe heute “ kann „Abend“ liefern. Die Vorschläge werden in einer zusätzlichen Android-Leiste angezeigt. Die Samsung-Engine und die Originalleiste bleiben eigenständig.
+
+| Weitere Option | Ausprobieren |
+|---|---|
+| Local autocorrect | Ab Android 14 „Tastaur“ oder „HAllo“ im normalen Textfeld tippen und mit einem Leerzeichen abschließen. Für ausgewählte eindeutige Treffer erscheint nach dem Ersetzen eine Schaltfläche ↶ zum Rückgängigmachen. |
+| Personal local dictionary | Ein unbekanntes Wort mit **+** speichern und später mit **−** entfernen. Nur ausdrücklich gespeicherte Wörter werden behalten. Nicht mit Always incognito kombinieren. |
+| On-device keyboard microphone | Mikrofon in der Zusatzleiste antippen, ggf. in den App-Einstellungen freigeben, Sprache auswählen und die Vorschau bestätigen. Lokaler Android-Erkennungsdienst mit Offline-Sprachpaket erforderlich. |
+| Paste clipboard images | Ein Bild oder einen Screenshot **kopieren** und im bildfähigen Editor auf das Bildsymbol tippen. Nur als Datei gespeicherte Screenshots werden nicht überwacht. |
+
+Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zusätzlich **Remove internet permission** wählen. Andere Systemdienste behalten ihre eigenen Zugriffsrechte. Die ältere Aktion **On-device dictation for selected text** bleibt separat verfügbar.
+
+[Kompatibilität aller 36 Schalter](PATCH_COMPATIBILITY.md) · [Testplan für Xiaomi](TESTING.md) · [Einschränkungen](KNOWN_LIMITATIONS.md) · [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) · [Audit](FINDINGS.md) · [Umsetzung](IMPLEMENTATION_PLAN.md) · [Änderungen](CHANGELOG.md)
 
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.1**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;272 patches total
+> **v2.11.0-dev.2**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;276 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -334,7 +350,7 @@ Für lokale Vorschläge die APK neu mit **Local word completion** bauen. Falls D
 </details>
 
 <details>
-<summary>📱 Samsung Apps&nbsp;&nbsp;•&nbsp;&nbsp;32 apps&nbsp;&nbsp;•&nbsp;&nbsp;108 patches</summary>
+<summary>📱 Samsung Apps&nbsp;&nbsp;•&nbsp;&nbsp;32 apps&nbsp;&nbsp;•&nbsp;&nbsp;112 patches</summary>
 <br>
 <blockquote>
 
@@ -530,7 +546,7 @@ Für lokale Vorschläge die APK neu mit **Local word completion** bauen. Falls D
 </details>
 
 <details>
-<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;•&nbsp;&nbsp;13 patches</summary>
+<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;•&nbsp;&nbsp;17 patches</summary>
 <br>
 
 **Supported version(s):** 5.9.40.75, 5.9.40.48, 5.9.40.12, 5.9.40.11, 5.9.40.6, 5.9.30.97, 5.9.30.95, 5.9.30.90
@@ -544,8 +560,12 @@ Für lokale Vorschläge die APK neu mit **Local word completion** bauen. Falls D
 | [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics, crash reports and typed-text collection. |  |
 | [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Keyboard usable on non-One UI ROMs. |  |
 | [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
-| [Local word completion](#local-word-completion) | Experimental German and English prefix suggestions in Android's candidate row. Tap to complete. No Samsung models, learning or automatic replacements. |  |
+| [Local autocorrect](#local-autocorrect) | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |
+| [Local word completion](#local-word-completion) | Suggests German and English completions, spelling fixes and next words offline. Tap to accept. |  |
 | [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |
+| [On-device keyboard microphone](#on-device-keyboard-microphone) | Adds a keyboard microphone for offline German or US English dictation with confirmation. Requires a local speech service and microphone access. |  |
+| [Paste clipboard images](#paste-clipboard-images) | Offers the current image clip, including copied screenshots, in compatible editors. Tap to paste. No image history or gallery access. |  |
+| [Personal local dictionary](#personal-local-dictionary) | Tap + to save individual words on this device or − to remove them. Includes Local word completion. Incompatible with Always incognito. |  |
 | [Remove internet permission](#remove-internet-permission) | Keeps the keyboard offline. GIFs, stickers, translation, AI tools and language downloads stop working. |  |
 | [Show GIFs in every region](#show-gifs-in-every-region) | Shows the GIF board where the phone's region turns it off. |  |
 | [Stop remote updates](#stop-remote-updates) | Ignores keyboard policies pushed from Samsung's servers. |  |
@@ -1373,4 +1393,4 @@ Der [reproduzierbare Build](TESTING.md) verwendet öffentlich beziehbare Werkzeu
 
 ## Lizenz
 
-[GPLv3](LICENSE) mit [NOTICE](NOTICE). Der Fork ist ein eigenständiges Projekt. Markennamen bezeichnen die jeweiligen Apps und Plattformen. Die [deutschen und englischen Wortlisten](patches/src/main/resources/samsungkeyboard/words/NOTICE.txt) beruhen auf CC0-Texten von Mozilla Common Voice. Die Quelle verteilt weder Honeyboard-APKs noch Samsung-Sprachmodelle.
+[GPLv3](LICENSE) mit [NOTICE](NOTICE). Der Fork ist ein eigenständiges Projekt. Markennamen bezeichnen die jeweiligen Apps und Plattformen. Die [deutschen und englischen Wortlisten](patches/src/main/resources/samsungkeyboard/words/NOTICE.txt) nutzen Mozilla Common Voice (CC0), igerman98 (GPLv3) und SCOWL mit den beiliegenden Lizenzhinweisen. Die Quelle verteilt weder Honeyboard-APKs noch Samsung-Sprachmodelle.

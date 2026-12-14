@@ -1,5 +1,9 @@
 # Umsetzung und nächste Prüfschritte
 
+## Stand der zweiten Vorschau
+
+Die Erweiterungen in dev.2 betreffen nur die Tastatur und die Bereitstellung des Bundles. Die lokale Vorhersage berücksichtigt zwei Vorgängerwörter. Autokorrektur, persönliches Wörterbuch, ein direktes Mikrofon und das Einfügen kopierter Bilder sind einzeln wählbar. Die MPP ist signiert. Vor einer tieferen Integration in Samsungs eigene Leiste oder einer automatischen Bildhistorie sind die Prüfungen unten weiter erforderlich.
+
 ## Erledigter Entwicklungsumfang
 
 | Schritt | Entscheidung | Prüfkriterium |
