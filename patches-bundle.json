@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-14T19:33:13",
+  "description": "Honeyboard preview. Offline German/English typing, optional autocorrection and personal words, keyboard microphone and image clips. Experimental. Phone testing pending.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/0e381438745e02369887245c4fd0b061a81ad2ac/patches-2.11.0-dev.2.mpp",
+  "version": "2.11.0-dev.2",
+  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
+  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
+}
