@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.Process;
 import android.util.Log;
 
@@ -24,7 +25,8 @@ public final class LocalClipboard extends SemClipboardManager {
     private static LocalClipboard instance;
 
     private final Context context;
-    private String last;
+    private boolean listening;
+    private long lastTimestamp;
 
     private LocalClipboard(Context context) {
         this.context = context;
@@ -33,9 +35,11 @@ public final class LocalClipboard extends SemClipboardManager {
     /** The one stand-in for the process; the first call starts listening to the phone's clipboard. */
     static synchronized LocalClipboard get(Context context) {
         if (instance == null) {
-            instance = new LocalClipboard(context.getApplicationContext() != null ? context.getApplicationContext() : context);
-            instance.listen();
+            Context app = context.getApplicationContext();
+            instance = new LocalClipboard(app != null ? app : context);
         }
+        // A service lookup or registration can fail during startup. Retry on the next lookup.
+        if (!instance.listening) instance.listen();
         return instance;
     }
 
@@ -49,8 +53,9 @@ public final class LocalClipboard extends SemClipboardManager {
             ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
             if (clipboard == null) return;
             clipboard.addPrimaryClipChangedListener(() -> add(clipboard));
+            listening = true;
         } catch (RuntimeException e) {
-            Log.w(TAG, "clipboard: not listening", e);
+            Log.w(TAG, "clipboard: not listening");
         }
     }
 
@@ -68,29 +73,29 @@ public final class LocalClipboard extends SemClipboardManager {
             ClipData.Item item = clip.getItemAt(0);
             CharSequence text = item.getText();
             if (text == null || text.length() == 0) return;
-            String plain = text.toString();
-            if (plain.equals(last)) return;
-            last = plain;
+            // Android can notify twice for one clip, e.g. after classification. Keep only the
+            // system timestamp, so a new copy of the same text can be restored after deletion.
+            long timestamp = description != null ? description.getTimestamp() : 0;
+            if (timestamp > 0 && timestamp == lastTimestamp) return;
 
-            StringBuilder types = new StringBuilder();
-            if (description != null) {
-                for (int i = 0; i < description.getMimeTypeCount(); i++) {
-                    if (types.length() > 0) types.append(',');
-                    types.append(description.getMimeType(i));
-                }
-            }
+            // The description covers every item. Only advertise the formats we actually store.
+            String html = item.getHtmlText();
             ContentValues values = new ContentValues();
             values.put("time_stamp", System.currentTimeMillis());
             values.put("caller_app_uid", Process.myUid());
             values.put("user_id", Process.myUserHandle().hashCode());
             values.put("clip_label", description != null && description.getLabel() != null ? description.getLabel().toString() : "");
-            values.put("clip_mimetypes", types.length() > 0 ? types.toString() : ClipDescription.MIMETYPE_TEXT_PLAIN);
-            values.put("clip_text", plain);
-            if (item.getHtmlText() != null) values.put("clip_html", item.getHtmlText());
-            context.getContentResolver().insert(
+            values.put("clip_mimetypes", html == null ? ClipDescription.MIMETYPE_TEXT_PLAIN
+                    : ClipDescription.MIMETYPE_TEXT_HTML + "," + ClipDescription.MIMETYPE_TEXT_PLAIN);
+            values.put("clip_text", text.toString());
+            if (html != null) values.put("clip_html", html);
+            Uri inserted = context.getContentResolver().insert(
                     Uri.parse("content://" + context.getPackageName() + ".provider.RichcontentProvider/clipboard"), values);
+            if (inserted != null) lastTimestamp = timestamp;
+            else Log.w(TAG, "clipboard: insert returned no URI");
         } catch (RuntimeException e) {
-            Log.w(TAG, "clipboard: copy not kept", e);
+            // A provider exception may contain the inserted values.
+            Log.w(TAG, "clipboard: copy not kept");
         }
     }
 
@@ -100,13 +105,14 @@ public final class LocalClipboard extends SemClipboardManager {
      */
     public static boolean isSelfPackage(String caller) {
         String own = android.app.Application.getProcessName();
-        if (own == null || caller == null) return false;
+        if (own == null || caller == null || Binder.getCallingUid() != Process.myUid()) return false;
         int colon = own.indexOf(':');
         return caller.equals(colon >= 0 ? own.substring(0, colon) : own);
     }
 
     /** The keyboard's providers trust only Samsung's signature; its own calls (this class's) come from itself. */
     public static boolean isSelf(Context context, String caller) {
-        return context != null && caller != null && caller.equals(context.getPackageName());
+        return context != null && caller != null && Binder.getCallingUid() == Process.myUid()
+                && caller.equals(context.getPackageName());
     }
 }
