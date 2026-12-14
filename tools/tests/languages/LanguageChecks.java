@@ -53,9 +53,15 @@ public final class LanguageChecks {
         Running next = new Running();
         Job job = new Job() {};
         Downloads.downloads(old, "end");
+        Build.MANUFACTURER = "SamSUNG";
+        SharedPreferences prefs = new SharedPreferences();
+        assert Languages.waiting(prefs, WAITING, null).equals("stored-" + WAITING);
         Downloads.answer(CODE);  // An update check may run independently of a download.
         Handler.drain();
         assert Toast.messages.size() == 1 && Toast.messages.get(0).contains("1004");
+        assert Languages.waiting(prefs, WAITING, null).equals("stored-" + WAITING);
+        assert prefs.reads == 2;
+        Build.MANUFACTURER = "Xiaomi";
         assert old.calls == 0;
         SystemClock.now += 5000;
         Downloads.failed(job, 42);
@@ -101,9 +107,7 @@ public final class LanguageChecks {
         assert Languages.waiting(prefs, WAITING, "fallback").equals("fallback");
         assert prefs.reads == 0;
         assert Languages.waiting(prefs, "other", null).equals("stored-other");
-        Build.MANUFACTURER = "SamSUNG";
-        assert Languages.waiting(prefs, WAITING, null).equals("stored-" + WAITING);
-        assert prefs.reads == 2;
+        assert prefs.reads == 1;
     }
 
     public static void main(String[] args) {
