@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.5 (14. Dezember 2026)
+
+- **Emoji 17 picker** folgt den Aufrufen der Samsung-Tabellen. Zusätzliche Versionsnamen und eine abweichende Zahl an Rückgabestellen verhindern die Erkennung nicht mehr.
+- Fehlt ein eindeutiger Treffer, bleibt die Emoji-Auswahl unverändert. Morphe kann die übrigen Patches anwenden. Das [Patchprotokoll](TESTING.md#emoji-17-im-manager) gibt Auskunft über die Erkennung.
+- Die Prüfung mit 13 Patches auf Build 594075400 umfasste auch einen lokalen Build des Patchers 2.9.1-dev.10. Der Test im Android-Manager steht aus.
+
 ## 2.11.0-dev.4 (14. Dezember 2026)
 
 - Die lokale Zeile löst beim Schließen keinen weiteren Schließvorgang der Eingabemethode aus. Damit entfällt der im Fehlerbericht sichtbare rekursive Aufruf.
