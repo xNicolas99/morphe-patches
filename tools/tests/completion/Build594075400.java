@@ -1,11 +1,16 @@
 import com.android.tools.smali.dexlib2.DexFileFactory;
 import com.android.tools.smali.dexlib2.Opcodes;
+import com.android.tools.smali.dexlib2.Opcode;
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
+import com.android.tools.smali.dexlib2.iface.reference.StringReference;
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import java.io.File;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Set;
 
 /** Optional regression check against a locally patched 594075400 with non-One UI support enabled. */
@@ -18,17 +23,67 @@ public class Build594075400 {
         var options = Set.copyOf(Arrays.asList(args).subList(1, args.length));
         var container = DexFileFactory.loadDexContainer(new File(args[0]), Opcodes.getDefault());
         int answers = 0, registrations = 0, errors = 0, flags = 0, logs = 0;
+        // Eight additions without a skin-tone modifier in Unicode emoji-test.txt 17.0.
+        var missing = new HashSet<>(Set.of("🫪", "🫯", "🫈", "🧑‍🩰", "🫍", "🛘", "🪊", "🪎"));
+        int selectors = 0, categoryMethods = 0;
         int mic = 0, stop = 0, samsung = 0, holders = 0;
         String local = "Lorg/ungoogled/samsungkeyboard/";
         for (String file : container.getDexEntryNames()) {
             for (var c : container.getEntry(file).getDexFile().getClasses()) {
                 String type = c.getType();
+                if (type.startsWith("Lrc0/")) {
+                    for (var m : c.getMethods()) {
+                        if (m.getImplementation() == null) continue;
+                        for (var i : m.getImplementation().getInstructions()) {
+                            if (i instanceof ReferenceInstruction ref && ref.getReference() instanceof StringReference literal)
+                                missing.remove(literal.getString());
+                        }
+                    }
+                }
+                boolean service = type.endsWith("/honeyboard/service/HoneyBoardService;");
+                boolean selector = type.equals("Llc0/c;");
+                boolean tables = type.equals("Llc0/a;");
                 boolean voice = type.endsWith("/icecone/multimodal/component/MultiModalVoiceComponent;");
-                if (!voice && !type.equals(local + "SamsungCandidates;") &&
+                if (!voice && !selector && !tables && !service && !type.equals(local + "SamsungCandidates;") &&
                         !Set.of("Lo50/c;", "Lo50/h;", "Lkl/e;", "Lm70/a;").contains(type)) continue;
                 for (var m : c.getMethods()) {
                     if (m.getImplementation() == null) continue;
                     var code = m.getImplementation().getInstructions();
+                    if (selector && m.getName().equals("a") && m.getReturnType().equals("Ljava/lang/String;")) {
+                        var it = code.iterator();
+                        var first = it.next();
+                        var second = it.next();
+                        boolean forced = first.getOpcode() == Opcode.CONST_STRING
+                                && ((ReferenceInstruction) first).getReference() instanceof StringReference literal
+                                && literal.getString().equals("EMOJI_17_0") && second.getOpcode() == Opcode.RETURN_OBJECT
+                                && ((OneRegisterInstruction) first).getRegisterA() == ((OneRegisterInstruction) second).getRegisterA();
+                        if (forced != options.contains("emoji")) throw new AssertionError("Unexpected Emoji 17 selector");
+                        selectors++;
+                    }
+                    if (tables) {
+                        for (var i : code) {
+                            if (i instanceof ReferenceInstruction ref && ref.getReference() instanceof StringReference str
+                                    && str.getString().equals("EMOJI_17_0")) {
+                                categoryMethods++;
+                                break;
+                            }
+                        }
+                    }
+                    if (service && m.getName().equals("onComputeInsets")) {
+                        boolean vendor = false, ours = false;
+                        for (var i : code) {
+                            if (i instanceof ReferenceInstruction ref && ref.getReference() instanceof MethodReference call) {
+                                if (call.getDefiningClass().equals("Ln60/d;") && call.getName().equals("y")) vendor = true;
+                                if (call.getDefiningClass().equals(local + "LocalSuggestions;") && call.getName().equals("insets")) {
+                                    if (!vendor || ours) throw new AssertionError("Insets callback order");
+                                    expect("Insets register", ((RegisterRangeInstruction) i).getStartRegister(), 2);
+                                    ours = true;
+                                }
+                            }
+                            if (i.getOpcode() == Opcode.RETURN_VOID && (!vendor || ours != options.contains("row")))
+                                throw new AssertionError("Insets callback missing or unexpected");
+                        }
+                    }
                     if (type.equals(local + "SamsungCandidates;") && m.getName().equals("holderId")) {
                         int id = ((NarrowLiteralInstruction) code.iterator().next()).getNarrowLiteral();
                         expect("Samsung candidate holder ID", id, options.contains("bar") ? 0x7f0a01d1 : 0);
@@ -59,6 +114,9 @@ public class Build594075400 {
                 }
             }
         }
+        if (!missing.isEmpty()) throw new AssertionError("Missing Emoji 17 base entries " + missing);
+        expect("Emoji version methods", selectors, 1);
+        expect("Emoji 17 category methods", categoryMethods, 9);
         expect("Store answer observers", answers, 3);
         expect("Queue registration hooks", registrations, 2);
         expect("Error hooks", errors, 1);
