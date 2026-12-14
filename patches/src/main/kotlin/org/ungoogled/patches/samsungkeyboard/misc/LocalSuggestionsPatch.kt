@@ -12,6 +12,9 @@ import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import org.ungoogled.patches.shared.addInstructionsAtLabel
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -23,6 +26,7 @@ import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBIL
 
 private const val SERVICE = "Lcom/samsung/android/honeyboard/service/HoneyBoardService;"
 private const val IME = "Landroid/inputmethodservice/InputMethodService;"
+private const val INSETS = "Landroid/inputmethodservice/InputMethodService\$Insets;"
 private const val LOCAL = "Lorg/ungoogled/samsungkeyboard/LocalSuggestions;"
 
 private val localWords = resourcePatch(description = "Adds DE/EN dictionaries, context predictions and licenses.") {
@@ -59,7 +63,7 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
         }
     }
 
-    fun hook(name: String, parameters: List<String>, call: String) {
+    fun hook(name: String, parameters: List<String>, call: String, after: Boolean = false) {
         fun ClassDef.find() = methods.singleOrNull { m ->
             m.name == name && m.returnType == "V" && m.parameterTypes.map(CharSequence::toString) == parameters
         }
@@ -70,7 +74,22 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
             if (target.implementation == null || AccessFlags.STATIC.isSet(target.accessFlags)) {
                 throw PatchException("Invalid IME callback $name")
             }
-            target.addInstruction(0, call)
+            if (after) {
+                // Honeyboard replaces Android's insets and recycles p0. Only use the unmodified last
+                // argument, at the common return label, after the vendor has finished calculating.
+                val body = target.implementation!!
+                val arg = body.registerCount - 1
+                val code = body.instructions
+                if (code.any { insn ->
+                        insn.opcode.setsRegister() && ((insn as? OneRegisterInstruction)?.registerA
+                            ?: arg) >= arg - (if (insn.opcode.setsWideRegister()) 1 else 0)
+                    }) throw PatchException("Honeyboard reuses the Insets parameter")
+                val ends = code.indices.filter { code[it].opcode == Opcode.RETURN_VOID }
+                if (ends.isEmpty()) throw PatchException("No return in onComputeInsets")
+                for (i in ends.reversed()) target.addInstructionsAtLabel(i, call)
+            } else {
+                target.addInstruction(0, call)
+            }
         } else {
             if (inherited != null && (AccessFlags.FINAL.isSet(inherited.accessFlags) || inherited.implementation == null)) {
                 throw PatchException("Cannot override $name")
@@ -79,7 +98,8 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
                 "V", AccessFlags.PUBLIC.value, null, null, MutableMethodImplementation(parameters.size + 1)).toMutable()
             val descriptor = parameters.joinToString("")
             val last = parameters.size
-            method.addInstructions(0, "$call\ninvoke-super/range { p0 .. p$last }, $superclass->$name($descriptor)V\nreturn-void")
+            val original = "invoke-super/range { p0 .. p$last }, $superclass->$name($descriptor)V"
+            method.addInstructions(0, if (after) "$original\n$call\nreturn-void" else "$call\n$original\nreturn-void")
             if (method.implementation!!.instructions.size != 3 || !methods.add(method)) {
                 throw PatchException("Could not install IME callback $name")
             }
@@ -91,6 +111,8 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
         "invoke-static/range { p0 .. p0 }, $LOCAL->start($IME)V")
     hook("onFinishInputView", listOf("Z"), clear)
     hook("onFinishInput", emptyList(), clear)
+    hook("onWindowHidden", emptyList(), clear)
+    hook("onComputeInsets", listOf(INSETS), "invoke-static/range { p1 .. p1 }, $LOCAL->insets($INSETS)V", after = true)
     hook("onUpdateSelection", List(6) { "I" }, "invoke-static/range { p0 .. p4 }, $LOCAL->changed($IME" + "IIII)V")
 }
 
@@ -129,7 +151,7 @@ val localSuggestionsPatch = bytecodePatch(
     val preferSamsungBar = booleanOption(
         key = "preferSamsungBar", default = false, required = true,
         title = "Prefer Samsung suggestion bar",
-        description = "Experimental on 5.9.40.75. Use the visible Samsung row when empty, otherwise use the Android row.",
+        description = "Experimental on 5.9.40.75. Use the visible Samsung row when empty, otherwise use the extra keyboard row.",
     )
     execute {
         enableLocal("useWords")

@@ -79,7 +79,8 @@ public final class LocalSuggestions {
     }
 
     public static void clear(InputMethodService service) {
-        if (owner.get() != null && owner.get() != service) return;
+        // End callbacks can be nested. Invalidate the session before disposing any controls.
+        if (owner.get() != service) return;
         owner.clear();
         generation++;
         last = null;
@@ -87,6 +88,14 @@ public final class LocalSuggestions {
         if (useImages()) ClipboardImages.stop(service);
         if (useMic()) KeyboardMic.stop(service);
         hide(service);
+    }
+
+    /** Called after Samsung has populated its own IME insets. Never call into the editor during layout. */
+    public static void insets(InputMethodService.Insets out) {
+        SamsungCandidates bar = row.get();
+        InputMethodService service = owner.get();
+        if (bar == null || service == null || bar.getContext() != service || out == null) return;
+        bar.position(out);
     }
 
     static boolean current(SamsungCandidates bar) {
@@ -253,6 +262,10 @@ public final class LocalSuggestions {
         button.setAllCaps(false);
         button.setText(label);
         button.setSingleLine();
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(4, 0, 4, 0);
+        button.setTextSize(15);
         button.setEllipsize(TextUtils.TruncateAt.END);
         button.setFilterTouchesWhenObscured(true);
         button.setOnClickListener(v -> {
@@ -306,8 +319,8 @@ public final class LocalSuggestions {
             });
             remaining--;
         }
-        if (image != null) bar.addView(image);
-        if (mic != null) bar.addView(mic);
+        if (image != null) bar.addTool(image);
+        if (mic != null) bar.addTool(mic);
         if (bar.getChildCount() == 0) {
             hide(service);
             return;
