@@ -103,11 +103,6 @@ internal val languageDownloadsPatch = bytecodePatch(
         }
         val end = ends.singleOrNull() ?: throw PatchException("language download error handler not found (${ends.size} candidates)")
         if (AccessFlags.STATIC.isSet(end.accessFlags)) throw PatchException("language download error handler is static")
-        // The download itself (it holds the language) and the code: this and the int, consecutive.
-        mutableClassDefBy(end.definingClass).methods.first {
-            it.name == end.name && it.parameterTypes == end.parameterTypes && it.returnType == end.returnType
-        }.addInstruction(0, "invoke-static/range { p0 .. p1 }, $DOWNLOADS->failed(Ljava/lang/Object;I)V")
-
         // The list of running downloads the settings pages show: its method that ends one, by language, is the one that
         // tells the download manager both to fail and to cancel it. Each list hands itself and that method to Downloads.
         val ending = mutableListOf<Method>()
@@ -122,6 +117,37 @@ internal val languageDownloadsPatch = bytecodePatch(
             }
         }
         val ender = ending.singleOrNull() ?: throw PatchException("running downloads list not found (${ending.size} candidates)")
+        // In 594075400 two enqueue paths register a job by language ID. Retain the identity of the
+        // live table so a late callback cannot cancel a different job for the same language.
+        var callback = "failed"
+        val queue = "Lo50/h;"
+        if (end.definingClass == "Lo50/c;" && ender.definingClass == "Lei/i;" && classDefByOrNull(queue) != null) {
+            val registrations = mutableClassDefBy(queue).methods.mapNotNull { m ->
+                val code = m.implementation?.instructions ?: return@mapNotNull null
+                val put = code.indices.singleOrNull {
+                    code[it].call() == "Landroid/util/SparseArray;->put(ILjava/lang/Object;)V"
+                } ?: return@mapNotNull null
+                val add = code.getOrNull(put - 4) ?: return@mapNotNull null
+                if (add.call() !in setOf("Lei/i;->f(${LANGUAGE}Lru0/f;Z)V", "Lei/i;->e(${LANGUAGE}Lru0/f;Z)V") ||
+                    code[put - 2].call() != "$LANGUAGE->getId()I") return@mapNotNull null
+                val list = add.argumentRegisters().first()
+                val map = code[put].argumentRegisters().first()
+                if (map > 15 || list > 15 || (put - 3 until put).any { i ->
+                        code[i].opcode.setsRegister() && (code[i] as? OneRegisterInstruction)?.registerA == list
+                    }) return@mapNotNull null
+                Triple(m, put + 1, "invoke-static { v$list, v$map }, $DOWNLOADS->active(Ljava/lang/Object;Landroid/util/SparseArray;)V")
+            }
+            if (registrations.size == 2) {
+                for ((method, at, call) in registrations) method.addInstruction(at, call)
+                callback = "failedTracked"
+            }
+        }
+
+        // The download itself (it holds the language) and the code: this and the int, consecutive.
+        mutableClassDefBy(end.definingClass).methods.first {
+            it.name == end.name && it.parameterTypes == end.parameterTypes && it.returnType == end.returnType
+        }.addInstruction(0, "invoke-static/range { p0 .. p1 }, $DOWNLOADS->$callback(Ljava/lang/Object;I)V")
+
         var lists = 0
         for (constructor in mutableClassDefBy(ender.definingClass).methods.filter { it.name == "<init>" }) {
             val implementation = constructor.implementation ?: continue

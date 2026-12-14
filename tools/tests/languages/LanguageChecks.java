@@ -83,10 +83,21 @@ public final class LanguageChecks {
         Downloads.failed(job, 42);
         Handler.drain();
         assert next.calls == 1 && Toast.messages.get(2).contains("fehlgeschlagen");
+        android.util.SparseArray<Job> active = new android.util.SparseArray<>();
+        active.put(11, job);
+        Downloads.active(next, active);
+        Downloads.failedTracked(job, 42);
+        active.put(11, new Job()); // Same language ID, another job by the time the handler runs.
+        Handler.drain();
+        assert next.calls == 1;
+        active.put(11, job);
+        Downloads.failedTracked(job, 42);
+        Handler.drain();
+        assert next.calls == 2;
         Downloads.downloads(old, "incorrect");
         Downloads.failed(job, 42);
         Handler.drain();
-        assert next.calls == 1 && old.calls == 1;
+        assert next.calls == 2 && old.calls == 1;
     }
 
     private static void languageRows() {

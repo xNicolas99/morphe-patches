@@ -18,6 +18,8 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.ungoogled.patches.samsung.hideDiagnosticsAgent
 import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
 import org.ungoogled.patches.samsungkeyboard.misc.checkLocalPrivacy
+import org.ungoogled.patches.samsungkeyboard.sboard.call
+import org.ungoogled.patches.samsungkeyboard.sboard.string
 import org.w3c.dom.Element
 
 private const val GSIM_LOGGER = "Lcom/samsung/android/sdk/handwriting/GSIMLogger;"
@@ -68,6 +70,25 @@ private fun BytecodePatchContext.whereBuilt(what: String, marker: String, finger
     log.info("$what: not in this build, nothing to turn off")
 }
 
+/** In 594075400 Samsung logs the store response and update URLs. Keep requests and parsing intact. */
+private fun BytecodePatchContext.silenceLanguageDetails() {
+    val type = "Lkl/e;"
+    if (classDefByOrNull(type)?.methods?.none { "failed to close session" in it.strings() } != false) return
+    val markers = setOf("[getDownloadInfo] xml = ", "[getDownloadInfo] url = ", "[update Check] url = ", "[updateCheck] url: ")
+    val logs = setOf("Llo/b;->j(Ljava/lang/String;[Ljava/lang/Object;)V", "Llo/b;->H(Ljava/lang/String;[Ljava/lang/Object;)V")
+    var count = 0
+    for (method in mutableClassDefBy(type).methods) {
+        val code = method.implementation?.instructions ?: continue
+        for (i in code.indices.reversed()) {
+            if (code[i].string() !in markers) continue
+            val index = (i + 1 until minOf(code.size, i + 9)).singleOrNull { code[it].call() in logs } ?: continue
+            method.replaceInstruction(index, "nop")
+            count++
+        }
+    }
+    log.info("Language Store URL/XML log calls suppressed: $count")
+}
+
 @Suppress("unused")
 val disableTelemetryPatch = bytecodePatch(
     name = "Disable telemetry",
@@ -76,6 +97,8 @@ val disableTelemetryPatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
 
     execute {
+        silenceLanguageDetails()
+
         // Samsung Analytics: the tracker is never ready, so it neither starts nor sends.
         AnalyticsTrackerReadyFingerprint.method.returnFirst("const/4 v0, 0x0\nreturn v0")
 
