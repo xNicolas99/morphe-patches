@@ -2,6 +2,8 @@
 
 ## Auswahl für HyperOS
 
+Für den Vergleich mit der ersten Vorschau ausschließlich **Enable non-One UI ROM support**, **Disable telemetry**, **No GIF tracking** und **Local word completion** wählen. Das gilt bei freiem Paketnamen. Bei einem Signaturkonflikt die getrennte Variante unten verwenden. Alle weiteren Schalter einzeln ergänzen. Die vier neuen Optionen in dev.2 sind ab Werk aus.
+
 Für den ersten Funktionstest eine unveränderte `com.samsung.android.honeyboard`-APK der Version **5.9.40.75** verwenden. Zuerst eine zweite funktionierende Tastatur als Rückfallmöglichkeit behalten. In Morphe die Vorauswahl prüfen und ein Profil wählen.
 
 | Profil | Aktivieren | Zweck und Grenzen |
@@ -10,7 +12,7 @@ Für den ersten Funktionstest eine unveränderte `com.samsung.android.honeyboard
 | DE/EN im Alltag | `Enable non-One UI ROM support`, `Disable telemetry`, `No GIF tracking`, optional `No contacts access` | Samsung-Design und Originalnamen behalten. Für reguläre Modellversuche Internet zulassen, Hinweise und Download-Schaltflächen sichtbar lassen. |
 | Neben einer vorhandenen Installation | Alltagsprofil plus `Change package name` und `Change app name` | Eigenes Paket `org.ungoogled.honeyboard` mit dem Namen „Private Keyboard“. Eigene Einstellungen, Modelle und Verlauf separat kontrollieren. |
 | SBoard | Alltagsprofil plus `Build SBoard`, beide `Change …` ausschalten | Eigenes Paket `org.ungoogled.sboard`, Name „SBoard“, eigenes Symbol. Dieselbe Eingabe-App und dieselben Modellvoraussetzungen. |
-| Lokale Vervollständigung | Zusätzlich `Local word completion`, bei Bedarf `Use bundled typing layouts` | Vorschläge ab zwei Buchstaben in der Android-Kandidatenzeile. Zum Ergänzen antippen. Im Flugmodus prüfbar. |
+| Lokale Vervollständigung | Zusätzlich `Local word completion`, bei Bedarf `Use bundled typing layouts` | Ergänzungen, Tippfehler und nächste Wörter in der Android-Kandidatenzeile. Die Autokorrektur nach Leerzeichen ist separat wählbar. |
 | Layout ohne Modell | Ein Profil oben plus `Use bundled typing layouts` | DE/EN bei fehlendem Modell zum Tippen anbieten. Die Auswahl kann den Downloadknopf ersetzen. |
 | Direkten Internetzugriff sperren | Zusätzlich `Remove internet permission` | Für den Offline-Gegentest oder bewusst lokalen Betrieb. Neue Netzwerkdownloads in der Tastatur fallen aus. Andere Apps und Dienste behalten ihre eigenen Rechte. |
 
@@ -20,7 +22,7 @@ Nicht ausdrücklich genannte Extras für den ersten Test ausschalten. `Stop remo
 
 [SamsungKeyboardConstants.kt](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/SamsungKeyboardConstants.kt) deklariert **ein** Eingabepaket, Dateityp APK, für 5.9.40.75, 5.9.40.48, 5.9.40.12, 5.9.40.11, 5.9.40.6, 5.9.30.97, 5.9.30.95 und 5.9.30.90. Die Metadaten unterscheiden weder die im Code beschriebenen `versionCode`-Familien mit Endung 300 und 400 noch Signaturen. Die Kotlin-Fingerprints müssen zur jeweiligen APK passen. Der Erweiterungs-Build setzt mindestens API 33 voraus. Android 16/17 und ARM64 bleiben auf dem Gerät zu prüfen.
 
-Im Ausgangskatalog `30489798` (v2.10.4) haben alle **29** Tastaturpatches unterschiedliche Namen und denselben Kompatibilitätsblock. 11 sind ohne Kategorie und 18 unter `SBoard` gruppiert. [Der README-Generator](.github/scripts/generate_patches_readme.py) erzeugt dafür über `APP_BUILDS` bewusst zwei Abschnitte. Der Fork ergänzt drei optionale Patches. Damit gibt es 32 Einträge für dasselbe Paket, davon 13 ohne Kategorie und 19 unter SBoard. Neun sind vorausgewählt. `SBoard` ist eine Kategorie. Nur `Build SBoard` baut die eigene App. Die übrigen Einträge der Kategorie sind auch ohne diesen Patch wählbar.
+Im Ausgangskatalog `30489798` (v2.10.4) haben alle **29** Tastaturpatches unterschiedliche Namen und denselben Kompatibilitätsblock. 11 sind ohne Kategorie und 18 unter `SBoard` gruppiert. [Der README-Generator](.github/scripts/generate_patches_readme.py) erzeugt dafür über `APP_BUILDS` bewusst zwei Abschnitte. Die beiden Vorschauen ergänzen zusammen sieben optionale Patches. Damit gibt es 36 Einträge für dasselbe Paket, davon 17 ohne Kategorie und 19 unter SBoard. Neun sind vorausgewählt. `SBoard` ist eine Kategorie. Nur `Build SBoard` baut die eigene App. Die übrigen Einträge der Kategorie sind auch ohne diesen Patch wählbar.
 
 [Morphe Manager, HomeApps.kt Z. 66–75](https://github.com/MorpheApp/morphe-manager/blob/f24edb246f74662b94d78901564cf1b20c24d3ca/app/src/main/java/app/morphe/manager/ui/viewmodel/HomeApps.kt#L66-L75) beschreibt ausdrücklich die Anzeige eines Pakets in mehreren Quellgruppen. Für mehrere gleichnamige Einträge im Manager zuerst Quelle, Bundle-Version und Eingabepaket vergleichen. Upstream und Fork können beide dieselbe APK anbieten. Die Ansicht mit nur einer aktivierten Quelle und einmal importiertem Bundle erneut prüfen. In der Android-Tastaturliste können dagegen mehrere installierte Pakete dasselbe Label haben. Bei verbleibenden Dubletten Manager-Version, Ansicht und Quellenliste ohne personenbezogene Daten festhalten. Die Ursache der konkreten Anzeige lässt sich aus dem Patch-Repository allein nicht bestimmen.
 
@@ -33,6 +35,8 @@ Alle nachfolgenden Tabellen beschreiben den Quellcode. „An“ und „Aus“ be
 - [Frosted glass](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/sboard/FrostedGlassPatch.kt) benötigt `glassWindowThemePatch`. [On-device dictation for selected text](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/sboard/VoiceDictationPatch.kt) benötigt einen Manifestpatch. Beide binden die Erweiterung ein.
 - [Morphe Patcher 2.0.0](https://github.com/MorpheApp/morphe-patcher/blob/8c7ff9f29d4cf6395fcbe42a4ceddd034d71fecf/src/main/kotlin/app/morphe/patcher/Patcher.kt#L88-L148) führt Abhängigkeiten zuerst aus und verwendet das Ergebnis bei wiederholter Anforderung. Die gewählten Patches folgen der Namenssortierung. [SBoardSelection](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/sboard/SBoardSelection.kt) lässt deshalb beide `Change …`-Patches bei gleichzeitigem `Build SBoard` aus. Bei umgekehrter Reihenfolge bricht es mit einer Fehlermeldung ab.
 
+- [Lokale Eingabeoptionen](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/LocalSuggestionsPatch.kt) verwenden eine gemeinsame IME-Anbindung. `Local autocorrect` und `Personal local dictionary` aktivieren auch `Local word completion`. Das Mikrofon und die Bildaktion können unabhängig von den Wortlisten genutzt werden. Das Mikrofon ergänzt den Manifestzugriff auf Aufnahme und Erkennungsdienst. Eine eigene Samsung-Nutzung der Android-Kandidatenansicht führt aus Sicherheitsgründen zum Abbruch dieser Zusatzpatches.
+
 ## Samsung Keyboard
 
 | Patch | Standard | Wirkung und Kombinationen |
@@ -44,7 +48,11 @@ Alle nachfolgenden Tabellen beschreiben den Quellcode. „An“ und „Aus“ be
 | Disable telemetry | An | Zielt auf Samsung Analytics, DiagMon, GSIM und je nach Build auf KI-Einwilligung und Suchtextsammlung. Kein direkter Eingriff in Modellanfragen erkennbar. Keine vollständige Netzwerksperre. |
 | Enable non-One UI ROM support | An | Basis für HyperOS. Die Erweiterung liefert u. a. Ersatz für Samsung-Dienste. Seriennummer und IMEI bleiben bei den abgefangenen Aufrufen leer. Ein serverseitiger Effekt ist offen. |
 | Hide predictive text download prompt | Aus | Erweiterung. Kann das Lesen der Warteliste `NEED_TO_DOWNLOAD_SELECTED_LANGUAGES` verändern. Für die Diagnose ausgeschaltet lassen. Im Ausgangskatalog aktiv. |
-| Local word completion | Aus | Erweiterung und Ressourcenpatch `localWords` mit zwei CC0-Wortlisten. Vom Samsung-Download unabhängig. Verweigert den Patch bei erkennbarer eigener Android-Kandidatenansicht. Bei fehlender Callback-Unterstützung deaktivieren. |
+| Local word completion | Aus | Erweiterung und Ressourcenpatch `localWords` mit zwei Wortlisten, Lizenztexten und einem Kontextmodell. Berücksichtigt DE/EN, Tippfehler und die letzten beiden Wörter. Vom Samsung-Download unabhängig. Verweigert den Patch bei erkennbarer eigener Android-Kandidatenansicht. Bei fehlender Callback-Unterstützung deaktivieren. |
+| Local autocorrect | Aus | Ab Android 14 nach einem einzelnen neuen Leerzeichen am Feldende. Bei eindeutigem Treffer mit bekannter Cursorposition. Über ↶ rückgängig machen. |
+| Personal local dictionary | Aus | Unbekanntes Wort mit + speichern, mit − wieder entfernen. Bis zu 256 private Wörter. `Always incognito` ist damit nicht kombinierbar. |
+| On-device keyboard microphone | Aus | Mikrofon direkt in der Zusatzleiste, DE/EN lokal mit Vorschau und Bestätigung. Erfordert den Android-Offline-Dienst und Mikrofonfreigabe. |
+| Paste clipboard images | Aus | Das aktuelle kopierte Bild in passenden Editoren nach Antippen einfügen. Benötigt eine gültige Leseerlaubnis. Keine dauerhafte Bildspeicherung. |
 | No GIF tracking | An | Zielt auf GIPHY-Pingbacks und Tenor-Registrierungsaufrufe. Suchen und Bildabrufe können weiter Netzwerkdaten senden. |
 | Remove internet permission | Aus | Entfernt `android.permission.INTERNET`. Direkte Downloads, Online-GIFs und netzabhängige Übersetzung können so nicht funktionieren. Bereits vorhandene lokale Modelle separat prüfen. |
 | Show GIFs in every region | Aus | Ändert den regionalen Samsung-Schalter. Anbieter, Erreichbarkeit und Plattformvoraussetzungen bleiben eigenständig. |
