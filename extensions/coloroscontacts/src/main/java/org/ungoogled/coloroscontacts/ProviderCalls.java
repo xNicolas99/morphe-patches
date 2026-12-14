@@ -132,9 +132,7 @@ public final class ProviderCalls {
             b.path("calls");
             for (String seg : path.subList(1, path.size())) b.appendPath(seg);
         }
-        Uri out = b.build();
-        if (Log.isLoggable(TAG, Log.VERBOSE)) Log.v(TAG, "provider " + uri + " -> " + out);
-        return out;
+        return b.build();
     }
 
     private static boolean history(Uri uri) {
@@ -147,9 +145,7 @@ public final class ProviderCalls {
     private static Uri mapContacts(Uri uri) {
         List<String> path = uri.getPathSegments();
         if (path.size() != 3 || !path.get(0).startsWith("phone_lookup")) return uri;
-        Uri out = uri.buildUpon().path(path.get(0)).appendPath(path.get(1)).build();
-        if (Log.isLoggable(TAG, Log.VERBOSE)) Log.v(TAG, "provider " + uri + " -> " + out);
-        return out;
+        return uri.buildUpon().path(path.get(0)).appendPath(path.get(1)).build();
     }
 
     /** What a column only ColorOS's providers have reads as: nothing (0 for numbers), a SIM-less call for simid. */
@@ -292,8 +288,8 @@ public final class ProviderCalls {
         }
     }
 
-    private static void learnt(Uri uri, String column) {
-        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "provider lacks " + column + " (" + uri + ")");
+    private static void learnt(String column) {
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "provider lacks " + column);
     }
 
     // The fitting, for either kind of caller.
@@ -314,25 +310,21 @@ public final class ProviderCalls {
         for (int attempt = 0; attempt < 64; attempt++) {
             try {
                 Cursor c = p.query(uri, keep(projection, missing), rewrite(selection, missing), args, rewrite(sort, missing), signal);
-                if (Log.isLoggable(TAG, Log.VERBOSE)) {
-                    Log.v(TAG, "query " + uri + " where " + rewrite(selection, missing) + " " + java.util.Arrays.toString(args)
-                            + " -> " + (c == null ? "null" : c.getCount()));
-                }
                 Cursor shaped = shape(c, projection);
                 if (log) return FormattedNumbers.wrap(shaped);
                 return "com.android.contacts".equals(uri.getAuthority()) ? LocalAccount.wrap(shaped) : shaped;
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException | SecurityException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
                 if (log && e instanceof SecurityException && projection != null) {
                     // No Call logs permission: an empty history, which the app shows as such, instead of a failed load.
-                    if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "call log not readable: " + e.getMessage());
+                    if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "call log not readable");
                     return new android.database.MatrixCursor(projection, 0);
                 }
-                Log.w(TAG, "provider query refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "provider query refused: " + e.getClass().getSimpleName());
                 return null;
             }
         }
@@ -348,10 +340,10 @@ public final class ProviderCalls {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException | SecurityException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "provider insert refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "provider insert refused: " + e.getClass().getSimpleName());
                 return null;
             }
         }
@@ -374,10 +366,10 @@ public final class ProviderCalls {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException | SecurityException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "provider update refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "provider update refused: " + e.getClass().getSimpleName());
                 return 0;
             }
         }
@@ -398,10 +390,10 @@ public final class ProviderCalls {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException | SecurityException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "provider delete refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "provider delete refused: " + e.getClass().getSimpleName());
                 return 0;
             }
         }
@@ -476,12 +468,12 @@ public final class ProviderCalls {
         } catch (SQLiteException | IllegalArgumentException e) {
             // A column Android's provider lacks (the batch was rolled back): again, fitted like single calls.
             if (unknownColumn(e) == null) throw e;
-            Log.i(TAG, "provider batch refused (" + e.getMessage() + "), applied one by one");
+            Log.i(TAG, "provider batch refused (" + e.getClass().getSimpleName() + "), applied one by one");
         } catch (android.content.OperationApplicationException e) {
             // Android's contacts provider swallows an insert's unknown column (raw_contacts.phone_number) and answers
             // nothing: the batch was rolled back; again, fitted like single calls.
             if (e.getMessage() == null || !e.getMessage().contains("returned no result")) throw e;
-            Log.i(TAG, "provider batch refused (" + e.getMessage() + "), applied one by one");
+            Log.i(TAG, "provider batch refused (" + e.getClass().getSimpleName() + "), applied one by one");
         }
         return oneByOne(of(r), operations);
     }
@@ -530,12 +522,12 @@ public final class ProviderCalls {
             return c.applyBatch(operations);
         } catch (SQLiteException | IllegalArgumentException e) {
             if (unknownColumn(e) == null) throw e;
-            Log.i(TAG, "provider batch refused (" + e.getMessage() + "), applied one by one");
+            Log.i(TAG, "provider batch refused (" + e.getClass().getSimpleName() + "), applied one by one");
         } catch (android.content.OperationApplicationException e) {
             // Android's contacts provider swallows an insert's unknown column (raw_contacts.phone_number) and answers
             // nothing: the batch was rolled back; again, fitted like single calls.
             if (e.getMessage() == null || !e.getMessage().contains("returned no result")) throw e;
-            Log.i(TAG, "provider batch refused (" + e.getMessage() + "), applied one by one");
+            Log.i(TAG, "provider batch refused (" + e.getClass().getSimpleName() + "), applied one by one");
         }
         return oneByOne(of(c), operations);
     }
@@ -565,7 +557,7 @@ public final class ProviderCalls {
             List<String> path = uri.getPathSegments();
             android.content.ContentProviderOperation fitted = null;
             if (path.isEmpty() || !CONTACTS_PATHS.contains(path.get(0))) {
-                if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "provider batch: no " + uri + ", skipped");
+                if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "provider batch: unknown path skipped");
                 fitted = android.content.ContentProviderOperation
                         .newAssertQuery(android.provider.ContactsContract.RawContacts.CONTENT_URI)
                         .withSelection("_id=-1", null).withExpectedCount(0).build();

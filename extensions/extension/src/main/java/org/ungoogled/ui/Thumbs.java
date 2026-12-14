@@ -77,16 +77,18 @@ final class Thumbs {
                 if (b != null) return b;
             }
             HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
-            con.setConnectTimeout(8000);
-            con.setReadTimeout(8000);
-            con.setInstanceFollowRedirects(true);
-            if (con.getResponseCode() != 200) return null;
             byte[] data;
-            try (InputStream in = con.getInputStream()) {
-                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[16384];
-                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                data = out.toByteArray();
+            try {
+                con.setConnectTimeout(8000);
+                con.setReadTimeout(8000);
+                con.setInstanceFollowRedirects(true);
+                if (con.getResponseCode() != 200) return null;
+                try (InputStream in = con.getInputStream()) {
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                    data = out.toByteArray();
+                }
             } finally {
                 con.disconnect();
             }
