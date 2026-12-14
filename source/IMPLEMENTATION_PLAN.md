@@ -1,8 +1,8 @@
 # Umsetzung und nächste Prüfschritte
 
-## Stand der zweiten Vorschau
+## Stand der dritten Vorschau
 
-Die Erweiterungen in dev.2 betreffen nur die Tastatur und die Bereitstellung des Bundles. Die lokale Vorhersage berücksichtigt zwei Vorgängerwörter. Autokorrektur, persönliches Wörterbuch, ein direktes Mikrofon und das Einfügen kopierter Bilder sind einzeln wählbar. Die MPP ist signiert. Vor einer tieferen Integration in Samsungs eigene Leiste oder einer automatischen Bildhistorie sind die Prüfungen unten weiter erforderlich.
+Die Erweiterungen in dev.3 betreffen nur die Tastatur und die Bereitstellung des Bundles. Die lokale Vorhersage berücksichtigt zwei Vorgängerwörter. Autokorrektur, persönliches Wörterbuch, ein direktes Mikrofon und das Einfügen kopierter Bilder sind einzeln wählbar. Die MPP ist signiert. Die [Original-APK 594075400](TESTING.md#original-apk-594075400) wurde gepatcht. Die Anbindung von Samsungs Leiste und Navigationsmikrofon ist optional. Die sichtbare Funktion und die selbstständige Übernahme von Screenshots auf HyperOS sind ungeklärt.
 
 ## Erledigter Entwicklungsumfang
 
@@ -10,16 +10,16 @@ Die Erweiterungen in dev.2 betreffen nur die Tastatur und die Bereitstellung des
 |---|---|---|
 | 1. Vergleichsstand | Inventar zu `30489798`, Baseline mit getrenntem Buildverzeichnis und fixierten Werkzeugen. | 269 öffentliche Patches, 83 Erweiterungen, unveränderter Baseline-Katalog und zweimal identischer Hash. |
 | 2. Samsung-Download | In der Basiskompatibilität nur die Fehlerbehandlung belassen. Layout-Freischaltung und Eingriff in die Warteliste getrennt abwählbar. XML-Resultate, Abbruch und Jobfehler trennen. | Keine vorweggenommene Ablehnung und kein neues persistentes Sperrflag. Regressionstests für XML, Präferenzen und Listenbesitzer. |
-| 3. Lokale Ergänzung | Freie, reproduzierbare Wortlisten und Android-Kandidatenzeile als eigener Patch. Keine Überschreibung der internen Samsung-Formate. | DE/EN-Treffer, Feldeinschränkungen, keine automatischen Ersetzungen, Ressourcen nur bei Auswahl. |
+| 3. Lokale Ergänzung | Freie, reproduzierbare Wortlisten und Android-Kandidatenzeile als eigener Patch. Keine Überschreibung der internen Samsung-Formate. | DE/EN-Treffer, Feldeinschränkungen, automatische Ersetzungen nur nach zusätzlicher Auswahl, Ressourcen nur bei Auswahl. |
 | 4. Spracheingabe | Eigener Einstieg über Android-Textauswahl. Erkennungsdienst lokal, Mikrofon und Ergebnis nur auf Nutzeraktion. | Manifest, Paketabfrage und DEX geprüft. Gerätefreigabe erst nach Tests von Abbruch, Berechtigungsentzug und Flugmodus. |
 | 5. Kompatibilität | Änderungen an Paketnamen, Sprüngen, Parametern, Fensterwechsel und Clipboard auf die identifizierten Pfade beschränken. Weitere Korrekturen nach [Befund](FINDINGS.md). | JVM- und Bytecode-Prüfungen sowie Manifestchecks für Originalpaket, separates Paket und SBoard. |
 | 6. Verteilung | Fork-Metadaten, reproduzierbare MPP, lesende Build-Jobs und separater Vorschauzweig. | Hash, Struktur, CLI-Laden, Patchgraph und Abgleich mit der [Matrix](PATCH_COMPATIBILITY.md). Kein automatischer Stable-Release. |
 
 ## Prüfreihenfolge vor einer Freigabe
 
-1. **Echte APK zuerst.** Beide verfügbaren Buildfamilien mit dem Minimalprofil aus [TESTING.md](TESTING.md) untersuchen. Fingerprints und Ressourcenziele bei Abweichungen einzeln nachweisen. Schlägt eine Prüfung fehl, die betreffende Version neu bewerten. Keine generelle Abschwächung von Treffermengen.
+1. **Echte APK zuerst.** Den Test mit dem Minimalprofil bei Verfügbarkeit für die Variante mit Endung 300 wiederholen. Fingerprints und Ressourcenziele bei Abweichungen einzeln nachweisen. Schlägt eine Prüfung fehl, die betreffende Version neu bewerten. Keine generelle Abschwächung von Treffermengen.
 2. **Samsung-Sprachpfad isolieren.** Ohne lokale Ergänzung zuerst Modellanforderung, dann Speicherung, Registrierung, Initialisierung und Kandidatenanzeige getrennt messen. Bei belegter Dienstablehnung die Diagnose offen anzeigen. Ohne dokumentierte Nutzungsrechte und einen kompatiblen Importpfad keine Übernahme aus privatem Samsung-Speicher.
-3. **Lokale Funktionen auf dem Gerät.** Callback-Reihenfolge, Kandidatenleiste, Sichtbarkeit, Auswahl, Erkennung und Timeout in mehreren Editoren testen. Bei Auswirkungen auf fremde Eingabefelder oder bei falscher Ersetzung die jeweilige Option nicht freigeben. Änderungen am nativen Samsung-UI erst nach Untersuchung der Originalressourcen.
+3. **Lokale Funktionen auf dem Gerät.** Callback-Reihenfolge, Kandidatenleiste, Sichtbarkeit, Auswahl, Erkennung und Timeout in mehreren Editoren testen. Bei Auswirkungen auf fremde Eingabefelder oder bei falscher Ersetzung die jeweilige Option nicht freigeben. Den Wechsel der Leiste bei neu eintreffenden Samsung-Kandidaten und den Stopp einer bereits laufenden Samsung-Spracherkennung gesondert prüfen.
 4. **Clipboard.** Einen künstlichen Bild-Clip und einen normalen Screenshot getrennt prüfen. Erst nach Nachweis von URI-Berechtigung, unterstütztem Format, Löschverhalten und Empfängerunterstützung über einen optionalen Bildpfad entscheiden. Keinen allgemeinen Fotozugriff hinzufügen.
 5. **Gemeinsame Komponenten.** Für jede geänderte App den Negativ- und Positivfall aus FINDINGS wiederholen. Auf API 36 und 37 auch Energieverbrauch, Speicher, Berechtigungsentzug, Start nach Update und Respektierung der Einwilligung prüfen.
 6. **Freigabe.** Nach bestandenem Gerätetest, Lizenz- und Datenschutzreview Versionsnummer, Katalog, Datum, Hash und Quellcode gemeinsam aktualisieren. Nur eine ausdrücklich gewählte dev-Version auf dem Zweig `dev` kann im manuellen Workflow einen Entwurf erzeugen. Den Entwurf und seine Assets vor Veröffentlichung separat prüfen. Für Stable ist eine eigene Entscheidung erforderlich.

@@ -53,6 +53,12 @@ STUBS = {
             return text;
         }
     """,
+    "android.util.SparseArray<T>": """
+        private T value;
+        public void put(int id, T v) { value=v; }
+        public int size() { return value == null ? 0 : 1; }
+        public T valueAt(int i) { return value; }
+    """,
     "android.util.Xml": """
         public static org.xmlpull.v1.XmlPullParser newPullParser() throws org.xmlpull.v1.XmlPullParserException {
             org.xmlpull.v1.XmlPullParser parser = new com.reandroid.xml.kxml2.KXmlParser();
@@ -84,7 +90,7 @@ class LanguageTest(unittest.TestCase):
             sources = [SRC / "Languages.java", SRC / "Downloads.java", HERE / "LanguageChecks.java"]
             for name, body in STUBS.items():
                 package, _, cls = name.rpartition(".")
-                path = Path(temp, cls + ".java")
+                path = Path(temp, cls.partition("<")[0] + ".java")
                 kind = "interface" if name == "org.xmlpull.v1.XmlPullParser" else "class"
                 path.write_text(f"package {package}; public {kind} {cls} {{ {body} }}")
                 sources.append(path)

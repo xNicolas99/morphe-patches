@@ -18,11 +18,22 @@ Für den ersten Funktionstest eine unveränderte `com.samsung.android.honeyboard
 
 Nicht ausdrücklich genannte Extras für den ersten Test ausschalten. `Stop remote updates` separat vergleichen. Für personalisiertes Lernen `Always incognito` ausgeschaltet lassen. Für einen privaten Gegenversuch einschalten und mit erfundenen Testwörtern arbeiten. Keine dieser Kombinationen belegt, dass Samsung ein Modell liefert oder Honeyboard es lädt.
 
+## Zusätzliche Einstellungen bei 594075400
+
+Die Original-APK 5.9.40.75, Build 594075400, setzt Android 13 (API 33) voraus. Für diese Version enthält die Quelle jetzt den Mindestwert. Andere Builds brauchen jeweils einen eigenen Test.
+
+| Patch | Einstellung | Standard | Wirkung |
+|---|---|---|---|
+| Local word completion | Prefer Samsung suggestion bar | Aus | Bindet die lokale Zeile im leeren Samsung-Container ein. Wechselt bei belegtem oder ausgeblendetem Container zur Android-Zeile. |
+| On-device keyboard microphone | Use Samsung navigation microphone | Aus | Lenkt die beiden nachgewiesenen Startpfade der Samsung-Navigationsleiste zum lokalen Sprachdialog. Der Stopp einer laufenden Samsung-Sitzung bleibt erhalten. |
+
+Beide Optionen lassen sich unabhängig schalten. Der separate Schalter „Voice input without navigation bar button“ stellt keinen Erkennungsdienst bereit. Der [Praxistest](TESTING.md) für die Anzeige unter HyperOS steht aus.
+
 ## Welche Einträge gehören zusammen?
 
 [SamsungKeyboardConstants.kt](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/SamsungKeyboardConstants.kt) deklariert **ein** Eingabepaket, Dateityp APK, für 5.9.40.75, 5.9.40.48, 5.9.40.12, 5.9.40.11, 5.9.40.6, 5.9.30.97, 5.9.30.95 und 5.9.30.90. Die Metadaten unterscheiden weder die im Code beschriebenen `versionCode`-Familien mit Endung 300 und 400 noch Signaturen. Die Kotlin-Fingerprints müssen zur jeweiligen APK passen. Der Erweiterungs-Build setzt mindestens API 33 voraus. Android 16/17 und ARM64 bleiben auf dem Gerät zu prüfen.
 
-Im Ausgangskatalog `30489798` (v2.10.4) haben alle **29** Tastaturpatches unterschiedliche Namen und denselben Kompatibilitätsblock. 11 sind ohne Kategorie und 18 unter `SBoard` gruppiert. [Der README-Generator](.github/scripts/generate_patches_readme.py) erzeugt dafür über `APP_BUILDS` bewusst zwei Abschnitte. Die beiden Vorschauen ergänzen zusammen sieben optionale Patches. Damit gibt es 36 Einträge für dasselbe Paket, davon 17 ohne Kategorie und 19 unter SBoard. Neun sind vorausgewählt. `SBoard` ist eine Kategorie. Nur `Build SBoard` baut die eigene App. Die übrigen Einträge der Kategorie sind auch ohne diesen Patch wählbar.
+Im Ausgangskatalog `30489798` (v2.10.4) haben alle **29** Tastaturpatches unterschiedliche Namen und denselben Kompatibilitätsblock. 11 sind ohne Kategorie und 18 unter `SBoard` gruppiert. [Der README-Generator](.github/scripts/generate_patches_readme.py) erzeugt dafür über `APP_BUILDS` bewusst zwei Abschnitte. Die ersten beiden Vorschauen ergänzen zusammen sieben optionale Patches. Dev.3 ergänzt zwei Einstellungen innerhalb dieser Patches. Damit gibt es 36 Einträge für dasselbe Paket, davon 17 ohne Kategorie und 19 unter SBoard. Neun sind vorausgewählt. `SBoard` ist eine Kategorie. Nur `Build SBoard` baut die eigene App. Die übrigen Einträge der Kategorie sind auch ohne diesen Patch wählbar.
 
 [Morphe Manager, HomeApps.kt Z. 66–75](https://github.com/MorpheApp/morphe-manager/blob/f24edb246f74662b94d78901564cf1b20c24d3ca/app/src/main/java/app/morphe/manager/ui/viewmodel/HomeApps.kt#L66-L75) beschreibt ausdrücklich die Anzeige eines Pakets in mehreren Quellgruppen. Für mehrere gleichnamige Einträge im Manager zuerst Quelle, Bundle-Version und Eingabepaket vergleichen. Upstream und Fork können beide dieselbe APK anbieten. Die Ansicht mit nur einer aktivierten Quelle und einmal importiertem Bundle erneut prüfen. In der Android-Tastaturliste können dagegen mehrere installierte Pakete dasselbe Label haben. Bei verbleibenden Dubletten Manager-Version, Ansicht und Quellenliste ohne personenbezogene Daten festhalten. Die Ursache der konkreten Anzeige lässt sich aus dem Patch-Repository allein nicht bestimmen.
 

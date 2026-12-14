@@ -1,5 +1,12 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.3 (14. Dezember 2026)
+
+- Die [Original-APK 594075400](TESTING.md#original-apk-594075400) lässt sich mit dem Layout-Fallback patchen. Die Feldsuche folgt dem Wert für `isPreloaded`. Die Versionsangabe enthält jetzt API 33.
+- Optional lassen sich der freie Samsung-Vorschlagsbereich und die Starttaste der Samsung-Sprachsteuerung in der Navigationsleiste verwenden. Beide Einstellungen sind standardmäßig aus.
+- Bei diesem Build prüft die Fehlerbereinigung eines Sprachdownloads den laufenden Auftrag. Ein später Fehler soll keinen zweiten Versuch derselben Sprache abbrechen. Der Telemetriepatch unterdrückt vier Protokollaufrufe für Store-Adressen und XML.
+- Der Schlüssel der signierten Quelle bleibt gleich. Die Tests auf HyperOS und ein erfolgreicher Samsung-Modellabruf stehen aus.
+
 ## 2.11.0-dev.2 (14. Dezember 2026)
 
 - 121.544 deutsche und 115.272 englische Wortformen, 23.879 Kontexte für das nächste Wort, Sprachschätzung und Vorschläge für einfache Tippfehler.

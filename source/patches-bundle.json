@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-14T19:20:00",
-  "description": "Honeyboard preview. Offline German/English typing, optional autocorrection and personal words, keyboard microphone and image clips. Experimental. Phone testing pending.",
-  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.2/patches-2.11.0-dev.2.mpp",
-  "version": "2.11.0-dev.2",
+  "created_at": "2026-12-14T21:15:00",
+  "description": "Honeyboard 5.9.40.75 preview. Layout fix, optional Samsung suggestion row and navigation microphone. Tested patching build 594075400. Device testing pending.",
+  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.3/patches-2.11.0-dev.3.mpp",
+  "version": "2.11.0-dev.3",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY="
 }

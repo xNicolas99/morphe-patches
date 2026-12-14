@@ -55,23 +55,25 @@ final class KeyboardMic {
         int size = Math.round(48 * service.getResources().getDisplayMetrics().density);
         button.setMinimumHeight(size);
         button.setMinimumWidth(size);
-        button.setOnClickListener(v -> {
-            try {
-                EditorInfo field = service.getCurrentInputEditorInfo();
-                InputConnection connection = service.getCurrentInputConnection();
-                if (connection == null || !allowed(field) || !service.isInputViewShown() ||
-                        !v.isShown() || v.getWindowToken() == null) return;
-                Panel previous = current.get();
-                if (previous != null) previous.close();
-                Panel panel = new Panel(service, field, connection, v);
-                current = new WeakReference<>(panel);
-                panel.show();
-            } catch (RuntimeException unavailable) {
-                stop(service);
-                Toast.makeText(service, text("Cannot open dictation.", "Diktat nicht verfügbar."), Toast.LENGTH_SHORT).show();
-            }
-        });
+        button.setOnClickListener(v -> open(service, v));
         return button;
+    }
+
+    static void open(InputMethodService service, View v) {
+        try {
+            EditorInfo field = service.getCurrentInputEditorInfo();
+            InputConnection connection = service.getCurrentInputConnection();
+            if (connection == null || !allowed(field) || !service.isInputViewShown() ||
+                    !v.isShown() || v.getWindowToken() == null) return;
+            Panel previous = current.get();
+            if (previous != null) previous.close();
+            Panel panel = new Panel(service, field, connection, v);
+            current = new WeakReference<>(panel);
+            panel.show();
+        } catch (RuntimeException unavailable) {
+            stop(service);
+            Toast.makeText(service, text("Cannot open dictation.", "Diktat nicht verfügbar."), Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** Called on selection, session and IME visibility changes. Never resume recording automatically. */

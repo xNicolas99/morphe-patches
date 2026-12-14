@@ -1,6 +1,7 @@
 import com.android.tools.smali.dexlib2.DexFileFactory;
 import com.android.tools.smali.dexlib2.Opcodes;
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import java.io.File;
@@ -15,11 +16,29 @@ public class KeyboardHooks {
 
     public static void main(String[] args) throws Exception {
         var container = DexFileFactory.loadDexContainer(new File(args[0]), Opcodes.getDefault());
-        Set<String> enabled = Set.copyOf(java.util.Arrays.asList(args).subList(1, args.length));
+        Set<String> enabled = new java.util.HashSet<>(java.util.Arrays.asList(args).subList(1, args.length));
+        boolean layout = enabled.remove("layout");
+        int matched = 0;
         var hooks = new HashMap<String, Integer>();
         var flags = new HashMap<String, Boolean>();
         for (String file : container.getDexEntryNames()) {
             for (var c : container.getEntry(file).getDexFile().getClasses()) {
+                if (c.getType().equals("Lcom/samsung/android/honeyboard/service/Row;")) {
+                    for (var m : c.getMethods()) {
+                        if (!m.getName().equals("<init>")) continue;
+                        var impl = m.getImplementation();
+                        for (var insn : impl.getInstructions()) {
+                            if (insn instanceof ReferenceInstruction ref && ref.getReference() instanceof MethodReference call
+                                    && call.getDefiningClass().equals("Lorg/ungoogled/samsungkeyboard/Languages;")
+                                    && call.getName().equals("preloaded")) {
+                                var invoke = (FiveRegisterInstruction) insn;
+                                if (invoke.getRegisterD() != impl.getRegisterCount() - 2)
+                                    throw new AssertionError("Wrong language flag");
+                                matched++;
+                            }
+                        }
+                    }
+                }
                 if (!IME.equals(c.getType()) && !LOCAL.equals(c.getType())) continue;
                 for (var m : c.getMethods()) {
                     if (m.getImplementation() == null) continue;
@@ -39,6 +58,7 @@ public class KeyboardHooks {
                 }
             }
         }
+        if (matched != (layout ? 1 : 0)) throw new AssertionError("Layout hooks: " + matched);
         var expected = Map.of("onStartInput/clear", 1, "onStartInputView/start", 1, "onFinishInput/clear", 1,
                 "onFinishInputView/clear", 1, "onUpdateSelection/changed", 1);
         if (!hooks.equals(enabled.isEmpty() ? Map.of() : expected)) throw new AssertionError(hooks);

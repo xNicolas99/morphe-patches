@@ -28,7 +28,7 @@ def command(*args, expected=True):
     return process.stdout
 
 
-def fixture(work, deps):
+def fixture(work, deps, early_flag=False):
     # Synthetic resources and method shapes for the package-name and system-access checks.
     resources = work / "res"
     values = resources / "values"
@@ -70,13 +70,19 @@ def fixture(work, deps):
     row = work / "Row.java"
     row.write_text(f"""package {PKG}.service;
         public class Row {{
-            final boolean preloaded;
-            Row({PKG}.base.languagepack.language.Language l, boolean flag) {{preloaded = flag;}}
+            final boolean downloaded, preloaded, checked;
+            Row({PKG}.base.languagepack.language.Language l, boolean first, boolean flag, boolean last) {{
+                downloaded = first;
+                preloaded = flag;
+                checked = last;
+            }}
             public String toString() {{
+                {"boolean cached = preloaded;" if early_flag else ""}
                 StringBuilder b = new StringBuilder("LanguageDownloadItem(language=");
+                b.append(downloaded);
                 b.append(this.hashCode());
                 b.append(", isPreloaded=");
-                return b.append(preloaded).toString();
+                return b.append({"cached" if early_flag else "preloaded"}).append(", isChecked=").append(checked).toString();
             }}
             public String waiting(android.content.SharedPreferences prefs, int which) {{
                 String key = "NEED_TO_DOWNLOAD_SELECTED_LANGUAGES";
@@ -144,8 +150,16 @@ def run(deps, bundle):
             flags = {"useWords": typing, "useMic": MIC in patches, "useImages": IMAGE in patches,
                      "usePersonal": PERSONAL in patches, "useAuto": CORRECT in patches}
             command("java", "-cp", os.pathsep.join(map(str, (runtime, work))), "KeyboardHooks", output,
-                    *(name for name, enabled in flags.items() if enabled))
+                    *(name for name, enabled in flags.items() if enabled), *(["layout"] if LAYOUT in patches else []))
             print("Synthetic APK passed", package, patches)
+
+        # 594075400 reads several boolean fields before their labels. The following field is a decoy.
+        early = fixture(work / "early", deps, early_flag=True)
+        output = work / "early.apk"
+        command("java", "-jar", runtime, "patch", "--unsigned", "--exclusive", "-p", bundle,
+                "--enable=" + LAYOUT, "-o", output, early)
+        command("java", "-cp", os.pathsep.join(map(str, (runtime, work))), "KeyboardHooks", output, "layout")
+        print("Early-read language flag passed")
 
         # No Samsung SPRs or One UI libraries in this test fixture. It must not pass as a supported ROM build.
         failure = command("java", "-jar", deps / "desktop119.jar", "patch", "--unsigned", "--exclusive",
