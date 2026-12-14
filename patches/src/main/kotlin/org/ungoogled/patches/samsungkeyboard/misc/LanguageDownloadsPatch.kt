@@ -8,6 +8,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -15,6 +16,8 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
+import org.ungoogled.patches.samsungkeyboard.sboard.argumentRegisters
+import org.ungoogled.patches.samsungkeyboard.sboard.call
 
 private const val DOWNLOADS = "Lorg/ungoogled/samsungkeyboard/Downloads;"
 private const val LANGUAGES = "Lorg/ungoogled/samsungkeyboard/Languages;"
@@ -148,6 +151,52 @@ internal val languageDownloadsPatch = bytecodePatch(
     }
 }
 
+/**
+ * Some builds load the row's flags up front. Trace the register passed to append(boolean) for
+ * this specific label, never the first boolean read after the label (it may be a different flag).
+ */
+internal fun printedPreloadedField(method: Method): FieldReference {
+    fun mismatch(): Nothing = throw PatchException("${method.definingClass}: cannot trace $PRELOADED_LABEL to one boolean field")
+    val code = method.implementation?.instructions?.toList() ?: mismatch()
+    val label = code.indices.singleOrNull { i ->
+        ((code[i] as? ReferenceInstruction)?.reference as? StringReference)?.string == PRELOADED_LABEL
+    } ?: mismatch()
+    val labelRegister = (code[label] as? OneRegisterInstruction)?.registerA ?: mismatch()
+    val builder = "Ljava/lang/StringBuilder;"
+    val appendLabel = code.getOrNull(label + 1)?.takeIf {
+        it.call() == "$builder->append(Ljava/lang/String;)$builder"
+    }?.argumentRegisters()?.takeIf { it.size == 2 && it[1] == labelRegister } ?: mismatch()
+    val appendValue = (label + 2 until minOf(code.size, label + 6)).firstOrNull {
+        code[it].call() != null
+    } ?: mismatch()
+    val value = code[appendValue]
+    if (value.call() != "$builder->append(Z)$builder") mismatch()
+    val target = value.argumentRegisters().takeIf { it.size == 2 } ?: mismatch()
+    var receiver = appendLabel[0]
+    for (i in label + 2 until appendValue) {
+        val insn = code[i]
+        if (insn.opcode == Opcode.NOP) continue
+        if (insn.opcode == Opcode.MOVE_RESULT_OBJECT && i == label + 2) {
+            receiver = (insn as OneRegisterInstruction).registerA
+        } else if (insn.opcode != Opcode.IGET_BOOLEAN || (insn as TwoRegisterInstruction).registerA == receiver) mismatch()
+    }
+    if (receiver != target[0]) mismatch()
+    val source = target[1]
+    for (i in appendValue - 1 downTo 0) {
+        val insn = code[i]
+        if (insn is OffsetInstruction || !insn.opcode.canContinue()) mismatch()
+        if (!insn.opcode.setsRegister()) continue
+        val dest = (insn as? OneRegisterInstruction)?.registerA ?: mismatch()
+        if (insn.opcode.setsWideRegister() && dest + 1 == source) mismatch()
+        if (dest != source) continue
+        if (insn.opcode != Opcode.IGET_BOOLEAN) mismatch()
+        return ((insn as ReferenceInstruction).reference as? FieldReference)?.takeIf {
+            it.definingClass == method.definingClass && it.type == "Z"
+        } ?: mismatch()
+    }
+    mismatch()
+}
+
 /** An explicit fallback for users who cannot obtain models. Only the settings row is affected. */
 @Suppress("unused")
 val bundledTypingLayoutsPatch = bytecodePatch(
@@ -167,13 +216,7 @@ val bundledTypingLayoutsPatch = bytecodePatch(
         }
         val rowClass = rowClasses.singleOrNull() ?: throw PatchException("Languages page row ($LANGUAGE_ROW): ${rowClasses.size} candidates")
         val toString = rowClass.methods.first { it.name == "toString" && it.parameterTypes.isEmpty() }
-        val toStringInsns = toString.implementation!!.instructions.toList()
-        val labelAt = toStringInsns.indexOfFirst { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == PRELOADED_LABEL }
-        if (labelAt < 0) throw PatchException("$PRELOADED_LABEL not in ${rowClass.type}.toString")
-        val preloadedField = toStringInsns.drop(labelAt).firstOrNull { it.opcode == Opcode.IGET_BOOLEAN }
-            ?.let { (it as ReferenceInstruction).reference as FieldReference }
-            ?.takeIf { it.definingClass == rowClass.type }
-            ?: throw PatchException("${rowClass.type}: no preloaded flag after $PRELOADED_LABEL")
+        val preloadedField = printedPreloadedField(toString)
         var rows = 0
         for (constructor in mutableClassDefBy(rowClass.type).methods.filter { it.name == "<init>" }) {
             val implementation = constructor.implementation ?: continue

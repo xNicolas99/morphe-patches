@@ -26,7 +26,7 @@ for patch in catalog["patches"]:
 keyboard = apps["com.samsung.android.honeyboard"]
 canonical = keyboard["Enable non-One UI ROM support"]["compatiblePackages"]
 assert len(canonical) == 1 and canonical[0]["apkFileType"] == "APK"
-assert "5.9.40.75" in [t["version"] for t in canonical[0]["targets"]]
+assert [t.get("minSdk") for t in canonical[0]["targets"] if t["version"] == "5.9.40.75"] == [33]
 assert all(p["compatiblePackages"] == canonical for p in keyboard.values())
 matrix = (ROOT / "PATCH_COMPATIBILITY.md").read_text()
 for title, patch in keyboard.items():
