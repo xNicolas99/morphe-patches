@@ -30,4 +30,5 @@ java -cp "$tmp:$MORPHE_JAR" org.ungoogled.patches.shared.PngChecksKt
 java -m jdk.compiler/com.sun.tools.javac.Main -cp "$MORPHE_JAR" -d "$tmp" tools/tests/PatchGraph.java
 java -cp "$tmp:$MORPHE_JAR" PatchGraph "$out"/patches-*.mpp
 python3 -B tools/tests/catalog.py "$out"
+python3 -B tools/tests/completion/candidates.py
 python3 -B tools/tests/completion/fixture.py "$deps" "$out"/patches-*.mpp
