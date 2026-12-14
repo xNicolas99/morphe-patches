@@ -15,6 +15,8 @@ import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBIL
 import org.ungoogled.patches.samsungkeyboard.sboard.SBoardSelection
 import org.w3c.dom.Document
 import org.w3c.dom.Element
+import java.io.File
+import java.util.WeakHashMap
 
 private const val STOCK_PACKAGE = "com.samsung.android.honeyboard"
 
@@ -22,7 +24,8 @@ private fun Document.elements(tag: String): List<Element> =
     getElementsByTagName(tag).let { list -> (0 until list.length).map { list.item(it) as Element } }
 
 /** The authorities and permission names the manifest moves; the code's literals of them follow. */
-private val renamed = mutableMapOf<String, String>()
+// Both contexts of a Patcher run share a workspace. Do not mix authorities from concurrent runs.
+private val renamePlans = WeakHashMap<File, Map<String, String>>()
 
 /**
  * Installs Samsung Keyboard as its own app next to the system one, which a patched (re-signed) copy cannot
@@ -81,19 +84,29 @@ internal fun ResourcePatchContext.moveKeyboardManifest(new: String) {
     // package move with it, the few others (Bixby's dictation permission, two Samsung toolkit
     // providers) get the new package in front.
     fun moved(value: String) = if (under(value)) new + value.substring(old.length) else "$new.$value"
-    renamed.clear()
+    val renamed = mutableMapOf<String, String>()
     var authorities = 0
     var permissions = 0
 
     document("AndroidManifest.xml").use { manifest ->
         val root = manifest.documentElement
         if (root.getAttribute("package") != old) throw PatchException("not Samsung Keyboard's manifest")
+        // Relative component classes resolve against the manifest package. The actual classes do not move.
+        val components = setOf("application", "activity", "activity-alias", "service", "provider", "receiver", "instrumentation")
+        for (element in manifest.elements("*").filter { it.tagName in components }) {
+            for (attribute in listOf("android:name", "android:targetActivity", "android:parentActivityName",
+                    "android:appComponentFactory", "android:backupAgent", "android:manageSpaceActivity")) {
+                val value = element.getAttribute(attribute)
+                if (value.startsWith(".")) element.setAttribute(attribute, old + value)
+                else if (value.isNotEmpty() && '.' !in value && !value.startsWith("@")) element.setAttribute(attribute, "$old.$value")
+            }
+        }
         root.setAttribute("package", new)
         root.removeAttribute("android:sharedUserId")
         root.removeAttribute("coreApp")
 
         val own = manifest.elements("permission").map { it.getAttribute("android:name") }.toSet()
-        for (element in manifest.elements("permission") + manifest.elements("uses-permission")) {
+        for (element in manifest.elements("permission") + manifest.elements("uses-permission") + manifest.elements("uses-permission-sdk-23")) {
             val name = element.getAttribute("android:name")
             if (name !in own) continue
             element.setAttribute("android:name", moved(name))
@@ -121,16 +134,20 @@ internal fun ResourcePatchContext.moveKeyboardManifest(new: String) {
     if (authorities < 17 || permissions < 11) {
         throw PatchException("package rename found $authorities authorities and $permissions permissions")
     }
+    synchronized(renamePlans) { renamePlans[fileWorkspace] = renamed }
 }
 
 /** Moves every literal in code that names a moved authority or permission (and content:// URIs built on them). */
 internal fun BytecodePatchContext.moveKeyboardLiterals() {
+    val renamed = synchronized(renamePlans) { renamePlans.remove(fileWorkspace) }
+        ?: throw PatchException("Missing keyboard manifest rename plan")
     // Exact names, and content:// URIs built on them.
     fun rename(s: String): String? {
         renamed[s]?.let { return it }
         if (s.startsWith("content://")) {
             val rest = s.removePrefix("content://")
-            val hit = renamed.keys.filter { rest == it || rest.startsWith("$it/") }.maxByOrNull { it.length } ?: return null
+            val hit = rest.takeWhile { it != '/' && it != '?' && it != '#' }
+            if (hit !in renamed) return null
             return "content://" + renamed.getValue(hit) + rest.substring(hit.length)
         }
         return null

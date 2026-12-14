@@ -44,9 +44,11 @@ def fixture(work, deps):
     manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
         package="{PKG}" android:versionCode="1" android:versionName="5.9.40.75">
         <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36"/>
-        <uses-permission android:name="android.permission.INTERNET"/>{permissions}
+        <uses-permission android:name="android.permission.INTERNET"/>
+        <uses-permission-sdk-23 android:name="android.permission.INTERNET"/>{permissions}
         <application android:label="@string/app_name" android:icon="@mipmap/app_icon" android:roundIcon="@mipmap/ic_launcher_round">
             <service android:name="{SERVICE}" android:exported="false"/>
+            <receiver android:name=".TestReceiver" android:exported="false"/>
             <provider android:name="test.Only" android:exported="false" android:authorities="{authorities}"/>
         </application></manifest>''')
     aapt, sdk = deps / "aapt2", deps / "android-36/android.jar"
@@ -84,7 +86,9 @@ def run(deps, bundle):
                     "-p", bundle, *(f"--enable={name}" for name in patches), "-o", output, apk)
             manifest = command(deps / "aapt2", "dump", "xmltree", output, "--file", "AndroidManifest.xml")
             assert f'package="{package}"' in manifest, manifest[:600]
-            assert ((package + ".provider.t0") in manifest)
+            assert (package + ".provider.t0") in manifest
+            if package != PKG:
+                assert (PKG + ".TestReceiver") in manifest
             assert ("android.permission.INTERNET" in manifest) == (OFFLINE not in patches)
             assert ("android.permission.RECORD_AUDIO" in manifest) == (VOICE in patches)
             assert ("android.intent.action.PROCESS_TEXT" in manifest) == (VOICE in patches)

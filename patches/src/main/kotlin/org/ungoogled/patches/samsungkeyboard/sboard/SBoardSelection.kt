@@ -19,6 +19,7 @@ internal object SBoardSelection {
     private val ranFirst = WeakHashMap<Any, MutableList<String>>()
 
     /** From "Build SBoard" and its resource half: this run builds SBoard. */
+    @Synchronized
     fun select(context: Any) {
         val earlier = ranFirst[context]
         if (!earlier.isNullOrEmpty()) throw PatchException(
@@ -29,6 +30,7 @@ internal object SBoardSelection {
     }
 
     /** For a patch SBoard does its own way: true when this run builds SBoard, so the patch leaves it alone. */
+    @Synchronized
     fun builds(context: Any, patch: String): Boolean {
         if (selected.containsKey(context)) return true
         ranFirst.getOrPut(context) { mutableListOf() } += patch

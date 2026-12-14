@@ -41,7 +41,7 @@ public final class SystemAccess {
     }
 
     private static void refused(String name, RuntimeException e) {
-        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "setting refused: " + name + " (" + e.getMessage() + ")");
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "setting refused: " + name + " (" + e.getClass().getSimpleName() + ")");
     }
 
     /** The one refused read the keyboard depends on: which keyboards are on, as the system lists them. */

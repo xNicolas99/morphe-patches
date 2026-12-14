@@ -185,9 +185,10 @@ val removeInternetPermissionPatch = resourcePatch(
 
     execute {
         document("AndroidManifest.xml").use { manifest ->
-            val list = manifest.getElementsByTagName("uses-permission")
-            val internet = (0 until list.length).map { list.item(it) as Element }
-                .filter { it.getAttribute("android:name") == "android.permission.INTERNET" }
+            val internet = listOf("uses-permission", "uses-permission-sdk-23").flatMap { tag ->
+                val list = manifest.getElementsByTagName(tag)
+                (0 until list.length).map { list.item(it) as Element }
+            }.filter { it.getAttribute("android:name") == "android.permission.INTERNET" }
             if (internet.isEmpty()) throw PatchException("no INTERNET permission in the manifest")
             internet.forEach { it.parentNode.removeChild(it) }
         }

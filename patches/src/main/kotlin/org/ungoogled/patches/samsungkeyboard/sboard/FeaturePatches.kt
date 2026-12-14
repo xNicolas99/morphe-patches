@@ -245,7 +245,7 @@ val noContactsAccessPatch = resourcePatch(
     execute {
         // The keyboard checks the permission before every contacts read, so without it it just never reads them.
         document("AndroidManifest.xml").use { manifest ->
-            val contacts = manifest.elements("uses-permission").filter { it.getAttribute("android:name") == "android.permission.READ_CONTACTS" }
+            val contacts = (manifest.elements("uses-permission") + manifest.elements("uses-permission-sdk-23")).filter { it.getAttribute("android:name") == "android.permission.READ_CONTACTS" }
             if (contacts.isEmpty()) throw PatchException("no READ_CONTACTS permission in the manifest")
             contacts.forEach { it.parentNode.removeChild(it) }
         }
