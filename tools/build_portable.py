@@ -200,6 +200,8 @@ def build(args, work):
     bundle.parent.mkdir(parents=True)
     with ZipFile(bundle, "w") as archive, ZipFile(work / "classes.jar") as classes:
         write_entry(archive, "META-INF/MANIFEST.MF", manifest(root, version, args.epoch))
+        for name in ("NOTICE", "LICENSE"):
+            write_entry(archive, name, (root / name).read_bytes())
         for name in classes.namelist():
             write_entry(archive, name, classes.read(name))
         resources = root / "patches/src/main/resources"
