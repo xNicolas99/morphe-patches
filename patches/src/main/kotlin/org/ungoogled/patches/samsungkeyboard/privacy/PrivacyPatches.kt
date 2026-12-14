@@ -17,6 +17,7 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.ungoogled.patches.samsung.hideDiagnosticsAgent
 import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
+import org.ungoogled.patches.samsungkeyboard.misc.checkLocalPrivacy
 import org.w3c.dom.Element
 
 private const val GSIM_LOGGER = "Lcom/samsung/android/sdk/handwriting/GSIMLogger;"
@@ -152,6 +153,7 @@ val alwaysIncognitoPatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
 
     execute {
+        checkLocalPrivacy(true)
         // The keyboard's incognito check -- true in a field that asks not to be learned from, a private field or
         // the Secure Folder -- answers yes everywhere. It is the no-argument boolean that asks the Secure Folder test
         // (the input binding's user is a Secure Folder) and tests that flag, itself or through the no-argument

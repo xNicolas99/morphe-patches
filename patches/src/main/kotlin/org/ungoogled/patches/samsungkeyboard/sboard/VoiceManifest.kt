@@ -7,7 +7,7 @@ private const val DICTATION = "org.ungoogled.samsungkeyboard.VoiceActivity"
 private const val RECORD_AUDIO = "android.permission.RECORD_AUDIO"
 private const val SERVICE = "android.speech.RecognitionService"
 
-internal fun addDictation(manifest: Document, fail: (String) -> Nothing) {
+internal fun addDictation(manifest: Document, selectionAction: Boolean = true, fail: (String) -> Nothing) {
     fun Element.elements(tag: String) = getElementsByTagName(tag).let { list ->
         (0 until list.length).map { list.item(it) as Element }
     }
@@ -19,7 +19,7 @@ internal fun addDictation(manifest: Document, fail: (String) -> Nothing) {
 
     val root = manifest.documentElement
     val app = root.elements("application").singleOrNull() ?: fail("expected one keyboard application")
-    if (app.named("activity", DICTATION).isNotEmpty()) fail("dictation activity already declared")
+    if (selectionAction && app.named("activity", DICTATION).isNotEmpty()) fail("dictation activity already declared")
 
     val permissions = root.named("uses-permission", RECORD_AUDIO) + root.named("uses-permission-sdk-23", RECORD_AUDIO)
     if (permissions.isEmpty()) {
@@ -34,6 +34,7 @@ internal fun addDictation(manifest: Document, fail: (String) -> Nothing) {
         ?: manifest.createElement("queries").also { root.insertBefore(it, app) }
     if (queries.named("action", SERVICE).isEmpty()) queries.append("intent").append("action", SERVICE)
 
+    if (!selectionAction) return
     app.append("activity", DICTATION).apply {
         setAttribute("android:label", "Offline dictation")
         setAttribute("android:theme", "@android:style/Theme.DeviceDefault.DayNight")

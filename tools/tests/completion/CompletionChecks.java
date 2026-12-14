@@ -54,6 +54,36 @@ public final class CompletionChecks {
         assert CompletionWords.prefix("me@here", 7, 7).isEmpty();
         assert CompletionWords.prefix(null, -1, -1).isEmpty();
         assert CompletionWords.prefix("a".repeat(31), 31, 31).isEmpty();
+        WordWindow initial = WordWindow.read("Tastaur", 7, 7, 0);
+        WordWindow spaced = WordWindow.read("Tastaur ", 8, 8, 0);
+        assert spaced.canCorrect(initial, 7, 7, 8);
+        assert !spaced.canCorrect(initial, 6, 6, 8);
+        assert !spaced.canCorrect(initial, 7, 6, 8);
+        assert !spaced.canCorrect(null, 7, 7, 8);
+        assert !spaced.canCorrect(WordWindow.read("Tastaur ", 7, 7, 0), 7, 7, 8);
+        assert !spaced.canCorrect(WordWindow.read("Tastaur", 7, 7, -1), 7, 7, 8);
+        assert !spaced.matches(WordWindow.read("Tastaur ", 8, 8, 9));
+        assert !spaced.matches(WordWindow.read("Tasttur ", 8, 8, 0));
+        assert WordWindow.read("Tastatur", 3, 5, 0) == null;
+        assert WordWindow.read("Tastatur", 3, 3, 0) == null;
+        assert WordWindow.read("Ich gehe heute ", 15, 15, 0).context.equals("gehe heute");
+        Path privateDir = Files.createTempDirectory("personal-dictionary");
+        try {
+            PersonalWords personal = new PersonalWords(privateDir.toFile());
+            personal.update("Testname", true);
+            personal.update("testname", true);
+            assert personal.entries().size() == 1;
+            assert new PersonalWords(privateDir.toFile()).entries().contains("testname");
+            try {
+                personal.update("abc123", true);
+                throw new AssertionError("saved a number");
+            } catch (IllegalArgumentException expected) {}
+            personal.update("Testname", false);
+            assert new PersonalWords(privateDir.toFile()).entries().isEmpty();
+            personal.clear();
+        } finally {
+            Files.deleteIfExists(privateDir);
+        }
         int text = InputType.TYPE_CLASS_TEXT;
         assert CompletionWords.allowed(text, 0);
         assert CompletionWords.allowed(text | InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, 0);

@@ -2,6 +2,7 @@ package org.ungoogled.samsungkeyboard;
 
 import android.content.res.AssetManager;
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
 import android.os.Handler;
 import android.os.LocaleList;
 import android.os.Looper;
@@ -17,32 +18,64 @@ import android.widget.Toast;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Opt-in use of Android's IME candidate area. The patch excludes hosts with their own candidate view. */
+/** All entry points run on the IME thread. Only this class owns the candidate row. */
 public final class LocalSuggestions {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static CompletionWords words; // worker thread only
+    private static PersonalWords personal; // worker thread only
     private static WeakReference<LinearLayout> row = new WeakReference<>(null);
+    private static WeakReference<InputMethodService> owner = new WeakReference<>(null);
     private static volatile long generation;
     private static boolean unavailable;
+    private static WordWindow last;
+    private static Undo undo;
 
-    private LocalSuggestions() {
-    }
+    private LocalSuggestions() {}
+
+    // Individually enabled by the patcher. D8 runs without shrinking or inlining.
+    private static boolean useWords() { return false; }
+    private static boolean useAuto() { return false; }
+    private static boolean usePersonal() { return false; }
+    private static boolean useMic() { return false; }
+    private static boolean useImages() { return false; }
 
     private static boolean eligible(InputMethodService service, InputConnection connection) {
         EditorInfo info = service.getCurrentInputEditorInfo();
-        return info != null && CompletionWords.allowed(info.inputType, info.imeOptions) && service.isInputViewShown()
-                && connection != null && connection == service.getCurrentInputConnection();
+        return owner.get() == service && info != null && CompletionWords.allowed(info.inputType, info.imeOptions)
+                && service.isInputViewShown() && connection != null && connection == service.getCurrentInputConnection();
     }
 
-    /** Invalidate pending replies on a new input session, a hidden keyboard or a selection change. */
+    /** Called before the original onStartInputView. The IME may only become visible after it returns. */
+    public static void start(InputMethodService service) {
+        clear(service);
+        owner = new WeakReference<>(service);
+        long ticket = generation;
+        MAIN.post(() -> {
+            if (owner.get() != service) return;
+            if (useImages()) ClipboardImages.watch(service, LocalSuggestions::refresh);
+            if (ticket == generation) refresh(service);
+        });
+    }
+
     public static void clear(InputMethodService service) {
+        if (owner.get() != null && owner.get() != service) return;
+        owner.clear();
         generation++;
+        last = null;
+        undo = null;
+        if (useImages()) ClipboardImages.stop(service);
+        if (useMic()) KeyboardMic.stop(service);
+        hide(service);
+    }
+
+    private static void hide(InputMethodService service) {
         LinearLayout bar = row.get();
         if (bar == null || bar.getContext() != service) return;
         try {
@@ -57,69 +90,171 @@ public final class LocalSuggestions {
     }
 
     public static void changed(InputMethodService service, int oldStart, int oldEnd, int start, int end) {
-        if (unavailable || start != end || start < 2) {
-            clear(service);
+        if (owner.get() != service) return;
+        if (useMic()) KeyboardMic.stop(service);
+        if (start != end || start < 0) {
+            generation++;
+            last = null;
+            undo = null;
+            hide(service);
             return;
         }
+        schedule(service, oldStart, oldEnd, start);
+    }
+
+    private static void refresh(InputMethodService service) {
+        schedule(service, -1, -1, -1);
+    }
+
+    private static void schedule(InputMethodService service, int oldStart, int oldEnd, int start) {
+        if (owner.get() != service) return;
         final long ticket = ++generation;
         MAIN.postDelayed(() -> {
             if (ticket != generation) return;
             try {
                 InputConnection connection = service.getCurrentInputConnection();
                 if (!eligible(service, connection)) {
-                    clear(service);
+                    hide(service);
+                    return;
+                }
+                if (!useWords() || unavailable) {
+                    display(service, connection, ticket, null, Collections.emptyList(), Collections.emptyList());
                     return;
                 }
                 LocaleList hints = service.getCurrentInputEditorInfo().hintLocales;
                 Locale locale = hints != null && !hints.isEmpty() ? hints.get(0) : Locale.getDefault();
-                WORKER.execute(() -> query(service, connection, ticket, "de".equals(locale.getLanguage())));
+                WordWindow previous = last;
+                WORKER.execute(() -> query(service, connection, ticket, "de".equals(locale.getLanguage()),
+                        previous, oldStart, oldEnd, start));
             } catch (RuntimeException ignored) {
-                clear(service);
+                hide(service);
             }
-        }, 65);
+        }, start < 0 ? 0 : 35);
     }
 
-    private static String prefix(InputConnection connection) {
-        SurroundingText text = connection.getSurroundingText(CompletionWords.LIMIT + 1, 1, 0);
-        if (text == null) return "";
-        return CompletionWords.prefix(text.getText(), text.getSelectionStart(), text.getSelectionEnd());
+    private static WordWindow read(InputConnection connection) {
+        SurroundingText text = connection.getSurroundingText(96, 1, 0);
+        return text == null ? null : WordWindow.read(text.getText(), text.getSelectionStart(), text.getSelectionEnd(), text.getOffset());
     }
 
-    private static void query(InputMethodService service, InputConnection connection, long ticket, boolean german) {
+    private static void query(InputMethodService service, InputConnection connection, long ticket, boolean german,
+                              WordWindow previous, int oldStart, int oldEnd, int start) {
         if (generation != ticket) return;
         try {
             if (words == null) {
                 AssetManager assets = service.getAssets();
-                try (InputStream de = assets.open("local_words/de.txt"); InputStream en = assets.open("local_words/en.txt")) {
-                    words = new CompletionWords(de, en);
+                try (InputStream de = assets.open("local_words/de.txt"); InputStream en = assets.open("local_words/en.txt");
+                     InputStream model = assets.open("local_words/context.txt")) {
+                    words = new CompletionWords(de, en, model);
+                }
+            }
+            if (usePersonal() && personal == null) {
+                try {
+                    personal = new PersonalWords(service.getNoBackupFilesDir());
+                } catch (IOException ignored) {
+                    // A storage failure must not disable the bundled words.
                 }
             }
             if (generation != ticket) return;
-            String fragment = prefix(connection);
-            List<String> results = words.suggest(fragment, german);
+            WordWindow value = read(connection);
+            List<String> saved = personal == null ? Collections.emptyList() : personal.entries();
+            boolean correct = value != null && useAuto() && Build.VERSION.SDK_INT >= 34
+                    && value.canCorrect(previous, oldStart, oldEnd, start) && !CompletionWords.contains(saved, value.completed);
+            String fix = correct ? words.correction(value.completed, words.german(previous.context, value.completed, german), true) : null;
+            List<String> results = value == null ? Collections.emptyList()
+                    : words.suggest(value.prefix, value.context, german, saved);
             MAIN.post(() -> {
                 if (ticket != generation) return;
                 try {
-                    if (results.isEmpty() || !eligible(service, connection)) clear(service);
-                    else display(service, connection, ticket, fragment, results);
+                    if (!eligible(service, connection)) {
+                        hide(service);
+                        return;
+                    }
+                    last = value;
+                    if (undo != null && !undo.matches(value)) undo = null;
+                    if (fix != null && value.matches(read(connection)) && ticket == generation && eligible(service, connection)) {
+                        int from = value.cursor - value.completed.length() - 1;
+                        if (replace(connection, from, value.cursor, fix + " ")) {
+                            undo = new Undo(from + fix.length() + 1, fix, value.completed);
+                            last = null;
+                            refresh(service);
+                            return;
+                        }
+                    }
+                    display(service, connection, ticket, value, results, saved);
                 } catch (RuntimeException ignored) {
-                    clear(service);
+                    hide(service);
                 }
             });
-        } catch (IOException e) {
+        } catch (IOException failure) {
             MAIN.post(() -> {
                 if (ticket != generation) return;
                 unavailable = true;
-                clear(service);
+                refresh(service);
                 Toast.makeText(service, german ? "Wortlisten fehlen." : "Word lists unavailable.", Toast.LENGTH_LONG).show();
             });
         } catch (RuntimeException ignored) {
-            MAIN.post(() -> { if (ticket == generation) clear(service); });
+            MAIN.post(() -> { if (ticket == generation) hide(service); });
         }
     }
 
+    // One edit operation. Never emulate replacement by deleting text and hoping a second call succeeds.
+    private static boolean replace(InputConnection connection, int start, int end, String text) {
+        return Build.VERSION.SDK_INT >= 34 && start >= 0 && end > start
+                && connection.replaceText(start, end, text, 1, null);
+    }
+
+    private static final class Undo {
+        final int cursor;
+        final String corrected, original;
+
+        Undo(int cursor, String corrected, String original) {
+            this.cursor = cursor;
+            this.corrected = corrected;
+            this.original = original;
+        }
+
+        boolean matches(WordWindow window) {
+            return window != null && window.atEnd && window.cursor == cursor && corrected.equals(window.completed);
+        }
+    }
+
+    private static void save(InputMethodService service, String word, boolean add) {
+        WORKER.execute(() -> {
+            try {
+                if (personal == null) personal = new PersonalWords(service.getNoBackupFilesDir());
+                personal.update(word, add);
+                MAIN.post(() -> refresh(service));
+            } catch (IOException | RuntimeException failure) {
+                MAIN.post(() -> Toast.makeText(service, "Personal dictionary unavailable.", Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    private static void action(LinearLayout bar, String label, InputMethodService service, InputConnection connection,
+                               long ticket, WordWindow value, Runnable onClick) {
+        Button button = new Button(service);
+        button.setAllCaps(false);
+        button.setText(label);
+        button.setSingleLine();
+        button.setEllipsize(TextUtils.TruncateAt.END);
+        button.setFilterTouchesWhenObscured(true);
+        button.setOnClickListener(v -> {
+            if (ticket != generation) return;
+            try {
+                if (eligible(service, connection) && value.matches(read(connection))
+                        && ticket == generation && eligible(service, connection)) onClick.run();
+            } catch (RuntimeException ignored) {
+                // A closed editor must never cause a retry on the next connection.
+            } finally {
+                if (ticket == generation) refresh(service);
+            }
+        });
+        bar.addView(button, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+    }
+
     private static void display(InputMethodService service, InputConnection connection,
-                                long ticket, String fragment, List<String> results) {
+                                long ticket, WordWindow value, List<String> results, List<String> saved) {
         LinearLayout bar = row.get();
         if (bar == null || bar.getContext() != service || !bar.isAttachedToWindow()) {
             bar = new LinearLayout(service);
@@ -129,24 +264,40 @@ public final class LocalSuggestions {
             row = new WeakReference<>(bar);
         }
         bar.removeAllViews();
-        for (String word : results) {
-            Button button = new Button(service);
-            button.setAllCaps(false);
-            button.setText(word);
-            button.setSingleLine();
-            button.setEllipsize(TextUtils.TruncateAt.END);
-            button.setOnClickListener(v -> {
-                if (ticket != generation) return;
-                try {
-                    if (!eligible(service, connection) || !fragment.equals(prefix(connection))) return;
-                    if (connection.finishComposingText()) connection.commitText(word.substring(fragment.length()), 1);
-                } catch (RuntimeException ignored) {
-                    // Editor closed. Never retry a write on the next connection.
-                } finally {
-                    clear(service);
-                }
+        View image = useImages() ? ClipboardImages.create(service) : null;
+        View mic = useMic() ? KeyboardMic.create(service) : null;
+        int remaining = image != null && mic != null ? 2 : 3;
+        Undo back = undo;
+        if (back != null && back.matches(value)) {
+            action(bar, "↶ " + back.original, service, connection, ticket, value, () -> {
+                undo = null;
+                replace(connection, value.cursor - back.corrected.length() - 1, value.cursor, back.original + " ");
             });
-            bar.addView(button, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            remaining--;
+        }
+        if (value != null && usePersonal() && CompletionWords.learnable(value.prefix) && !words.known(value.prefix)) {
+            boolean add = !CompletionWords.contains(saved, value.prefix);
+            action(bar, (add ? "+ " : "− ") + value.prefix, service, connection, ticket, value,
+                    () -> save(service, value.prefix, add));
+            remaining--;
+        }
+        for (String word : results) {
+            if (remaining <= 0) break;
+            boolean suffix = word.startsWith(value.prefix);
+            if (!suffix && (Build.VERSION.SDK_INT < 34 || value.cursor < 0)) continue;
+            action(bar, word, service, connection, ticket, value, () -> {
+                boolean accepted = suffix
+                        ? connection.finishComposingText() && connection.commitText(word.substring(value.prefix.length()), 1)
+                        : replace(connection, value.cursor - value.prefix.length(), value.cursor, word);
+                if (accepted && usePersonal() && CompletionWords.contains(saved, word)) save(service, word, true);
+            });
+            remaining--;
+        }
+        if (image != null) bar.addView(image);
+        if (mic != null) bar.addView(mic);
+        if (bar.getChildCount() == 0) {
+            hide(service);
+            return;
         }
         bar.setVisibility(View.VISIBLE);
         service.setCandidatesViewShown(true);
