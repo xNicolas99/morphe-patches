@@ -1,6 +1,6 @@
 # Nicolas Keyboard Patches
 
-Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.4 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
+Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.5 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
 
 ## Patch-Quelle einrichten
 
@@ -10,14 +10,16 @@ Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/m
    https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
    ```
 
-2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.4**, enthält 37 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
-3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.4.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
+2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.5**, enthält 37 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
+3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.5.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
 4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
 5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
 
-## Update von dev.3 auf dev.4
+## Update auf dev.5
 
-Die bisherige Version konnte beim Wechsel von der Tastatur in die Einstellungen abstürzen. In dev.4 verwaltet die lokale Wortleiste nur noch ihre eigene Ansicht. Sie berücksichtigt den sichtbaren und antippbaren Bereich, den Honeyboard nach der Android-Berechnung festlegt. Die [Testanleitung](TESTING.md#wechsel-in-die-einstellungen) beschreibt, wie sich beide Änderungen überprüfen lassen.
+Wenn der Manager bei **Emoji 17 picker** mit `No unique Samsung Emoji 17 catalog selector` abgebrochen hat, die bestehende Quelle aktualisieren. Dev.5 prüft, welche Methode die Samsung-Tabellen gemeinsam verwenden. Das [Patchprotokoll](TESTING.md#emoji-17-im-manager) zeigt `Emoji 17 enabled` bei erfolgreicher Aktivierung. Bei `Emoji 17 skipped` bleibt die bisherige Auswahl erhalten und die übrigen Patches können weiterlaufen.
+
+Dev.3 konnte beim Wechsel von der Tastatur in die Einstellungen abstürzen. Seit dev.4 verwaltet die lokale Wortleiste nur noch ihre eigene Ansicht. Sie berücksichtigt den sichtbaren und antippbaren Bereich, den Honeyboard nach der Android-Berechnung festlegt. Die [Testanleitung](TESTING.md#wechsel-in-die-einstellungen) beschreibt, wie sich beide Änderungen überprüfen lassen.
 
 1. Im Manager die Remote-Quelle aktualisieren und die Versionsnummer prüfen.
 2. Dieselbe unveränderte Samsung-APK neu patchen. Bei einem Update der umbenannten App den bisherigen Paketnamen und Signierschlüssel beibehalten, damit persönliche Einstellungen erhalten bleiben können.
@@ -62,7 +64,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.4**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;277 patches total
+> **v2.11.0-dev.5**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;277 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -578,7 +580,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | [Change app name](#change-app-name) | Renames Samsung Keyboard, so the two keyboards can be told apart. | • App name |
 | [Change package name](#change-package-name) | Installs next to the system Samsung Keyboard under its own package name. | • Package name |
 | [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics, crash reports and typed-text collection. |  |
-| [Emoji 17 picker](#emoji-17-picker) | Selects Samsung’s built-in Emoji 17 keyboard and skin tone tables. Requires a compatible system emoji font. Tested on build 594075400. |  |
+| [Emoji 17 picker](#emoji-17-picker) | Selects Samsung’s built-in Emoji 17 tables. Requires a compatible font. Logs a warning and keeps the original picker if the tables cannot be verified. |  |
 | [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Keyboard usable on non-One UI ROMs. |  |
 | [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
 | [Local autocorrect](#local-autocorrect) | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |

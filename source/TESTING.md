@@ -1,12 +1,25 @@
-# Tests der Vorschau 2.11.0-dev.4
+# Tests der Vorschau 2.11.0-dev.5
 
 Stand 14. Dezember 2026. **Patchen, Wiederaufbau und die Signatur eines Testprofils wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Emoji 17 im Manager
+
+Mit 13 Patches brach dev.4 unter Morphe Manager 2.12.0-dev.2 auf Android 17 mit `No unique Samsung Emoji 17 catalog selector` ab. Auch mit dem [Quellstand des verwendeten Patchers 2.9.1-dev.10](https://github.com/MorpheApp/morphe-patcher/tree/3f33f1698695fe8906c60a7aa7d8ffaf356aaa2f) ließ sich dieser Abbruch am Rechner mit Build 594075400 nicht reproduzieren. Für den Vergleich wurden die Kotlin-Quellen mit ARSCLib `07bc67108b` kompiliert und über Morphe Desktop 2.7.0 geladen. Das ist ein JVM-Test ohne Android-Laufzeit.
+
+Mit dev.5 bestand die gleiche Auswahl aus zwölf Patches und **Emoji 17 picker** diesen Test. Der Prüfcode kontrollierte die aktivierte Rückgabe direkt im erzeugten DEX. Bei einem eigenen Test im Manager die bestehende Quelle auf dev.5 aktualisieren, dieselbe Original-APK auswählen und im Patchprotokoll nach einer dieser Meldungen suchen.
+
+| Meldung | Bedeutung |
+|---|---|
+| `Emoji 17 enabled. Verified 9 categories` | Ergebnis auf 594075400. Anschließend die Emoji-Auswahl auf dem Gerät testen. |
+| `Emoji 17 skipped` | Der Patch ließ die Samsung-Auswahl unverändert. Die Zeile enthält die Zahl der Kategorien, gemeinsamen Aufrufe und bestätigten Treffer. Für die Diagnose genügen diese Zeile und die APK-Buildnummer. |
+
+Eine synthetische APK mit einer umbenannten Methode, zwei Versionsmarken und einer zweiten, unpassenden Methode reproduziert die Fehlermeldung unter dev.4. Dev.5 ändert nur den gemeinsamen Abruf. Zwei weitere Tests decken mehrdeutige und fehlende Tabellen ab. Bei beiden bleibt die Auswahl unverändert und die lokale Wortvervollständigung wird gepatcht. Die Diagnose entsteht im Patcher und erfasst keine Tastatureingaben.
 
 ## Wechsel in die Einstellungen
 
 **Rückmeldung zu dev.3.** Der Wechsel über das Zahnrad löste einen `StackOverflowError` aus. Die Zusatzzeile blieb beim Tippen leer. Die [Ursachenanalyse](HONEYBOARD_ANALYSIS.md#wechsel-in-die-einstellungen) erläutert den beobachteten Aufrufpfad und den vermuteten Darstellungsfehler.
 
-**Prüfung mit dev.4.** Die nachgestellte Auswahl umfasst Always use GIPHY, Change app name, Change package name, Disable telemetry, Enable non-One UI ROM support, Local autocorrect, Local word completion, No GIF tracking, On-device keyboard microphone, Personal local dictionary, Remove internet permission und Stop remote updates. Die Unteroptionen wurden zunächst mit ihren Standardwerten getestet.
+**Prüfung mit dev.5.** Die nachgestellte Auswahl umfasst Always use GIPHY, Change app name, Change package name, Disable telemetry, Enable non-One UI ROM support, Local autocorrect, Local word completion, No GIF tracking, On-device keyboard microphone, Personal local dictionary, Remove internet permission und Stop remote updates. Die Unteroptionen wurden zunächst mit ihren Standardwerten getestet.
 
 - Das Zwölferprofil wurde mit der Original-APK gepatcht. Mit dem zusätzlichen Patch **Emoji 17 picker** wurden Wiederaufbau, lokale Testsignatur und APK-Signaturprüfung abgeschlossen. Auch der gemeinsame Test mit beiden Samsung-Unteroptionen gelang.
 - Insgesamt bestanden acht Profile die Prüfung von ZIP, Manifest, eingebetteten Wortlisten, nativen Bibliotheken und DEX. Hinzu kamen das Minimalprofil, das Viererprofil, das Layoutprofil, beide Samsung-Optionen im erweiterten Profil und ein Belastungstest mit 36 Patches einschließlich SBoard. Die absichtlich gewählte Kombination aus persönlichem Wörterbuch und Inkognito wurde wie erwartet abgelehnt.
@@ -46,7 +59,7 @@ Der zusätzliche Negativtest aus Minimalprofil, Always incognito und Personal lo
 
 Alle zwölf Ergebnisse bestanden die Prüfung von ZIP, Paketname, Internetberechtigung, einmaliger Mikrofondeklaration, optionalen Wortlisten und DEX-Hooks. Schon die Original-APK fordert Mikrofonzugriff an. Die 46 nativen Bibliotheken blieben jeweils bytegleich. Beim signierten Viererprofil und beim Original waren alle unkomprimierten Bibliotheken im ZIP auf 16 KiB ausgerichtet. Die ELF-Segmente haben eine Ausrichtung von mindestens 16 KiB. Ein erfolgreicher Start auf einem Gerät mit 16-KiB-Speicherseiten bleibt zu prüfen.
 
-### Wiederholung mit dev.4
+### Wiederholung mit dev.5
 
 Beispiel für die lokale Wiederholung mit einer eigenen APK und einer separat geprüften MPP. Die temporären Testdateien gehören außerhalb des Repositories. Für jede Option `-O` hinter dem zugehörigen Patchnamen angeben.
 
@@ -72,11 +85,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797283200
+export SOURCE_DATE_EPOCH=1797284100
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.4.mpp build/check2/patches-2.11.0-dev.4.mpp
+cmp build/portable/patches-2.11.0-dev.5.mpp build/check2/patches-2.11.0-dev.5.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -100,7 +113,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.691.591 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.691.735 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP umfasst 12.692.004 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.692.148 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 277 öffentliche Patches für 89 Pakete. 37 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 918 Objekten und 833 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Keyboard-Kompilation gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -109,8 +122,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 
 ```text
 090eb14f17b540e8af107da6538fbcbd13ad2bdfd1eb819a93af7619e8b49d29  patches-2.10.4.mpp
-98598b50c9414549479836ad2a204cd700670c75758010063f06d1781087eaf9  patches-2.11.0-dev.4.mpp (vor der Signatur)
-63c887b2fc871a4f756594c2391790aa59fb12b4f0dcd298da35f713653fed4e  patches-2.11.0-dev.4.mpp (signiert)
+9dcee63295c45d498769f6d48b67a1d378af4c7a27bb8c1d96770738afe787e6  patches-2.11.0-dev.5.mpp (vor der Signatur)
+1512cab1099ce9196154f991d0cf06b0a79ba984d1ede1cc7926c013155ee8de  patches-2.11.0-dev.5.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
@@ -130,7 +143,7 @@ Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Mor
 | SBoard | Build SBoard, beide Namensänderungen, lokale Ergänzung, alle vier Extras, Diktat und Internetentzug | Bestanden, `org.ungoogled.sboard` hat Vorrang |
 | Nur Non-One-UI | Keine Samsung-SPR-Ressourcen in der Test-APK | Erwarteter Abbruch wegen SPR. Das echte Minimalprofil bestand separat. |
 
-## Manueller Testplan für dev.4 auf dem Xiaomi
+## Manueller Testplan für dev.5 auf dem Xiaomi
 
 Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein Root, entsperrter Bootloader oder Shizuku erforderlich. Nach Möglichkeit dieselben Schritte auf einem zweiten ROM und Android 16 wiederholen.
 

@@ -57,7 +57,7 @@ Alle nachfolgenden Tabellen beschreiben den Quellcode. „An“ und „Aus“ be
 | Change app name | An | Nur Manifest-Labels mit Verweis auf `app_name` ändern. Keine eigene App-ID. SBoard-Namen haben Vorrang. |
 | Change package name | An | Eigenes Paket, siehe Abhängigkeiten. Daten werden bei einem Paketwechsel nicht automatisch übertragen. |
 | Disable telemetry | An | Zielt auf Samsung Analytics, DiagMon, GSIM und je nach Build auf KI-Einwilligung und Suchtextsammlung. Kein direkter Eingriff in Modellanfragen erkennbar. Keine vollständige Netzwerksperre. |
-| Emoji 17 picker | Aus | Aktiviert die in dieser APK vorhandenen Emoji-17-Tabellen in der Samsung-Auswahl. Benötigt eine passende Systemschrift. |
+| Emoji 17 picker | Aus | Aktiviert die in dieser APK vorhandenen Emoji-17-Tabellen in der Samsung-Auswahl. Benötigt eine passende Systemschrift. Bei unklarer Zuordnung bleibt die Standardauswahl erhalten. Im Protokoll nach `Emoji 17 enabled` bzw. `Emoji 17 skipped` suchen. |
 | Enable non-One UI ROM support | An | Basis für HyperOS. Die Erweiterung liefert u. a. Ersatz für Samsung-Dienste. Seriennummer und IMEI bleiben bei den abgefangenen Aufrufen leer. Ein serverseitiger Effekt ist offen. |
 | Hide predictive text download prompt | Aus | Erweiterung. Kann das Lesen der Warteliste `NEED_TO_DOWNLOAD_SELECTED_LANGUAGES` verändern. Für die Diagnose ausgeschaltet lassen. Im Ausgangskatalog aktiv. |
 | Local word completion | Aus | Erweiterung und Ressourcenpatch `localWords` mit zwei Wortlisten, Lizenztexten und einem Kontextmodell. Berücksichtigt DE/EN, Tippfehler und die letzten beiden Wörter. Vom Samsung-Download unabhängig. Verweigert den Patch bei erkennbarer eigener Android-Kandidatenansicht. Bei fehlender Callback-Unterstützung deaktivieren. |

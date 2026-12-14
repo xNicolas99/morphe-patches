@@ -1,6 +1,6 @@
 # Samsung Keyboard auf HyperOS
 
-**Stand** 2.11.0-dev.4 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
+**Stand** 2.11.0-dev.5 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
 
 ## Was bisher passierte
 
@@ -67,6 +67,10 @@ Dev.4 verwendet keine Steueraufrufe für das Android-Kandidatenfenster. `clear` 
 In 594075400 belegt das Eingabefenster die gesamte Höhe. Samsung ersetzt die vom Framework berechneten Abstände und legt eine eigene Berührungsregion fest. Damit kann die vorherige Zusatzzeile Platz beanspruchen, ohne sichtbar oder bedienbar zu sein. [SamsungCandidates.java](extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/SamsungCandidates.java) setzt die Leiste jetzt in das bestehende Tastaturfenster. Erst nach der Samsung-Berechnung legt die Erweiterung die Position unmittelbar oberhalb der Tasten fest und ergänzt die Berührungsregion um das sichtbare Rechteck. Fehlt der Platz oder ist die betreffende Region leer, bleibt die Zeile ausgeblendet. Die Wirkung auf HyperOS ist noch zu prüfen.
 
 ### Emoji 17
+
+Die vorige Erkennung verlangte eine einzige Methode mit einer exakt geordneten Liste von fünf Versionsnamen und fünf Rückgabestellen. Der gemeldete Abbruch in dev.4 zeigt, dass diese Prüfung im Manager keinen eindeutigen Treffer lieferte. Der konkrete Unterschied zur lokal getesteten Datei ist offen.
+
+Dev.5 verwendet den String-Index für `EMOJI_17_0`. In 594075400 enthalten neun Methoden von `Llc0/a;` die Tabellen für 16 und 17. Der Konstruktor und die statischen Initialisierer von `Lkc0/a;` und `Lkc0/e;` verwenden denselben Versionsabruf `Llc0/c;->a()Ljava/lang/String;`. Die Namen dienen nur zur Beschreibung des Referenzbuilds. Der Patch prüft mindestens acht Kategoriemethoden in einer Klasse sowie einen unabhängigen Tabelleninitialisierer. Nur ein gemeinsamer, parameterloser String-Abruf mit beiden Versionsmarken und einem verfügbaren Register darf verändert werden. Bei fehlender oder mehrdeutiger Zuordnung protokolliert der Patch die Zähler und überspringt die Änderung.
 
 Der [optionale Patch](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/EmojiPickerPatch.kt) erkennt die Versionsauswahl und die dazugehörigen Kategorietabellen. Beim untersuchten Build wählt Samsung ab `SEM_PLATFORM_INT = 170500` die Stufe `EMOJI_17_0`. Der Kompatibilitätswert 140000 führte zur Auswahl von Emoji 15.1. Der Patch ändert nur den Rückgabewert der Emoji-Auswahl. Die übrigen Plattformabfragen bleiben intakt. Acht neue Grundzeichen bzw. Sequenzen aus [Unicode Emoji 17.0](https://www.unicode.org/emoji/charts-17.0/emoji-released.html) wurden im erzeugten DEX nachgewiesen. Varianten mit Hauttönen und die Anzeige beim Empfänger müssen auf Geräten geprüft werden.
 
