@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-14T21:15:00",
-  "description": "Honeyboard 5.9.40.75 preview. Layout fix, optional Samsung suggestion row and navigation microphone. Tested patching build 594075400. Device testing pending.",
-  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.3/patches-2.11.0-dev.3.mpp",
-  "version": "2.11.0-dev.3",
+  "created_at": "2026-12-14T21:20:00",
+  "description": "Honeyboard preview. Fixes recursive IME shutdown and moves local suggestions into the keyboard window. Optional Emoji 17 picker. Device retest pending.",
+  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.4/patches-2.11.0-dev.4.mpp",
+  "version": "2.11.0-dev.4",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY="
 }

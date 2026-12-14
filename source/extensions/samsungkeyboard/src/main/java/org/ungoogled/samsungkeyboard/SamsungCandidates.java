@@ -1,5 +1,7 @@
 package org.ungoogled.samsungkeyboard;
 
+import android.content.res.ColorStateList;
+import android.graphics.Rect;
 import android.inputmethodservice.InputMethodService;
 import android.view.Gravity;
 import android.view.View;
@@ -7,6 +9,8 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ImageButton;
+import android.widget.TextView;
 
 /** Own only our row. Never clear Samsung children, change their visibility or replace their listeners. */
 final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.OnGlobalLayoutListener {
@@ -15,12 +19,18 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
     private final InputMethodService service;
     private FrameLayout host;
     private ViewTreeObserver observer;
-    private boolean androidRow;
+    private FrameLayout content;
+    private final int[] origin = new int[2];
+    private final Rect bounds = new Rect();
+    private final int rowHeight;
     private boolean pending;
 
     SamsungCandidates(InputMethodService service) {
         super(service);
         this.service = service;
+        rowHeight = Math.round(48 * getResources().getDisplayMetrics().density);
+        setGravity(Gravity.CENTER);
+        setVisibility(GONE);
         setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         setImportantForContentCapture(IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
     }
@@ -64,32 +74,90 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
         host = null;
     }
 
+    void addTool(View button) {
+        addView(button, new LayoutParams(rowHeight, rowHeight));
+    }
+
+    private void style() {
+        boolean dark = getResources().getConfiguration().isNightModeActive();
+        int foreground = dark ? 0xfff5f5f7 : 0xff19191e;
+        setBackgroundColor(dark ? 0xff19191e : 0xfff1f1f5);
+        for (int i = 0; i < getChildCount(); i++) {
+            View button = getChildAt(i);
+            button.setBackgroundColor(0x00000000);
+            if (button instanceof TextView) ((TextView) button).setTextColor(foreground);
+            if (button instanceof ImageButton) ((ImageButton) button).setImageTintList(ColorStateList.valueOf(foreground));
+        }
+    }
+
+    private void leaveWindow() {
+        FrameLayout previous = content;
+        content = null;
+        if (previous != null && getParent() == previous) previous.removeView(this);
+        setTranslationY(0);
+    }
+
     void hideRow() {
+        // setCandidatesViewShown(false) can synchronously hide the IME again from onFinishInputView.
+        // Remove just this view. The window and the framework candidate frame belong to the IME.
         setVisibility(GONE);
+        leaveWindow();
         leaveHost();
-        if (androidRow) service.setCandidatesViewShown(false);
         removeAllViews();
     }
 
-    private void showAndroid() {
+    private void showWindowRow() {
         leaveHost();
-        if (!androidRow || getParent() == null) service.setCandidatesView(this);
-        androidRow = true;
-        setVisibility(VISIBLE);
-        service.setCandidatesViewShown(true);
+        View root = service.getWindow().getWindow().getDecorView().findViewById(android.R.id.content);
+        if (!(root instanceof FrameLayout)) {
+            hideRow();
+            return;
+        }
+        if (content != root || getParent() != root) {
+            leaveWindow();
+            content = (FrameLayout) root;
+            setVisibility(INVISIBLE);
+            content.addView(this, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, rowHeight, Gravity.TOP));
+        }
+        requestLayout();
+    }
+
+    /** Honeyboard uses a full-height input view. Its own insets describe where the keys actually begin. */
+    void position(InputMethodService.Insets out) {
+        FrameLayout frame = content;
+        if (frame == null || getParent() != frame || getVisibility() == GONE) return;
+        int bottom = out.visibleTopInsets;
+        int height = getHeight();
+        int width = getWidth();
+        frame.getLocationInWindow(origin);
+        int y = bottom - origin[1] - height;
+        boolean region = out.touchableInsets == InputMethodService.Insets.TOUCHABLE_INSETS_REGION;
+        if (height <= 0 || width <= 0 || y < 0 || bottom >= origin[1] + frame.getHeight()
+                || !frame.isShown() || (region && out.touchableRegion.isEmpty())) {
+            if (getVisibility() != INVISIBLE) setVisibility(INVISIBLE);
+            return;
+        }
+        int left = origin[0] + getLeft();
+        bounds.set(left, bottom - height, left + width, bottom);
+        setTranslationY(y - getTop());
+        if (getVisibility() != VISIBLE) setVisibility(VISIBLE);
+        out.visibleTopInsets = bounds.top;
+        if (out.contentTopInsets >= bounds.top) out.contentTopInsets = bounds.top;
+        if (region) out.touchableRegion.union(bounds);
     }
 
     void showRow() {
+        if (getChildCount() == 0) {
+            hideRow();
+            return;
+        }
+        style();
         FrameLayout next = target();
         if (next != null) {
             try {
                 if (host != next || getParent() != next) {
+                    leaveWindow();
                     leaveHost();
-                    if (androidRow) {
-                        service.setCandidatesViewShown(false);
-                        if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
-                        androidRow = false;
-                    }
                     host = next;
                     host.addView(this, new FrameLayout.LayoutParams(
                             LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
@@ -102,7 +170,7 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
                 // A custom container may refuse additional children.
             }
         }
-        showAndroid();
+        showWindowRow();
     }
 
     @Override public void onGlobalLayout() {
@@ -114,10 +182,10 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
             pending = false;
             if (host == null || getVisibility() != INVISIBLE) return;
             try {
-                if (service.isInputViewShown() && LocalSuggestions.current(this)) showAndroid();
+                if (service.isInputViewShown() && LocalSuggestions.current(this)) showWindowRow();
                 else hideRow();
             } catch (RuntimeException ignored) {
-                leaveHost();
+                hideRow();
             }
         });
     }

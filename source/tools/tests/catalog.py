@@ -36,7 +36,7 @@ matrix = (ROOT / "PATCH_COMPATIBILITY.md").read_text()
 for title, patch in keyboard.items():
     expected = "An" if patch["default"] else "Aus"
     assert matrix.count(f"| {title} | {expected} |") == 1, title
-for opt_in in ("Local word completion", "Local autocorrect", "Personal local dictionary",
+for opt_in in ("Emoji 17 picker", "Local word completion", "Local autocorrect", "Personal local dictionary",
                "On-device keyboard microphone", "Paste clipboard images", "Use bundled typing layouts", "On-device dictation for selected text",
                "Hide predictive text download prompt", "Remove internet permission", "Always incognito", "Build SBoard"):
     assert not keyboard[opt_in]["default"]

@@ -1,6 +1,6 @@
 # Nicolas Keyboard Patches
 
-Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.3 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
+Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.4 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
 
 ## Patch-Quelle einrichten
 
@@ -10,10 +10,19 @@ Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/m
    https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
    ```
 
-2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.3**, enthält 36 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
-3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.3.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
+2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.4**, enthält 37 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
+3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.4.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
 4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
 5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
+
+## Update von dev.3 auf dev.4
+
+Die bisherige Version konnte beim Wechsel von der Tastatur in die Einstellungen abstürzen. In dev.4 verwaltet die lokale Wortleiste nur noch ihre eigene Ansicht. Sie berücksichtigt den sichtbaren und antippbaren Bereich, den Honeyboard nach der Android-Berechnung festlegt. Die [Testanleitung](TESTING.md#wechsel-in-die-einstellungen) beschreibt, wie sich beide Änderungen überprüfen lassen.
+
+1. Im Manager die Remote-Quelle aktualisieren und die Versionsnummer prüfen.
+2. Dieselbe unveränderte Samsung-APK neu patchen. Bei einem Update der umbenannten App den bisherigen Paketnamen und Signierschlüssel beibehalten, damit persönliche Einstellungen erhalten bleiben können.
+3. Für neue Emojis **Emoji 17 picker** zusätzlich auswählen. Der Patch aktiviert Samsungs vorhandene Emoji-17-Auswahl. Er ändert weder die Systemschrift noch die One-UI-Version. Orca, Posaune und Schatztruhe eignen sich zum Testen. Bei fehlenden Zeichen oder Kästchen die Systemschrift und die empfangende App prüfen.
+4. Die erzeugte APK als Update installieren. Bis zum Gerätetest eine zweite Tastatur aktiviert lassen.
 
 ## Deutsch und Englisch auf HyperOS
 
@@ -26,13 +35,13 @@ Für den ersten Test der lokalen Funktionen in der Patch-Auswahl nur diese vier 
 
 Bei freiem Paketnamen die Samsung-Namen behalten. Für reguläre Samsung-Downloads Internet erlauben und **Use bundled typing layouts**, **Hide predictive text download prompt**, **Stop remote updates** sowie **Always incognito** ausgeschaltet lassen. Für einen reinen Samsung-Vergleich auch **Local word completion** und alle zugehörigen Extras deaktivieren. Nur wenn DE/EN sonst nicht auswählbar sind, den Layoutschalter getrennt testen.
 
-Die lokale Funktion enthält 121.544 deutsche und 115.272 englische Wortformen. Sie schlägt nach einem Leerzeichen anhand von bis zu zwei vorangegangenen Wörtern ein nächstes Wort vor. Die Sprachauswahl ist eine Schätzung. „Ich gehe heute “ kann „Abend“ liefern. Standardmäßig erscheinen die Vorschläge in einer zusätzlichen Android-Leiste. Samsung benötigt für seine eigene Wortvorhersage weiterhin passende Sprachmodelle.
+Die lokale Funktion enthält 121.544 deutsche und 115.272 englische Wortformen. Sie schlägt nach einem Leerzeichen anhand von bis zu zwei vorangegangenen Wörtern ein nächstes Wort vor. Die Sprachauswahl ist eine Schätzung. „Ich gehe heute “ kann „Abend“ liefern. Standardmäßig erscheinen die Vorschläge in einer zusätzlichen Zeile im Tastaturfenster. Samsung benötigt für seine eigene Wortvorhersage weiterhin passende Sprachmodelle.
 
-### Zwei neue Einstellungen in dev.3
+### Zwei optionale Samsung-Einstellungen
 
 Beide sind beim ersten Test ausgeschaltet. Für einen zweiten Durchgang in Morphe die Einstellungen des jeweiligen Patches öffnen und die Original-APK neu patchen.
 
-- **Local word completion → Prefer Samsung suggestion bar** zeigt die lokalen Vorschläge in Samsungs eigener Leiste, sofern sie sichtbar, breit genug und frei ist. Wenn Samsung selbst Inhalte anzeigt, weicht die lokale Ergänzung auf die Android-Leiste aus.
+- **Local word completion → Prefer Samsung suggestion bar** zeigt die lokalen Vorschläge in Samsungs eigener Leiste, sofern sie sichtbar, breit genug und frei ist. Wenn Samsung selbst Inhalte anzeigt, weicht die lokale Ergänzung auf die Zusatzleiste aus.
 - **On-device keyboard microphone → Use Samsung navigation microphone** öffnet beim Start über das Samsung-Mikrofon der Navigationsleiste den lokalen Diktatdialog. Erst die Wahl einer Sprache startet die Aufnahme. Falls HyperOS die Samsung-Taste ausblendet, bleibt das zusätzliche Mikrofon verfügbar. Der Schalter betrifft weder die Seitentaste noch den langen Druck auf die Leertaste.
 
 Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK den erwarteten Aufbau nicht hat, die betroffene Einstellung deaktivieren.
@@ -48,12 +57,12 @@ Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK 
 
 Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zusätzlich **Remove internet permission** wählen. Andere Systemdienste behalten ihre eigenen Zugriffsrechte. Die ältere Aktion **On-device dictation for selected text** bleibt separat verfügbar.
 
-[Kompatibilität aller 36 Schalter](PATCH_COMPATIBILITY.md) · [Testplan für Xiaomi](TESTING.md) · [Einschränkungen](KNOWN_LIMITATIONS.md) · [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) · [Audit](FINDINGS.md) · [Umsetzung](IMPLEMENTATION_PLAN.md) · [Änderungen](CHANGELOG.md)
+[Kompatibilität aller 37 Schalter](PATCH_COMPATIBILITY.md) · [Testplan für Xiaomi](TESTING.md) · [Einschränkungen](KNOWN_LIMITATIONS.md) · [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) · [Audit](FINDINGS.md) · [Umsetzung](IMPLEMENTATION_PLAN.md) · [Änderungen](CHANGELOG.md)
 
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.3**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;276 patches total
+> **v2.11.0-dev.4**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;277 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -361,7 +370,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 </details>
 
 <details>
-<summary>📱 Samsung Apps&nbsp;&nbsp;•&nbsp;&nbsp;32 apps&nbsp;&nbsp;•&nbsp;&nbsp;112 patches</summary>
+<summary>📱 Samsung Apps&nbsp;&nbsp;•&nbsp;&nbsp;32 apps&nbsp;&nbsp;•&nbsp;&nbsp;113 patches</summary>
 <br>
 <blockquote>
 
@@ -557,7 +566,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 </details>
 
 <details>
-<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;•&nbsp;&nbsp;17 patches</summary>
+<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;•&nbsp;&nbsp;18 patches</summary>
 <br>
 
 **Supported version(s):** 5.9.40.75, 5.9.40.48, 5.9.40.12, 5.9.40.11, 5.9.40.6, 5.9.30.97, 5.9.30.95, 5.9.30.90
@@ -569,6 +578,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | [Change app name](#change-app-name) | Renames Samsung Keyboard, so the two keyboards can be told apart. | • App name |
 | [Change package name](#change-package-name) | Installs next to the system Samsung Keyboard under its own package name. | • Package name |
 | [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics, crash reports and typed-text collection. |  |
+| [Emoji 17 picker](#emoji-17-picker) | Selects Samsung’s built-in Emoji 17 keyboard and skin tone tables. Requires a compatible system emoji font. Tested on build 594075400. |  |
 | [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Keyboard usable on non-One UI ROMs. |  |
 | [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
 | [Local autocorrect](#local-autocorrect) | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |

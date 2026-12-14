@@ -1,6 +1,19 @@
-# Tests der Vorschau 2.11.0-dev.3
+# Tests der Vorschau 2.11.0-dev.4
 
 Stand 14. Dezember 2026. **Patchen, Wiederaufbau und die Signatur eines Testprofils wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Wechsel in die Einstellungen
+
+**Rückmeldung zu dev.3.** Der Wechsel über das Zahnrad löste einen `StackOverflowError` aus. Die Zusatzzeile blieb beim Tippen leer. Die [Ursachenanalyse](HONEYBOARD_ANALYSIS.md#wechsel-in-die-einstellungen) erläutert den beobachteten Aufrufpfad und den vermuteten Darstellungsfehler.
+
+**Prüfung mit dev.4.** Die nachgestellte Auswahl umfasst Always use GIPHY, Change app name, Change package name, Disable telemetry, Enable non-One UI ROM support, Local autocorrect, Local word completion, No GIF tracking, On-device keyboard microphone, Personal local dictionary, Remove internet permission und Stop remote updates. Die Unteroptionen wurden zunächst mit ihren Standardwerten getestet.
+
+- Das Zwölferprofil wurde mit der Original-APK gepatcht. Mit dem zusätzlichen Patch **Emoji 17 picker** wurden Wiederaufbau, lokale Testsignatur und APK-Signaturprüfung abgeschlossen. Auch der gemeinsame Test mit beiden Samsung-Unteroptionen gelang.
+- Insgesamt bestanden acht Profile die Prüfung von ZIP, Manifest, eingebetteten Wortlisten, nativen Bibliotheken und DEX. Hinzu kamen das Minimalprofil, das Viererprofil, das Layoutprofil, beide Samsung-Optionen im erweiterten Profil und ein Belastungstest mit 36 Patches einschließlich SBoard. Die absichtlich gewählte Kombination aus persönlichem Wörterbuch und Inkognito wurde wie erwartet abgelehnt.
+- Der DEX-Test vergleicht den unveränderten und den aktivierten Emoji-Selektor. Er prüft neun Kategoriemethoden und die acht neuen Grundzeichen bzw. Sequenzen einschließlich Ballett, Orca und Posaune. Schrift und Wiedergabe auf dem Telefon sind offen.
+- Der Test verwirft Kandidatenfenster-Aufrufe aus den beiden lokalen Leistenklassen. Er prüft außerdem, dass die Korrektur der Abstände der Samsung-Berechnung folgt. Der isolierte JVM-Test durchlief 1.000 Zyklen mit wiederholtem Schließen, prüfte die Berührungsgrenzen und simulierte fehlenden Platz und eine belegte Samsung-Leiste.
+
+**Auf dem Xiaomi wiederholen.** Mit einer zweiten aktivierten Tastatur als Rückfall eine leere Notiz öffnen. „Tasta“ eingeben, den Vorschlag „Tastatur“ antippen und die Mikrofontaste prüfen. Das Zahnrad mehrmals öffnen, zurückwechseln, das Eingabefeld wechseln und die Tastatur ausblenden. Die Zeile darf dabei weder Platz reservieren noch unsichtbar Berührungen übernehmen. Anschließend die Emoji-Auswahl öffnen, nach Orca, Posaune und Schatztruhe in den passenden Kategorien suchen und sie in die Notiz einfügen. Mit einer weiteren App vergleichen. Bei erneutem Absturz reichen die Fehlerklasse und die obersten Aufrufzeilen aus dem Android-Fehlerdialog. Persönliche Feldinhalte und komplette Geräteprotokolle sind unnötig.
 
 ## Original-APK 594075400
 
@@ -9,6 +22,8 @@ Samsung Keyboard `com.samsung.android.honeyboard` 5.9.40.75, versionCode 5940754
 ```text
 SHA-256  6a011ff31270a53dcc53b891009956a13f4de1ba3d271a6ca4316a6215fae840
 ```
+
+### Vergleichsstand dev.3
 
 Morphe Desktop 2.7.0 mit Patcher 2.9.0, signierte MPP, explizite Auswahl mit `--exclusive --validate`. In dev.2 schlug das Layoutprofil am früh gelesenen Feld `isPreloaded` fehl. Die Warnung zum fehlenden Mindest-SDK entfällt in dev.3. Alle folgenden Profile konnten mit dev.3 vollständig gepatcht und wieder aufgebaut werden.
 
@@ -31,6 +46,8 @@ Der zusätzliche Negativtest aus Minimalprofil, Always incognito und Personal lo
 
 Alle zwölf Ergebnisse bestanden die Prüfung von ZIP, Paketname, Internetberechtigung, einmaliger Mikrofondeklaration, optionalen Wortlisten und DEX-Hooks. Schon die Original-APK fordert Mikrofonzugriff an. Die 46 nativen Bibliotheken blieben jeweils bytegleich. Beim signierten Viererprofil und beim Original waren alle unkomprimierten Bibliotheken im ZIP auf 16 KiB ausgerichtet. Die ELF-Segmente haben eine Ausrichtung von mindestens 16 KiB. Ein erfolgreicher Start auf einem Gerät mit 16-KiB-Speicherseiten bleibt zu prüfen.
 
+### Wiederholung mit dev.4
+
 Beispiel für die lokale Wiederholung mit einer eigenen APK und einer separat geprüften MPP. Die temporären Testdateien gehören außerhalb des Repositories. Für jede Option `-O` hinter dem zugehörigen Patchnamen angeben.
 
 ```bash
@@ -42,11 +59,11 @@ java -jar "$MORPHE_CLI" patch --exclusive --validate --unsigned -p "$MPP" \
   --enable="Local autocorrect" --enable="Personal local dictionary" --enable="Paste clipboard images" \
   -r "$work/report.json" -o "$work/test.apk" "$APK"
 javac -cp build/deps/desktop119.jar -d "$work" tools/tests/completion/{Build594075400,KeyboardHooks}.java
-java -cp "$work:build/deps/desktop119.jar" Build594075400 "$work/test.apk" privacy bar mic
+java -cp "$work:build/deps/desktop119.jar" Build594075400 "$work/test.apk" privacy bar mic row
 java -cp "$work:build/deps/desktop119.jar" KeyboardHooks "$work/test.apk" useWords useImages useMic usePersonal useAuto
 ```
 
-[Build594075400.java](tools/tests/completion/Build594075400.java) ist speziell für diesen Build. Für die Layout-Option zusätzlich `layout` übergeben. [Der JVM-Test](tools/tests/completion/candidates.py) simuliert freie und belegte Ansichten, einen zu schmalen Bereich und das Schließen während des Wechsels.
+[Build594075400.java](tools/tests/completion/Build594075400.java) ist speziell für diesen Build. Für die Layout-Option zusätzlich `layout` übergeben und bei aktiviertem Emoji-17-Patch `emoji` ergänzen. [Der JVM-Test](tools/tests/completion/candidates.py) simuliert freie und belegte Ansichten, einen zu schmalen Bereich und das Schließen während des Wechsels.
 
 ## Reproduzierbarer Build
 
@@ -55,11 +72,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797279000
+export SOURCE_DATE_EPOCH=1797283200
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.3.mpp build/check2/patches-2.11.0-dev.3.mpp
+cmp build/portable/patches-2.11.0-dev.4.mpp build/check2/patches-2.11.0-dev.4.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -83,8 +100,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.682.912 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.683.056 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
-| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 276 öffentliche Patches für 89 Pakete. 36 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 917 Objekten und 833 Kanten ohne Zyklen. |
+| Vorschau | Die unsignierte MPP umfasst 12.691.591 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.691.735 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 277 öffentliche Patches für 89 Pakete. 37 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 918 Objekten und 833 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Keyboard-Kompilation gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
 | Zwischenablage | Simulierte Zugriffe inklusive erneuter Registrierung, Providerfehler, MIME-Typ, HTML, UID und vertraulicher Clips bestanden. Testdoubles für Bildfreigabe, fehlende Rechte, manipulierte MIME-Angaben, Clipwechsel, falsche Zielverbindung und abgelehntes Einfügen. Keine echte Screenshot- oder URI-Freigabe. |
@@ -92,13 +109,13 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 
 ```text
 090eb14f17b540e8af107da6538fbcbd13ad2bdfd1eb819a93af7619e8b49d29  patches-2.10.4.mpp
-021a744bf512b58e5c826423ab2c8da81aea487ae1b3fd2977ab01be28e41b56  patches-2.11.0-dev.3.mpp (vor der Signatur)
-f98efd8f2f8af6631af7d2dd5b48c535d528f8f953cf259f46b9e50060ee9bbe  patches-2.11.0-dev.3.mpp (signiert)
+98598b50c9414549479836ad2a204cd700670c75758010063f06d1781087eaf9  patches-2.11.0-dev.4.mpp (vor der Signatur)
+63c887b2fc871a4f756594c2391790aa59fb12b4f0dcd298da35f713653fed4e  patches-2.11.0-dev.4.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
 
-[Der APK-Test](tools/tests/completion/fixture.py) erstellt zur Laufzeit eine kleine Eingabe-APK mit dem Testpaketnamen, führt den echten Patcher aus und kontrolliert unter anderem Manifest, Provider, Assets und DEX. [KeyboardHooks.java](tools/tests/completion/KeyboardHooks.java) liest die erzeugten DEX-Dateien und prüft je nach Auswahl alle fünf IME-Callbacks und deren jeweilige Anzahl sowie die tatsächlich gesetzten Schalter. Die erzeugten Test-APKs sind unsigniert und nur für die Prüfung bestimmt.
+[Der APK-Test](tools/tests/completion/fixture.py) erstellt zur Laufzeit eine kleine Eingabe-APK mit dem Testpaketnamen, führt den echten Patcher aus und kontrolliert unter anderem Manifest, Provider, Assets und DEX. [KeyboardHooks.java](tools/tests/completion/KeyboardHooks.java) liest die erzeugten DEX-Dateien und prüft je nach Auswahl alle sieben IME-Callbacks und deren jeweilige Anzahl sowie die tatsächlich gesetzten Schalter. Die erzeugten Test-APKs sind unsigniert und nur für die Prüfung bestimmt.
 
 | Erzeugte Variante | Gewählte Optionen | Automatisches Ergebnis |
 |---|---|---|
@@ -113,12 +130,12 @@ Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Mor
 | SBoard | Build SBoard, beide Namensänderungen, lokale Ergänzung, alle vier Extras, Diktat und Internetentzug | Bestanden, `org.ungoogled.sboard` hat Vorrang |
 | Nur Non-One-UI | Keine Samsung-SPR-Ressourcen in der Test-APK | Erwarteter Abbruch wegen SPR. Das echte Minimalprofil bestand separat. |
 
-## Manueller Testplan – vollständig ausstehend
+## Manueller Testplan für dev.4 auf dem Xiaomi
 
 Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein Root, entsperrter Bootloader oder Shizuku erforderlich. Nach Möglichkeit dieselben Schritte auf einem zweiten ROM und Android 16 wiederholen.
 
 1. **Vorbereitung.** Eine zweite funktionierende IME aktiviert lassen. Manager-Version, ROM-Build, Android-Sicherheitsstand, APK-Version 5.9.40.75, vollständigen versionCode, SHA-256, ABI und Bundle-Version festhalten. Nur unveränderte, rechtmäßig bezogene vollständige APKs verwenden. Nie die bereits gepatchte Ausgabe erneut als Eingabe wählen. Mehrere verfügbare versionCodes getrennt dokumentieren.
-2. **Quelle.** [Vorschau](README.md#patch-quelle-einrichten) als Remote-Quelle eintragen. Erwartet sind die Version oben und 36 Patchnamen für Honeyboard. Für diese App nacheinander nur Fork, nur Upstream, beide und wieder nur Fork aktivieren. Quelle und Paket je Karte festhalten. Keinen parallelen lokalen Import aktiv lassen. Bei einer Warnung über einen geänderten Schlüssel oder eine gesperrte Quelle abbrechen und die Herkunft klären.
+2. **Quelle.** [Vorschau](README.md#patch-quelle-einrichten) als Remote-Quelle eintragen. Erwartet sind die Version oben und 37 Patchnamen für Honeyboard. Für diese App nacheinander nur Fork, nur Upstream, beide und wieder nur Fork aktivieren. Quelle und Paket je Karte festhalten. Keinen parallelen lokalen Import aktiv lassen. Bei einer Warnung über einen geänderten Schlüssel oder eine gesperrte Quelle abbrechen und die Herkunft klären.
 3. **Minimalprofil.** Vorauswahl vollständig abwählen. Nur `Enable non-One UI ROM support` anwenden. Patchfehler mit Patchname und bereinigter Fehlerklasse festhalten. Nur bei freiem Paketnamen und freien Authorities installieren. Tastatur aktivieren, auswählen, in zwei Offline-Editoren tippen, IME wechseln, Gerät neu starten, Einstellungen und Toolbar prüfen. Ein nicht erreichbarer Editor oder ein Absturz ist ein Fehler.
 4. **Varianten.** Mit derselben Original-APK das [Zweitpaket und SBoard](PATCH_COMPATIBILITY.md) einzeln bauen. Paketname, Label, Icon, Provider und unabhängige Einstellungen prüfen. Erst danach die absichtliche Kombination SBoard plus beide Namensoptionen testen. SBoard muss Vorrang haben. Signaturkonflikte im Originalpaket durch eine getrennte Variante vermeiden. Keine bestehende App ungefragt deinstallieren.
 5. **Reguläre Sprachdaten.** Im Minimalprofil ohne lokale Option und mit INTERNET die Sprachenverwaltung öffnen. DE allein, EN allein und beide aktiv versuchen. Pro Sprache Angebot, Schaltfläche, Beginn, Ende, Fehlermeldung, Zustand nach Neustart und erneuten Versuch protokollieren. Ohne Netz starten, anschließend Netz wieder einschalten und erneut testen. Bei 1004 nur Code und Zeitpunkt festhalten. Ein nutzbares Layout oder eine geschlossene Meldung reicht nie als Erfolgsbeleg.

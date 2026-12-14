@@ -39,10 +39,18 @@ public class KeyboardHooks {
                         }
                     }
                 }
-                if (!IME.equals(c.getType()) && !LOCAL.equals(c.getType())) continue;
+                boolean bar = c.getType().equals("Lorg/ungoogled/samsungkeyboard/SamsungCandidates;");
+                if (!bar && !IME.equals(c.getType()) && !LOCAL.equals(c.getType())) continue;
                 for (var m : c.getMethods()) {
                     if (m.getImplementation() == null) continue;
                     var code = m.getImplementation().getInstructions();
+                    if (bar || LOCAL.equals(c.getType())) {
+                        for (var instruction : code) {
+                            if (instruction instanceof ReferenceInstruction ref && ref.getReference() instanceof MethodReference call
+                                    && Set.of("setCandidatesViewShown", "setCandidatesView", "hideWindow", "showWindow").contains(call.getName()))
+                                throw new AssertionError("Recursive IME window control " + call);
+                        }
+                    }
                     if (IME.equals(c.getType())) {
                         for (var instruction : code) {
                             if (instruction instanceof ReferenceInstruction ref && ref.getReference() instanceof MethodReference call
@@ -60,7 +68,8 @@ public class KeyboardHooks {
         }
         if (matched != (layout ? 1 : 0)) throw new AssertionError("Layout hooks: " + matched);
         var expected = Map.of("onStartInput/clear", 1, "onStartInputView/start", 1, "onFinishInput/clear", 1,
-                "onFinishInputView/clear", 1, "onUpdateSelection/changed", 1);
+                "onFinishInputView/clear", 1, "onUpdateSelection/changed", 1,
+                "onWindowHidden/clear", 1, "onComputeInsets/insets", 1);
         if (!hooks.equals(enabled.isEmpty() ? Map.of() : expected)) throw new AssertionError(hooks);
         if (!enabled.isEmpty() && !flags.keySet().equals(FLAGS)) throw new AssertionError(flags);
         flags.forEach((name, active) -> {

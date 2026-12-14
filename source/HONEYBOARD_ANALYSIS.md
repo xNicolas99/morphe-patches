@@ -1,6 +1,6 @@
 # Samsung Keyboard auf HyperOS
 
-**Stand** 2.11.0-dev.3 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
+**Stand** 2.11.0-dev.4 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
 
 ## Was bisher passierte
 
@@ -56,9 +56,23 @@ Der neue Standard lässt die originalen Zeilen und Wartelisten unangetastet. `Do
 
 ## Verhalten der lokalen Ergänzung
 
-[LocalSuggestionsPatch.kt](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/LocalSuggestionsPatch.kt) prüft die Vererbung der IME. Bei erkennbarer eigener Android-Kandidatenansicht bricht der optionale Patch ab. Er leitet fünf reguläre Framework-Callbacks weiter und erhält geerbte Implementierungen. Die Standardanzeige nutzt `setCandidatesView`. Optional sucht [SamsungCandidates.java](extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/SamsungCandidates.java) den geprüften `CandidateTableLayout`-Container über die aus der APK gelesene ID `candidates_holder`. Die Originalansichten bleiben erhalten. Bei sichtbaren Kandidaten, fehlendem Platz oder einem unbekannten Container wird die Android-Ansicht verwendet. Eine herstellereigene Vollbildansicht kann die zusätzliche Zeile verdecken oder die Geometrie beeinflussen.
+[LocalSuggestionsPatch.kt](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/LocalSuggestionsPatch.kt) prüft die Vererbung der IME. Bei erkennbarer eigener Android-Kandidatenansicht bricht der optionale Patch ab. Er leitet sieben IME-Callbacks weiter und erhält geerbte Implementierungen.
 
-Die Aktionen nutzen fünf reguläre IME-Callbacks. Der Start der Eingabeansicht sorgt dafür, dass Mikrofon und Bildeinfügen unabhängig von Worttreffern zur Verfügung stehen. Nach einer Auswahländerung wird 35 ms gewartet. Die Wortfunktion untersucht in zulässigen Textfeldern höchstens 96 UTF-16-Einheiten vor dem Cursor und eine dahinter. Passwort-, PIN-, Adress-, URL- und No-Learning-Felder sind ausgeschlossen. Unzutreffend deklarierte Felder bleiben ein Restrisiko.
+### Wechsel in die Einstellungen
+
+Der gemeldete Stacktrace zeigt einen `StackOverflowError` im Schließpfad der vorherigen Vorschau. Android ruft `onFinishInputView` auf. Die lokale Erweiterung ruft über `clear → hide → hideRow` erneut `setCandidatesViewShown(false)` auf. Beim Schließen kann Android dadurch über `hideWindowWithToken → finishViews` wieder in denselben Callback gelangen. Das erklärt den Absturz beim Verlassen der Eingabe. In der Original-XML tragen zwei unterschiedliche Einstellungen für die Vorhersage denselben Titel. Ein kurz sichtbarer Zwischenzustand dieser Liste allein belegt keinen Fehler in der Einstellungsseite.
+
+Dev.4 verwendet keine Steueraufrufe für das Android-Kandidatenfenster. `clear` verwirft den Besitzer vor der Bereinigung. Wiederholte Aufrufe sind wirkungslos. Die Zusatzleiste entfernt nur ihre eigene Ansicht. Der optionale Samsung-Modus verwendet weiterhin das vorhandene `CandidateTableLayout`, solange es frei und sichtbar ist.
+
+In 594075400 belegt das Eingabefenster die gesamte Höhe. Samsung ersetzt die vom Framework berechneten Abstände und legt eine eigene Berührungsregion fest. Damit kann die vorherige Zusatzzeile Platz beanspruchen, ohne sichtbar oder bedienbar zu sein. [SamsungCandidates.java](extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/SamsungCandidates.java) setzt die Leiste jetzt in das bestehende Tastaturfenster. Erst nach der Samsung-Berechnung legt die Erweiterung die Position unmittelbar oberhalb der Tasten fest und ergänzt die Berührungsregion um das sichtbare Rechteck. Fehlt der Platz oder ist die betreffende Region leer, bleibt die Zeile ausgeblendet. Die Wirkung auf HyperOS ist noch zu prüfen.
+
+### Emoji 17
+
+Der [optionale Patch](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/EmojiPickerPatch.kt) erkennt die Versionsauswahl und die dazugehörigen Kategorietabellen. Beim untersuchten Build wählt Samsung ab `SEM_PLATFORM_INT = 170500` die Stufe `EMOJI_17_0`. Der Kompatibilitätswert 140000 führte zur Auswahl von Emoji 15.1. Der Patch ändert nur den Rückgabewert der Emoji-Auswahl. Die übrigen Plattformabfragen bleiben intakt. Acht neue Grundzeichen bzw. Sequenzen aus [Unicode Emoji 17.0](https://www.unicode.org/emoji/charts-17.0/emoji-released.html) wurden im erzeugten DEX nachgewiesen. Varianten mit Hauttönen und die Anzeige beim Empfänger müssen auf Geräten geprüft werden.
+
+### Eingabefelder und Verarbeitung
+
+Der Start der Eingabeansicht sorgt dafür, dass Mikrofon und Bildeinfügen unabhängig von Worttreffern zur Verfügung stehen. Nach einer Auswahländerung wird 35 ms gewartet. Die Wortfunktion untersucht in zulässigen Textfeldern höchstens 96 UTF-16-Einheiten vor dem Cursor und eine dahinter. Passwort-, PIN-, Adress-, URL- und No-Learning-Felder sind ausgeschlossen. Unzutreffend deklarierte Felder bleiben ein Restrisiko.
 
 [CompletionWords.java](extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/CompletionWords.java) indexiert die Listen im Hintergrund nach Wortanfang und Schreibweise. Einfügungen, Löschungen, Ersetzungen und benachbarte Vertauschungen mit einem Bearbeitungsschritt erzeugen Korrekturkandidaten. Die Reihenfolge bevorzugt häufige Wörter. Zwei Großbuchstaben am Wortanfang können bei bekannten häufigen Wörtern korrigiert werden. Die [Kontexttabelle](tools/words/context.py) umfasst 8.568 deutsche und 15.311 englische Kontexte. Die Sprachentscheidung nutzt Wörterbuchtreffer, Kontext, Umlaute und im Zweifel Editor- oder Systemlocale. Ein Sprachwechsel mitten im Satz kann zu Fehlzuordnungen führen.
 

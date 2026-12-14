@@ -1,8 +1,0 @@
-{
-  "created_at": "2026-12-14T20:23:15",
-  "description": "Honeyboard 5.9.40.75 preview. Layout fix, optional Samsung suggestion row and navigation microphone. Tested patching build 594075400. Device testing pending.",
-  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/83780e356fe89dc03a8c5488118f4a64b939b697/patches-2.11.0-dev.3.mpp",
-  "version": "2.11.0-dev.3",
-  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
-  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
-}
