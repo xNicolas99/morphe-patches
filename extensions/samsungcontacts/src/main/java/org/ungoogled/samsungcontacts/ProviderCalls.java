@@ -167,8 +167,8 @@ public final class ProviderCalls {
         return out;
     }
 
-    private static void learnt(Uri uri, String column) {
-        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "provider lacks " + column + " (" + uri + ")");
+    private static void learnt(String column) {
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "provider lacks " + column);
     }
 
     /**
@@ -209,18 +209,14 @@ public final class ProviderCalls {
             try {
                 Cursor c = r.query(uri, keep(projection, missing), rewrite(selection, missing, contacts(uri)), args,
                         rewrite(sort, missing, contacts(uri)), signal);
-                if (Log.isLoggable(TAG, Log.VERBOSE)) {
-                    Log.v(TAG, "query " + uri + " where " + rewrite(selection, missing, contacts(uri)) + " " + java.util.Arrays.toString(args)
-                            + " -> " + (c == null ? "null" : c.getCount()));
-                }
                 return shape(contacts(uri) ? LocalAccount.cursor(c) : c, projection);
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "provider query refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "provider query refused: " + e.getClass().getSimpleName());
                 return null;
             }
         }
@@ -242,10 +238,10 @@ public final class ProviderCalls {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "provider insert refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "provider insert refused: " + e.getClass().getSimpleName());
                 return null;
             }
         }
@@ -269,10 +265,10 @@ public final class ProviderCalls {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "provider update refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "provider update refused: " + e.getClass().getSimpleName());
                 return 0;
             }
         }
@@ -293,10 +289,10 @@ public final class ProviderCalls {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "provider delete refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "provider delete refused: " + e.getClass().getSimpleName());
                 return 0;
             }
         }

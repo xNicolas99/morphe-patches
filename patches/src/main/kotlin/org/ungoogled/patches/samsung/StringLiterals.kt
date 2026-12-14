@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.util.proxy.mutableTypes.encodedValue.MutableStringEncodedValue
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.Field
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -22,12 +23,12 @@ private fun Any.literal(): String? =
  */
 internal fun BytecodePatchContext.rewriteStringLiterals(change: (String) -> String?): Int {
     val sites = mutableListOf<Pair<String, Method>>()
-    val fieldSites = mutableListOf<Pair<String, String>>()
+    val fieldSites = mutableListOf<Field>()
     classDefForEach { c ->
         if (c.type.startsWith("Lorg/ungoogled/")) return@classDefForEach
         for (f in c.staticFields) {
             val value = (f.initialValue as? StringEncodedValue)?.value ?: continue
-            if (change(value) != null) fieldSites += c.type to f.name
+            if (change(value) != null) fieldSites += f
         }
         for (m in c.methods) {
             val hit = m.implementation?.instructions?.any { insn -> insn.literal()?.let(change) != null } ?: false
@@ -35,8 +36,9 @@ internal fun BytecodePatchContext.rewriteStringLiterals(change: (String) -> Stri
         }
     }
     var rewritten = 0
-    for ((type, name) in fieldSites) {
-        val field = mutableClassDefBy(type).fields.first { it.name == name }
+    for (site in fieldSites) {
+        // DEX field IDs also include the type. R8 can reuse a name in the same class.
+        val field = mutableClassDefBy(site.definingClass).fields.single { it.name == site.name && it.type == site.type }
         val value = field.initialValue as MutableStringEncodedValue
         value.setValue(change(value.value)!!)
         rewritten++

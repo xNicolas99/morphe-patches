@@ -18,7 +18,7 @@ public final class Providers {
         try {
             resolver.registerContentObserver(uri, descendants, observer);
         } catch (SecurityException e) {
-            Log.w("SamsungEmailPort", "not watching " + uri + ": " + e.getMessage());
+            Log.w("SamsungEmailPort", "provider not watched");
         }
     }
 }

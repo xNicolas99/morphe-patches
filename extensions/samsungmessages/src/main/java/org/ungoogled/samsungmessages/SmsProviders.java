@@ -130,8 +130,8 @@ public final class SmsProviders {
         return out;
     }
 
-    private static void learnt(Uri uri, String column) {
-        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "telephony provider lacks " + column + " (" + uri + ")");
+    private static void learnt(String column) {
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "telephony provider lacks " + column);
     }
 
     // ContentResolver
@@ -151,10 +151,10 @@ public final class SmsProviders {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "telephony provider query refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "telephony provider query refused: " + e.getClass().getSimpleName());
                 return null;
             }
         }
@@ -170,10 +170,10 @@ public final class SmsProviders {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "telephony provider insert refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "telephony provider insert refused: " + e.getClass().getSimpleName());
                 return null;
             }
         }
@@ -191,10 +191,10 @@ public final class SmsProviders {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "telephony provider update refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "telephony provider update refused: " + e.getClass().getSimpleName());
                 return 0;
             }
         }
@@ -210,10 +210,10 @@ public final class SmsProviders {
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
                 String column = unknownColumn(e);
                 if (column != null && missing.add(column)) {
-                    learnt(uri, column);
+                    learnt(column);
                     continue;
                 }
-                Log.w(TAG, "telephony provider delete refused: " + uri + ": " + e.getMessage());
+                Log.w(TAG, "telephony provider delete refused: " + e.getClass().getSimpleName());
                 return 0;
             }
         }

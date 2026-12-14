@@ -159,7 +159,7 @@ final class Groups {
         } catch (OperationCanceledException e) {
             throw e;
         } catch (RuntimeException e) {
-            Log.w(TAG, "groups query failed: " + uri + ": " + e);
+            Log.w(TAG, "groups query failed: " + e.getClass().getSimpleName());
             return null;
         }
     }
@@ -454,9 +454,6 @@ final class Groups {
         }
         MatrixCursor out = evaluate(rows, projection, selection, args, sort != null ? sort : order);
         if (out != null) out.setNotificationUri(r, Uri.parse("content://com.android.contacts"));
-        if (Log.isLoggable(TAG, Log.VERBOSE)) {
-            Log.v(TAG, "groups " + uri + " where " + selection + " -> " + (out == null ? "null" : out.getCount()));
-        }
         return out == null ? null : ProviderCalls.shape(out, projection);
     }
 
@@ -487,7 +484,7 @@ final class Groups {
                 } catch (SQLiteException | IllegalArgumentException e) {
                     String column = ProviderCalls.unknownColumn(e);
                     if (column == null || !missing.add(column)) {
-                        Log.w(TAG, "groups list refused: " + selection + ": " + e.getMessage());
+                        Log.w(TAG, "groups list refused: " + e.getClass().getSimpleName());
                         return null;
                     }
                 }
@@ -577,7 +574,7 @@ final class Groups {
                 }
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "group membership refused: " + values + ": " + e);
+            Log.w(TAG, "group membership refused: " + e.getClass().getSimpleName());
         }
         return ContentUris.withAppendedId(uri, last);
     }

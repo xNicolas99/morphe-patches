@@ -19,7 +19,7 @@ public final class Providers {
         try {
             resolver.registerContentObserver(uri, descendants, observer);
         } catch (SecurityException e) {
-            Log.w("UA", "no provider to watch: " + uri);
+            Log.w("UA", "no provider to watch");
         }
     }
 
@@ -27,7 +27,7 @@ public final class Providers {
         try {
             resolver.notifyChange(uri, observer);
         } catch (SecurityException e) {
-            Log.w("UA", "no provider to notify: " + uri);
+            Log.w("UA", "no provider to notify");
         }
     }
 
@@ -35,7 +35,7 @@ public final class Providers {
         try {
             resolver.notifyChange(uri, observer, sync);
         } catch (SecurityException e) {
-            Log.w("UA", "no provider to notify: " + uri);
+            Log.w("UA", "no provider to notify");
         }
     }
 
@@ -43,7 +43,7 @@ public final class Providers {
         try {
             resolver.notifyChange(uri, observer, flags);
         } catch (SecurityException e) {
-            Log.w("UA", "no provider to notify: " + uri);
+            Log.w("UA", "no provider to notify");
         }
     }
 }

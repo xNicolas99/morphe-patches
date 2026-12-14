@@ -18,7 +18,7 @@ public final class Providers {
         try {
             resolver.registerContentObserver(uri, descendants, observer);
         } catch (SecurityException e) {
-            Log.w("UA", "no provider to watch: " + uri);
+            Log.w("UA", "no provider to watch");
         }
     }
 }

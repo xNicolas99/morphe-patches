@@ -24,6 +24,7 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import org.ungoogled.patches.samsung.fieldSetterCall
 import org.ungoogled.patches.samsung.packArguments
 import org.ungoogled.patches.samsung.returnFrom
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -478,17 +479,12 @@ internal fun BytecodePatchContext.redirectHiddenMembers(
                             mutable.replaceInstruction(index, "invoke-static/range { v${i.registerB} .. v${i.registerB} }, ${getterShim(ref, true)}")
                             mutable.addInstruction(index + 1, "${moveResult(ref.type)} v${i.registerA}")
                         }
-                        in IPUT -> {
-                            val i = insn as TwoRegisterInstruction
-                            val value = if (wide(ref.type)) "v${i.registerA}, v${i.registerA + 1}" else "v${i.registerA}"
-                            if (i.registerB > 15 || i.registerA + 1 > 15) throw PatchException("registers too high in $type.${method.name}")
-                            mutable.replaceInstruction(index, "invoke-static { v${i.registerB}, $value }, ${setterShim(ref, true)}")
-                        }
-                        in SPUT -> {
-                            val i = insn as OneRegisterInstruction
-                            val value = if (wide(ref.type)) "v${i.registerA}, v${i.registerA + 1}" else "v${i.registerA}"
-                            if (i.registerA + 1 > 15) throw PatchException("registers too high in $type.${method.name}")
-                            mutable.replaceInstruction(index, "invoke-static { $value }, ${setterShim(ref, false)}")
+                        in IPUT, in SPUT -> {
+                            val value = (insn as OneRegisterInstruction).registerA
+                            val receiver = if (insn.opcode in IPUT) (insn as TwoRegisterInstruction).registerB else null
+                            val call = fieldSetterCall(receiver, value, wide(ref.type), setterShim(ref, receiver != null))
+                                ?: throw PatchException("registers too high in $type.${method.name}")
+                            mutable.replaceInstruction(index, call)
                         }
                         else -> throw PatchException("unexpected ${insn.opcode} on ${ref.name} in $type.${method.name}")
                     }

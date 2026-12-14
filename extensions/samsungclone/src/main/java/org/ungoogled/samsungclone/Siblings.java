@@ -3,7 +3,6 @@ package org.ungoogled.samsungclone;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.SystemClock;
-import android.util.Log;
 
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -14,11 +13,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * calls pick.
  */
 public final class Siblings {
-    private static final String TAG = "UA";
-    /** Clone packages found installed (true) or not (false), with when that was last asked. */
-    private static final ConcurrentHashMap<String, Boolean> FOUND = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<String, Long> ASKED = new ConcurrentHashMap<>();
-    /** How long "not installed" holds before the phone is asked again (the sibling may be installed meanwhile). */
+    /** Only cache misses. An installed sibling can be removed or replaced while this process is alive. */
+    private static final ConcurrentHashMap<String, Long> MISSING_SINCE = new ConcurrentHashMap<>();
     private static final long RECHECK_MS = 15_000;
 
     private Siblings() {
@@ -34,28 +30,20 @@ public final class Siblings {
     }
 
     private static boolean installed(String pkg) {
-        Boolean found = FOUND.get(pkg);
-        if (Boolean.TRUE.equals(found)) return true;
-        Long asked = ASKED.get(pkg);
+        Long missing = MISSING_SINCE.get(pkg);
         long now = SystemClock.elapsedRealtime();
-        if (found != null && asked != null && now - asked < RECHECK_MS) return false;
+        if (missing != null && now - missing < RECHECK_MS) return false;
         Context context = context();
         // Too early in start-up to ask: Samsung's own, without remembering it.
         if (context == null) return false;
-        boolean yes;
-        try {
-            PackageManager pm = context.getPackageManager();
-            pm.getPackageInfo(pkg, 0);
-            yes = pm.checkSignatures(context.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH;
-        } catch (PackageManager.NameNotFoundException e) {
-            yes = false;
-        } catch (RuntimeException e) {
-            yes = false;
+        PackageManager pm = context.getPackageManager();
+        // checkSignatures also returns SIGNATURE_UNKNOWN_PACKAGE for an uninstalled package.
+        if (pm.checkSignatures(context.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH) {
+            MISSING_SINCE.remove(pkg);
+            return true;
         }
-        if (found == null || found != yes) Log.i(TAG, "sibling " + pkg + (yes ? " installed" : " not installed"));
-        FOUND.put(pkg, yes);
-        ASKED.put(pkg, now);
-        return yes;
+        MISSING_SINCE.put(pkg, now);
+        return false;
     }
 
     private static volatile Context app;

@@ -5,7 +5,6 @@ import android.media.AudioPlaybackCaptureConfiguration;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.media.projection.MediaProjection;
-import android.util.Log;
 
 /**
  * The recording's sound. One UI's recorder records "Media sounds" from a Samsung audio source for app playback
@@ -38,8 +37,9 @@ public final class Audio {
         if (source != PLAYBACK) return builder.setAudioSource(source);
         MediaProjection projection = Projection.current();
         if (projection == null) {
-            Log.w(Projection.TAG, "no capture consent for app audio; recording the microphone");
-            return builder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            // An unconfigured Builder also defaults to the microphone. Fail like Builder.build()
+            // for an unsupported recording configuration instead of silently changing sources.
+            throw new UnsupportedOperationException("App audio requires an active screen capture");
         }
         AudioPlaybackCaptureConfiguration config = new AudioPlaybackCaptureConfiguration.Builder(projection)
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA)

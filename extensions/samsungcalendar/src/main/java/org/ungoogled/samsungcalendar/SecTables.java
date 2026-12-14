@@ -99,7 +99,7 @@ final class SecTables {
                 }
             }
         } catch (RuntimeException e) {
-            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Samsung calendar table query " + uri + ": " + e);
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Samsung calendar table query: " + e.getClass().getSimpleName());
         }
         return new MatrixCursor(projection == null ? new String[]{"_id"} : projection);
     }
@@ -118,7 +118,7 @@ final class SecTables {
                 }
             }
         } catch (RuntimeException e) {
-            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Samsung calendar table insert " + uri + ": " + e);
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Samsung calendar table insert: " + e.getClass().getSimpleName());
         }
         return null;
     }
@@ -136,7 +136,7 @@ final class SecTables {
                 }
             }
         } catch (RuntimeException e) {
-            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Samsung calendar table update " + uri + ": " + e);
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Samsung calendar table update: " + e.getClass().getSimpleName());
         }
         return 0;
     }
@@ -154,7 +154,7 @@ final class SecTables {
                 }
             }
         } catch (RuntimeException e) {
-            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Samsung calendar table delete " + uri + ": " + e);
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Samsung calendar table delete: " + e.getClass().getSimpleName());
         }
         return 0;
     }
