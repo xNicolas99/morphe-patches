@@ -1,9 +1,11 @@
 import com.android.tools.smali.dexlib2.DexFileFactory;
+import com.android.tools.smali.dexlib2.Opcode;
 import com.android.tools.smali.dexlib2.Opcodes;
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
+import com.android.tools.smali.dexlib2.iface.reference.StringReference;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
@@ -18,11 +20,28 @@ public class KeyboardHooks {
         var container = DexFileFactory.loadDexContainer(new File(args[0]), Opcodes.getDefault());
         Set<String> enabled = new java.util.HashSet<>(java.util.Arrays.asList(args).subList(1, args.length));
         boolean layout = enabled.remove("layout");
+        boolean forceEmoji = enabled.remove("emoji-renamed");
+        boolean hasSelector = enabled.remove("emoji-ambiguous") || forceEmoji;
+        enabled.remove("emoji-missing");
+        int getters = 0;
         int matched = 0;
         var hooks = new HashMap<String, Integer>();
         var flags = new HashMap<String, Boolean>();
         for (String file : container.getDexEntryNames()) {
             for (var c : container.getEntry(file).getDexFile().getClasses()) {
+                if (c.getType().equals("Lfixture/Selector;")) {
+                    for (var m : c.getMethods()) {
+                        if (!Set.of("version", "decoy").contains(m.getName())) continue;
+                        var it = m.getImplementation().getInstructions().iterator();
+                        boolean forced = it.next() instanceof ReferenceInstruction ref
+                                && ref.getReference() instanceof StringReference literal
+                                && literal.getString().equals("EMOJI_17_0")
+                                && it.next().getOpcode() == Opcode.RETURN_OBJECT;
+                        if (forced != (forceEmoji && m.getName().equals("version")))
+                            throw new AssertionError("Unexpected Emoji 17 change in " + m);
+                        getters++;
+                    }
+                }
                 if (c.getType().equals("Lcom/samsung/android/honeyboard/service/Row;")) {
                     for (var m : c.getMethods()) {
                         if (!m.getName().equals("<init>")) continue;
@@ -67,6 +86,7 @@ public class KeyboardHooks {
             }
         }
         if (matched != (layout ? 1 : 0)) throw new AssertionError("Layout hooks: " + matched);
+        if (getters != (hasSelector ? 2 : 0)) throw new AssertionError("Emoji getters: " + getters);
         var expected = Map.of("onStartInput/clear", 1, "onStartInputView/start", 1, "onFinishInput/clear", 1,
                 "onFinishInputView/clear", 1, "onUpdateSelection/changed", 1,
                 "onWindowHidden/clear", 1, "onComputeInsets/insets", 1);

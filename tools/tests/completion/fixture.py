@@ -19,6 +19,7 @@ RENAME = "Change package name"
 SBOARD = "Build SBoard"
 LAYOUT = "Use bundled typing layouts"
 PROMPT = "Hide predictive text download prompt"
+EMOJI = "Emoji 17 picker"
 
 
 def command(*args, expected=True):
@@ -28,7 +29,7 @@ def command(*args, expected=True):
     return process.stdout
 
 
-def fixture(work, deps, early_flag=False):
+def fixture(work, deps, early_flag=False, emoji=None):
     # Synthetic resources and method shapes for the package-name and system-access checks.
     resources = work / "res"
     values = resources / "values"
@@ -100,7 +101,33 @@ def fixture(work, deps, early_flag=False):
             public void field(java.lang.reflect.Field f) throws Exception {{ f.set(this, "inputFeatures"); }}
             public void calls() {{ {"android.os.Build.getSerial();" * 300} }}
         }}''')
-    command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", sdk, "-d", work, java, row, language)
+    sources = [java, row, language]
+    if emoji:
+        # A renamed selector with two versions and a decoy with identical literals.
+        # Only the ambiguous case references both getters from both kinds of callers.
+        tables = work / "Tables.java"
+        categories = "\n".join(
+            f'java.util.List<String> group{i}() {{return java.util.Arrays.asList("EMOJI_16_0", "EMOJI_17_0");}}'
+            for i in range(8))
+        tables.write_text(f'''package fixture;
+            class Selector {{
+                static volatile boolean old;
+                static String version() {{ return old ? "EMOJI_16_0" : "EMOJI_17_0"; }}
+                static String decoy() {{ return old ? "EMOJI_16_0" : "EMOJI_17_0"; }}
+            }}
+            class Tables {{
+                String chosen;
+                Tables() {{
+                    chosen = Selector.version();
+                    {"Selector.decoy();" if emoji == "ambiguous" else ""}
+                }}
+                {categories}
+            }}
+            class SkinTones {{
+                static String[] labels = {{Selector.version(), Selector.decoy(), "EMOJI_17_0", "EMOJI_16_0"}};
+            }}''')
+        sources.append(tables)
+    command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", sdk, "-d", work, *sources)
     command("java", "-cp", deps / "r8.jar", "com.android.tools.r8.D8", "--min-api", "33", "--lib", sdk,
             "--output", work, *sorted(work.rglob("*.class")))
     with ZipFile(apk, "a") as z:
@@ -160,6 +187,17 @@ def run(deps, bundle):
                 "--enable=" + LAYOUT, "-o", output, early)
         command("java", "-cp", os.pathsep.join(map(str, (runtime, work))), "KeyboardHooks", output, "layout")
         print("Early-read language flag passed")
+
+        for case in ("renamed", "ambiguous", "missing"):
+            source = apk if case == "missing" else fixture(work / case, deps, emoji=case)
+            output = work / f"emoji-{case}.apk"
+            log = command("java", "-jar", runtime, "patch", "--unsigned", "--exclusive", "-p", bundle,
+                          "--enable=" + EMOJI, "--enable=" + LOCAL, "-o", output, source)
+            status = "Emoji 17 enabled" if case == "renamed" else "Emoji 17 skipped"
+            assert status in log, log[-3000:]
+            command("java", "-cp", os.pathsep.join(map(str, (runtime, work))), "KeyboardHooks",
+                    output, "useWords", "emoji-" + case)
+            print("Emoji selector passed", case)
 
         # No Samsung SPRs or One UI libraries in this test fixture. It must not pass as a supported ROM build.
         failure = command("java", "-jar", deps / "desktop119.jar", "patch", "--unsigned", "--exclusive",
