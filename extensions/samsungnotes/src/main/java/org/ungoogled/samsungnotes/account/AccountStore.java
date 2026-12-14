@@ -177,9 +177,9 @@ final class AccountStore {
         b.putString("access_token", accessToken());
         b.putString("user_id", userId());
         b.putString("login_id", prefs.getString("login_id", null));
-        String api = prefs.getString("api_server_url", null);
+        String api = AccountEndpoints.server(prefs.getString("api_server_url", null));
         if (!empty(api)) b.putString("api_server_url", api);
-        String auth = authServer();
+        String auth = AccountEndpoints.server(authServer());
         if (!empty(auth)) {
             b.putString("auth_server_url", auth);
             b.putString("server_url", auth);

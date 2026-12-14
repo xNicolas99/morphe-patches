@@ -60,17 +60,9 @@ final class SamsungAuth {
             + "&languageCode=" + Uri.encode(locale.getLanguage());
     }
 
-    static boolean samsungHost(String host) {
-        if (host == null) return false;
-        String h = host.toLowerCase(Locale.ROOT);
-        return h.equals("samsung.com") || h.endsWith(".samsung.com") || h.endsWith(".samsungosp.com") || h.endsWith(".samsungaccount.com");
-    }
-
-    /** A page address that may carry tokens: Samsung's own https pages only. */
+    /** A page address that may carry tokens must belong to a Samsung HTTPS origin. */
     static boolean trusted(Uri uri) {
-        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
-        if (scheme.equals("http")) return false;
-        return !scheme.equals("https") || samsungHost(uri.getHost());
+        return uri != null && AccountEndpoints.trusted(uri.toString());
     }
 
     /**
@@ -100,7 +92,7 @@ final class SamsungAuth {
             + ", refresh token " + (AccountStore.empty(t.refreshToken) ? "NO" : "yes")
             + (t.refreshSeconds > 0 ? " (" + t.refreshSeconds + " s)" : "")
             + ", user " + (AccountStore.empty(t.userId) ? "no" : "yes")
-            + ", auth server " + (AccountStore.empty(t.authServer) ? "none" : t.authServer);
+            + ", auth server " + (AccountStore.empty(t.authServer) ? "none" : "present");
     }
 
     static String param(Uri uri, String name) {
@@ -184,11 +176,8 @@ final class SamsungAuth {
 
     private static String normalise(String server) {
         if (AccountStore.empty(server)) return DEFAULT_AUTH_SERVER;
-        String s = server.trim();
-        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
-        if (s.startsWith("http://")) s = "https://" + s.substring(7);
-        if (!s.startsWith("https://")) s = "https://" + s;
-        return s;
+        String validated = AccountEndpoints.server(server);
+        return validated == null ? DEFAULT_AUTH_SERVER : validated;
     }
 
     /** The same request Samsung's own web-account client sends: form body, client ID, no secret. */
@@ -235,7 +224,7 @@ final class SamsungAuth {
                 return Result.OK;
             }
             String error = errorOf(text);
-            warn("token server " + host + " answered HTTP " + code + " " + error);
+            warn("token server " + host + " answered HTTP " + code);
             if (code == 400 || code == 401) {
                 store.status("Samsung refused the renewal: HTTP " + code + " " + error);
                 return Result.REFUSED;
@@ -244,7 +233,7 @@ final class SamsungAuth {
             store.status("Renewal failed: HTTP " + code + " " + error);
             return Result.NETWORK;
         } catch (IOException | JSONException e) {
-            warn("token request to " + host + " failed: " + e);
+            warn("token request to " + host + " failed: " + e.getClass().getSimpleName());
             store.status("Renewal failed: " + e.getClass().getSimpleName());
             return Result.NETWORK;
         } finally {
@@ -267,7 +256,7 @@ final class SamsungAuth {
         QuietSignIn.Outcome o = QuietSignIn.run(context.getApplicationContext(), clientId, store.debugQuietUrl());
         AccountStore.Token t = o.token;
         if (t == null) {
-            warn("quiet sign-in did not finish (" + o.where + "); the user has to sign in again");
+            warn("quiet sign-in did not finish; the user has to sign in again");
             // No page at all (no WebView, or the app was paused in the background): worth another try soon.
             long now = System.currentTimeMillis();
             store.quietFailed(o.loaded ? now : now - QUIET_RETRY_MS + QUIET_SOON_MS);
