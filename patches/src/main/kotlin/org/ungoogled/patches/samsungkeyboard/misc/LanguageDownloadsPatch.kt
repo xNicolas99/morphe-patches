@@ -14,6 +14,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
 
 private const val DOWNLOADS = "Lorg/ungoogled/samsungkeyboard/Downloads;"
 private const val LANGUAGES = "Lorg/ungoogled/samsungkeyboard/Languages;"
@@ -34,22 +35,18 @@ private fun Method.strings() =
     implementation?.instructions?.mapNotNull { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string }
         ?: emptyList()
 
-/**
- * Samsung's server refuses language downloads to phones it does not know (every phone but a Galaxy), and the keyboard
- * then ended the download silently and, unless its Languages page was open, left the language "downloading" for good.
- * Each answer from the server goes to Downloads; a download that ends in error is cleared as the Languages page clears
- * it, and the user is told why when Samsung refused the phone.
- *
- * The download is only the word predictions: every language's layout ships in the app. Where downloads can't complete,
- * the Languages page offers each language (but Chinese and Japanese, which need the dictionaries to type) with an on/off
- * switch, as it does preloaded ones, instead of a download button (Languages.preloaded).
- */
+/** Leave the stock availability, registration and request decisions intact. */
 internal val languageDownloadsPatch = bytecodePatch(
-    description = "Offers typing languages without Samsung's download off Galaxy phones.",
+    description = "Reports Samsung language service errors and clears failed downloads.",
 ) {
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
 
     execute {
+        val service = mutableClassDefBy("Lcom/samsung/android/honeyboard/service/HoneyBoardService;")
+        service.methods.singleOrNull { it.name == "onCreate" && it.parameterTypes.isEmpty() && it.returnType == "V" }
+            ?.addInstruction(0, "invoke-static/range { p0 .. p0 }, $DOWNLOADS->attach(Landroid/content/Context;)V")
+            ?: throw PatchException("HoneyBoardService.onCreate not found")
+
         // The request: String(String url), the server's answer as text ("" when the request failed). Static in the
         // ...300 builds, an instance method in the ...400 ones.
         val fetches = mutableListOf<Method>()
@@ -116,7 +113,8 @@ internal val languageDownloadsPatch = bytecodePatch(
                 val calls = m.implementation?.instructions?.mapNotNull {
                     ((it as? ReferenceInstruction)?.reference as? MethodReference)?.takeIf { r -> r.definingClass == DOWNLOAD_MANAGER }?.name
                 } ?: emptyList()
-                m.returnType == "V" && m.parameterTypes.map(CharSequence::toString) == listOf(LANGUAGE, "Z") &&
+                !AccessFlags.STATIC.isSet(m.accessFlags) && m.returnType == "V" &&
+                    m.parameterTypes.map(CharSequence::toString) == listOf(LANGUAGE, "Z") &&
                     "failToDownload" in calls && "cancelDownload" in calls
             }
         }
@@ -125,7 +123,8 @@ internal val languageDownloadsPatch = bytecodePatch(
         for (constructor in mutableClassDefBy(ender.definingClass).methods.filter { it.name == "<init>" }) {
             val implementation = constructor.implementation ?: continue
             // Two registers that are free once the constructor returns.
-            if (implementation.registerCount - constructor.parameterTypes.size - 1 < 2) {
+            val words = constructor.parameterTypes.sumOf { if (it.toString() == "J" || it.toString() == "D") 2 else 1 }
+            if (implementation.registerCount - words - 1 < 2) {
                 throw PatchException("no free registers in ${ender.definingClass} constructor")
             }
             val returns = implementation.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }.map { it.index }
@@ -145,6 +144,21 @@ internal val languageDownloadsPatch = bytecodePatch(
         }
         if (lists == 0) throw PatchException("${ender.definingClass} has no constructor")
 
+        java.util.logging.Logger.getLogger("SamsungKeyboard").info("Galaxy Store answers: $answers; download lists: $lists")
+    }
+}
+
+/** An explicit fallback for users who cannot obtain models. Only the settings row is affected. */
+@Suppress("unused")
+val bundledTypingLayoutsPatch = bytecodePatch(
+    name = "Use bundled typing layouts",
+    description = "Replaces download buttons with layout switches where possible. No prediction models are installed. Leave off to try regular downloads.",
+    default = false,
+) {
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    extendWith(SAMSUNG_KEYBOARD_EXTENSION)
+
+    execute {
         // The Languages page's row: the field its toString prints after ", isPreloaded=", and each constructor that
         // stores a parameter there gets that parameter from Languages.preloaded first.
         val rowClasses = mutableListOf<com.android.tools.smali.dexlib2.iface.ClassDef>()
@@ -192,7 +206,7 @@ internal val languageDownloadsPatch = bytecodePatch(
         if (rows == 0) throw PatchException("${rowClass.type}: no constructor stores the preloaded flag")
 
         java.util.logging.Logger.getLogger("SamsungKeyboard").info(
-            "Galaxy Store answers: $answers; download lists: $lists; language rows: ${rowClass.type} ($rows)",
+            "Layout-only language rows: ${rowClass.type} ($rows)",
         )
     }
 }

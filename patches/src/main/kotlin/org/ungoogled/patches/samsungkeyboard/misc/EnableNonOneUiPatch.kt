@@ -118,7 +118,7 @@ private val oneUiMembersPatch = bytecodePatch(
         val windowFlags = redirectCalls(ONE_UI, mapOf("Landroid/view/Window;" to setOf("setFlags(II)V", "setType(I)V")))
         if (classDefByOrNull(KEYBOARD_SERVICE_TYPE) == null) throw PatchException("$KEYBOARD_SERVICE not found")
         mutableClassDefBy(KEYBOARD_SERVICE_TYPE).methods.firstOrNull { it.name == "onCreate" && it.parameterTypes.isEmpty() && it.returnType == "V" }
-            ?.addInstructions(0, "invoke-static { p0 }, $ONE_UI->keyboardCreated(Landroid/inputmethodservice/InputMethodService;)V")
+            ?.addInstructions(0, "invoke-static/range { p0 .. p0 }, $ONE_UI->keyboardCreated(Landroid/inputmethodservice/InputMethodService;)V")
             ?: throw PatchException("$KEYBOARD_SERVICE.onCreate not found")
 
         // Only the methods that name one of the unchecked services: every other lookup stays as it is.
@@ -176,7 +176,7 @@ private val oneUiMembersPatch = bytecodePatch(
                 addInstructionsWithLabels(
                     0,
                     """
-                        invoke-static { $context, $caller }, $LOCAL_CLIPBOARD->isSelf(Landroid/content/Context;Ljava/lang/String;)Z
+                        invoke-static/range { $context .. $caller }, $LOCAL_CLIPBOARD->isSelf(Landroid/content/Context;Ljava/lang/String;)Z
                         move-result v0
                         if-eqz v0, :check
                         return v0
@@ -205,7 +205,7 @@ private val oneUiMembersPatch = bytecodePatch(
                 addInstructionsWithLabels(
                     0,
                     """
-                        invoke-static { p1 }, $LOCAL_CLIPBOARD->isSelfPackage(Ljava/lang/String;)Z
+                        invoke-static/range { p1 .. p1 }, $LOCAL_CLIPBOARD->isSelfPackage(Ljava/lang/String;)Z
                         move-result v0
                         if-eqz v0, :check
                         return v0

@@ -18,18 +18,12 @@ private const val WAITING = "NEED_TO_DOWNLOAD_SELECTED_LANGUAGES"
 private const val GET_STRING = "Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"
 private const val LANGUAGES = "Lorg/ungoogled/samsungkeyboard/Languages;"
 
-/**
- * Predictive text (#202, #171) comes only from Samsung's Galaxy Store server, which refuses every phone but a Galaxy, so
- * off Galaxy phones it can't be had. The keyboard keeps a list of the languages whose prediction model is still to be
- * downloaded (every language it types, the bundled English included) and keeps asking from it: the "To get predicted
- * text ... download the predictive text model" banner on its settings page, the toolbar settings button's dot and
- * swipe typing's download prompt. Where the download can't complete (Languages.downloadsPossible), its reads of that
- * list now answer "none waiting"; the list itself and Galaxy phones are left as they are.
- */
+/** Legacy opt-in filter. Some readers are internal bookkeeping, so leave it off for model downloads. */
 @Suppress("unused")
 val hidePredictiveTextPromptPatch = bytecodePatch(
     name = "Hide predictive text download prompt",
-    description = "Stops asking to download predictive text on phones other than Galaxy.",
+    description = "Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads.",
+    default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
