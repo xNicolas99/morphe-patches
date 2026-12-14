@@ -2,7 +2,10 @@ package org.ungoogled.patches.samsungkeyboard.misc
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
+import org.ungoogled.patches.samsungkeyboard.sboard.addDictation
+import java.util.WeakHashMap
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
@@ -21,9 +24,9 @@ private const val SERVICE = "Lcom/samsung/android/honeyboard/service/HoneyBoardS
 private const val IME = "Landroid/inputmethodservice/InputMethodService;"
 private const val LOCAL = "Lorg/ungoogled/samsungkeyboard/LocalSuggestions;"
 
-private val localWords = resourcePatch(description = "Adds public-domain word lists and attribution.") {
+private val localWords = resourcePatch(description = "Adds DE/EN dictionaries, context predictions and licenses.") {
     execute {
-        for (file in listOf("de.txt", "en.txt", "LICENSE", "NOTICE.txt")) {
+        for (file in listOf("de.txt", "en.txt", "context.txt", "LICENSE", "NOTICE.txt", "GPL-3.txt", "SCOWL.txt")) {
             val stream = SamsungKeyboardConstants::class.java.classLoader.getResourceAsStream("samsungkeyboard/words/$file")
                 ?: throw PatchException("Missing local dictionary asset $file")
             stream.use { input ->
@@ -83,21 +86,97 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
     }
     val clear = "invoke-static/range { p0 .. p0 }, $LOCAL->clear($IME)V"
     hook("onStartInput", listOf("Landroid/view/inputmethod/EditorInfo;", "Z"), clear)
+    hook("onStartInputView", listOf("Landroid/view/inputmethod/EditorInfo;", "Z"),
+        "invoke-static/range { p0 .. p0 }, $LOCAL->start($IME)V")
     hook("onFinishInputView", listOf("Z"), clear)
     hook("onFinishInput", emptyList(), clear)
     hook("onUpdateSelection", List(6) { "I" }, "invoke-static/range { p0 .. p4 }, $LOCAL->changed($IME" + "IIII)V")
 }
 
-@Suppress("unused")
-val localSuggestionsPatch = bytecodePatch(
-    name = "Local word completion",
-    description = "Experimental German and English prefix suggestions in Android's candidate row. Tap to complete. No Samsung models, learning or automatic replacements.",
-    default = false,
-) {
-    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
-    dependsOn(localWords)
+// Morphe resolves this dependency once, even if several optional controls are enabled.
+private val localBar = bytecodePatch(description = "Connects optional keyboard controls to Android IME sessions.") {
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
     execute {
         mutableClassDefBy(SERVICE).addLocalSuggestions { classDefByOrNull(it) }
     }
+}
+
+private fun BytecodePatchContext.enableLocal(flag: String) {
+    val method = mutableClassDefBy(LOCAL).methods.singleOrNull {
+        it.name == flag && it.returnType == "Z" && it.parameterTypes.isEmpty() && AccessFlags.STATIC.isSet(it.accessFlags)
+    } ?: throw PatchException("Missing local keyboard option $flag")
+    if ((method.implementation?.registerCount ?: 0) < 1) throw PatchException("No register for $flag")
+    method.addInstructions(0, "const/4 v0, 0x1\nreturn v0")
+}
+
+private val privacyModes = WeakHashMap<BytecodePatchContext, Boolean>()
+
+internal fun BytecodePatchContext.checkLocalPrivacy(incognito: Boolean) {
+    synchronized(privacyModes) {
+        if (privacyModes.put(this, incognito)?.let { it != incognito } == true)
+            throw PatchException("Choose either Always incognito or Personal local dictionary.")
+    }
+}
+
+val localSuggestionsPatch = bytecodePatch(
+    name = "Local word completion",
+    description = "Suggests German and English completions, spelling fixes and next words offline. Tap to accept.",
+    default = false,
+) {
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    dependsOn(localWords, localBar)
+    execute { enableLocal("useWords") }
+}
+
+@Suppress("unused")
+val localCorrectionPatch = bytecodePatch(
+    name = "Local autocorrect",
+    description = "Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert.",
+    default = false,
+) {
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    dependsOn(localSuggestionsPatch)
+    execute { enableLocal("useAuto") }
+}
+
+@Suppress("unused")
+val personalWordsPatch = bytecodePatch(
+    name = "Personal local dictionary",
+    description = "Tap + to save individual words on this device or − to remove them. Includes Local word completion. Incompatible with Always incognito.",
+    default = false,
+) {
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    dependsOn(localSuggestionsPatch)
+    execute {
+        checkLocalPrivacy(false)
+        enableLocal("usePersonal")
+    }
+}
+
+@Suppress("unused")
+val localKeyboardMicPatch = bytecodePatch(
+    name = "On-device keyboard microphone",
+    description = "Adds a keyboard microphone for offline German or US English dictation with confirmation. Requires a local speech service and microphone access.",
+    default = false,
+) {
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    dependsOn(localBar, resourcePatch {
+        execute {
+            document("AndroidManifest.xml").use { manifest ->
+                addDictation(manifest, selectionAction = false) { throw PatchException(it) }
+            }
+        }
+    })
+    execute { enableLocal("useMic") }
+}
+
+@Suppress("unused")
+val imageClipPatch = bytecodePatch(
+    name = "Paste clipboard images",
+    description = "Offers the current image clip, including copied screenshots, in compatible editors. Tap to paste. No image history or gallery access.",
+    default = false,
+) {
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    dependsOn(localBar)
+    execute { enableLocal("useImages") }
 }

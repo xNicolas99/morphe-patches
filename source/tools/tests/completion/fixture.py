@@ -1,5 +1,6 @@
 """Patch a generated, non-installation IME fixture with Morphe Desktop. No Samsung APK is distributed or read."""
 import argparse
+import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -9,6 +10,10 @@ PKG = "com.samsung.android.honeyboard"
 SERVICE = PKG + ".service.HoneyBoardService"
 LOCAL = "Local word completion"
 VOICE = "On-device dictation for selected text"
+MIC = "On-device keyboard microphone"
+IMAGE = "Paste clipboard images"
+CORRECT = "Local autocorrect"
+PERSONAL = "Personal local dictionary"
 OFFLINE = "Remove internet permission"
 RENAME = "Change package name"
 SBOARD = "Build SBoard"
@@ -101,12 +106,19 @@ def run(deps, bundle):
     with TemporaryDirectory() as temp:
         work = Path(temp)
         apk = fixture(work, deps)
+        runtime = deps / "desktop119.jar"
+        command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", runtime,
+                "-d", work, Path(__file__).with_name("KeyboardHooks.java"))
         for i, (package, patches) in enumerate([
             (PKG, [LOCAL]),
             (PKG, [VOICE, OFFLINE]),
+            (PKG, [CORRECT, PERSONAL]),
+            (PKG, [MIC]),
+            (PKG, [IMAGE, OFFLINE]),
+            (PKG, [LOCAL, CORRECT, PERSONAL, MIC, IMAGE, VOICE, OFFLINE]),
             (PKG, [PROMPT, LAYOUT, LOCAL, OFFLINE]),
             ("org.ungoogled.honeyboard", [RENAME, LOCAL, VOICE]),
-            ("org.ungoogled.sboard", [SBOARD, RENAME, "Change app name", LOCAL, VOICE, OFFLINE]),
+            ("org.ungoogled.sboard", [SBOARD, RENAME, "Change app name", LOCAL, VOICE, MIC, IMAGE, CORRECT, PERSONAL, OFFLINE]),
         ]):
             output = work / f"result-{i}.apk"
             command("java", "-jar", deps / "desktop119.jar", "patch", "--unsigned", "--exclusive",
@@ -117,15 +129,22 @@ def run(deps, bundle):
             if package != PKG:
                 assert (PKG + ".TestReceiver") in manifest
             assert ("android.permission.INTERNET" in manifest) == (OFFLINE not in patches)
-            assert ("android.permission.RECORD_AUDIO" in manifest) == (VOICE in patches)
+            audio = VOICE in patches or MIC in patches
+            typing = LOCAL in patches or CORRECT in patches or PERSONAL in patches
+            assert sum("android.permission.RECORD_AUDIO" in line for line in manifest.splitlines()) == int(audio), manifest[:1400]
+            assert sum("android.speech.RecognitionService" in line for line in manifest.splitlines()) == int(audio), manifest[:1400]
             assert ("android.intent.action.PROCESS_TEXT" in manifest) == (VOICE in patches)
             with ZipFile(output) as z:
                 assert not z.testzip()
-                for file in ("de.txt", "en.txt", "LICENSE", "NOTICE.txt"):
-                    assert (f"assets/local_words/{file}" in z.namelist()) == (LOCAL in patches)
+                for file in ("de.txt", "en.txt", "context.txt", "LICENSE", "NOTICE.txt", "SCOWL.txt", "GPL-3.txt"):
+                    assert (f"assets/local_words/{file}" in z.namelist()) == typing
                 dex = b"".join(z.read(f) for f in z.namelist() if f.endswith(".dex"))
                 assert (package + ".provider.t0").encode() in dex
-                assert (b"onUpdateSelection" in dex) == (LOCAL in patches)
+                assert (b"onUpdateSelection" in dex) == (typing or MIC in patches or IMAGE in patches)
+            flags = {"useWords": typing, "useMic": MIC in patches, "useImages": IMAGE in patches,
+                     "usePersonal": PERSONAL in patches, "useAuto": CORRECT in patches}
+            command("java", "-cp", os.pathsep.join(map(str, (runtime, work))), "KeyboardHooks", output,
+                    *(name for name, enabled in flags.items() if enabled))
             print("Synthetic APK passed", package, patches)
 
         # No Samsung SPRs or One UI libraries in this test fixture. It must not pass as a supported ROM build.
