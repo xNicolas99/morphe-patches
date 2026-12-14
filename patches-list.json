@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.4",
+  "version": "2.11.0-dev.5",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -3447,7 +3447,7 @@
     },
     {
       "name": "Emoji 17 picker",
-      "description": "Selects Samsung’s built-in Emoji 17 keyboard and skin tone tables. Requires a compatible system emoji font. Tested on build 594075400.",
+      "description": "Selects Samsung’s built-in Emoji 17 tables. Requires a compatible font. Logs a warning and keeps the original picker if the tables cannot be verified.",
       "default": false,
       "category": null,
       "dependencies": [],
