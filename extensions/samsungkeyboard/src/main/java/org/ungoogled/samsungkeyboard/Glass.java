@@ -48,6 +48,7 @@ public final class Glass {
     private static final Rect area = new Rect();
     private static final int[] at = new int[2];
     private static boolean blurs;
+    private static boolean listeningForBlur;
     private static boolean failed;
     private static boolean scan = true;
 
@@ -85,10 +86,15 @@ public final class Glass {
                 WindowManager manager = service.getSystemService(WindowManager.class);
                 blurs = manager.isCrossWindowBlurEnabled();
                 // Off with battery saver or "Allow window-level blurs" off; the tint then gets stronger.
-                manager.addCrossWindowBlurEnabledListener(service.getMainExecutor(), on -> {
-                    blurs = on;
-                    decor.invalidate();
-                });
+                // This notification is process-wide. Don't retain a window or register again on every IME restart.
+                if (!listeningForBlur) {
+                    manager.addCrossWindowBlurEnabledListener(service.getMainExecutor(), on -> {
+                        blurs = on;
+                        View current = decorView.get();
+                        if (current != null) current.invalidate();
+                    });
+                    listeningForBlur = true;
+                }
                 if (!failed) window.setBackgroundBlurRadius(Math.round(BLUR_DP * service.getResources().getDisplayMetrics().density));
             }
             // Listeners belong to the window's current view root (a new one each time the window is added again).

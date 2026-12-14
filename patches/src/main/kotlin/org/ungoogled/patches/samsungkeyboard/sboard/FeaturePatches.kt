@@ -5,7 +5,10 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.intOption
 import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction20t
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -83,6 +86,35 @@ val hideNewBadgesPatch = resourcePatch(
 /** Logged when the sticker bar's store button can't name Galaxy Store; the button's code sits right before. */
 private const val STORE_NAME_LOG = "getStoreName failed"
 
+/** Take the branch over setVisibility(VISIBLE), for either polarity of the boolean test. */
+internal fun MutableMethod.hideStickerStoreButton() {
+    val code = implementation!!.instructions
+    fun flag(i: Int): Boolean {
+        val register = (code[i] as OneRegisterInstruction).registerA
+        val source = code[i - 1]
+        return when (source.opcode) {
+            Opcode.IGET_BOOLEAN -> (source as TwoRegisterInstruction).registerA == register
+            Opcode.MOVE_RESULT -> (source as OneRegisterInstruction).registerA == register &&
+                code.getOrNull(i - 2)?.call()?.endsWith(")Z") == true
+            else -> false
+        }
+    }
+
+    val constants = setOf(Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST, Opcode.CONST_HIGH16)
+    val show = code.indices.singleOrNull { i ->
+        if (i < 3 || code[i].call() != "Landroid/view/View;->setVisibility(I)V") return@singleOrNull false
+        val value = code[i - 1]
+        val branch = code[i - 2]
+        value.opcode in constants && (value as NarrowLiteralInstruction).narrowLiteral == 0 &&
+            code[i].argumentRegisters().getOrNull(1) == (value as OneRegisterInstruction).registerA &&
+            (branch.opcode == Opcode.IF_NEZ || branch.opcode == Opcode.IF_EQZ) && flag(i - 2) &&
+            (branch as BuilderOffsetInstruction).target.location.index > i
+    } ?: throw PatchException("expected one hide test for the sticker store button")
+    val target = (code[show - 2] as BuilderOffsetInstruction).target
+    // Same width and label as the original branch. Leave the flag register intact for later reads.
+    replaceInstruction(show - 2, BuilderInstruction20t(Opcode.GOTO_16, target))
+}
+
 @Suppress("unused")
 val hideStoreLinksPatch = bytecodePatch(
     name = "Hide store links",
@@ -96,28 +128,8 @@ val hideStoreLinksPatch = bytecodePatch(
         // The sticker bar's "+" opens Galaxy Store's sticker shop; the bar already hides it in some phone states (its
         // first test after fetching the button), which now always holds.
         var buttons = 0
-        for (method in methodsWithString(STORE_NAME_LOG)) mutable(method).apply {
-            val instructions = implementation!!.instructions
-            // The button is shown with setVisibility(0) right after the test that skips to hiding it.
-            // (A boolean flag -- a field, or a ()Z call's result -- not a null check such as the backspace button's.)
-            fun flag(i: Int): Boolean {
-                val register = (instructions[i] as OneRegisterInstruction).registerA
-                val source = instructions.getOrNull(i - 1) ?: return false
-                return when (source.opcode) {
-                    Opcode.IGET_BOOLEAN -> (source as TwoRegisterInstruction).registerA == register
-                    Opcode.MOVE_RESULT -> (source as OneRegisterInstruction).registerA == register &&
-                        instructions.getOrNull(i - 2)?.call()?.endsWith(")Z") == true
-                    else -> false
-                }
-            }
-            val show = instructions.indices.firstOrNull { i ->
-                i >= 3 && instructions[i].call() == "Landroid/view/View;->setVisibility(I)V" &&
-                    (instructions[i - 1] as? NarrowLiteralInstruction)?.narrowLiteral == 0 &&
-                    instructions[i - 2].opcode.let { op -> op == Opcode.IF_NEZ || op == Opcode.IF_EQZ } && flag(i - 2)
-            } ?: throw PatchException("the sticker store button's hide test was not found")
-            val register = (instructions[show - 2] as OneRegisterInstruction).registerA
-            // A hide when the flag is set: if-nez jumps to it, if-eqz jumps past it.
-            addInstructionsAtLabel(show - 2, "const/16 v$register, 0x1")
+        for (method in methodsWithString(STORE_NAME_LOG)) {
+            mutable(method).hideStickerStoreButton()
             buttons++
         }
         if (buttons == 0) throw PatchException("the sticker bar's store button ($STORE_NAME_LOG) was not found")

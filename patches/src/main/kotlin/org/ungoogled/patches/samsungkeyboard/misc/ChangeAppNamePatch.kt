@@ -31,12 +31,18 @@ val samsungKeyboardChangeAppNamePatch = resourcePatch(
         title = "App name",
         description = "Shown in the keyboard list and App info.",
         required = true,
-    )
+    ) { !it.isNullOrBlank() }
 
     execute {
         if (SBoardSelection.builds(this, "Change app name")) return@execute
         relabelKeyboard(appName.value!!)
     }
+}
+
+/** Android parses string escapes and leading resource references after XML decoding. */
+internal fun keyboardNameText(name: String): String {
+    val escaped = name.trim().replace("\\", "\\\\").replace("\"", "\\\"").replace("'", "\\'")
+    return if (escaped.startsWith("@") || escaped.startsWith("?")) "\\$escaped" else escaped
 }
 
 /** Points every manifest label that reads "Samsung Keyboard" at a new, untranslated string [name]. */
@@ -59,7 +65,7 @@ internal fun ResourcePatchContext.relabelKeyboard(name: String) {
         resources.appendChild(
             strings.createElement("string").apply {
                 setAttribute("name", "patched_keyboard_name")
-                textContent = name
+                textContent = keyboardNameText(name)
             },
         )
     }

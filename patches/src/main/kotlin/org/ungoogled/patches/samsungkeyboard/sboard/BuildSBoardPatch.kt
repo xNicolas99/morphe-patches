@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.stringOption
 import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
 import org.ungoogled.patches.samsungkeyboard.misc.android13Patch
+import org.ungoogled.patches.samsungkeyboard.misc.keyboardNameText
 import org.ungoogled.patches.samsungkeyboard.misc.moveKeyboardLiterals
 import org.ungoogled.patches.samsungkeyboard.misc.moveKeyboardManifest
 import org.ungoogled.patches.samsungkeyboard.misc.relabelKeyboard
@@ -85,7 +86,7 @@ val buildSBoardPatch = bytecodePatch(
         title = "App name",
         description = "Shown in the keyboard list and App info.",
         required = true,
-    )
+    ) { !it.isNullOrBlank() }
 
     dependsOn(
         systemAccessPatch,
@@ -106,7 +107,10 @@ val buildSBoardPatch = bytecodePatch(
                         val list = xml.getElementsByTagName("string")
                         for (i in 0 until list.length) {
                             val string = list.item(i) as org.w3c.dom.Element
-                            if (string.getAttribute("name") == "app_name") { string.textContent = appName.value!!; names++ }
+                            if (string.getAttribute("name") == "app_name") {
+                                string.textContent = keyboardNameText(appName.value!!)
+                                names++
+                            }
                         }
                     }
                 }
