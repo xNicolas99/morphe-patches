@@ -1,3 +1,17 @@
+# Nicolas Keyboard Patches
+
+## 2.11.0-dev.1 (14. Dezember 2026)
+
+Experimentelle Vorschau auf Basis von 2.10.4. Eine Freigabe für echte Geräte steht aus.
+
+- Honeyboard lässt die reguläre Sprachverwaltung standardmäßig zu. Layoutfreigabe und Unterdrückung des Downloadhinweises sind getrennte Optionen. XML-Fehler 1004 setzt keine dauerhafte Sperre mehr.
+- Zwei weitere optionale Patches ergänzen lokale Wortenden für Deutsch und Englisch sowie Diktat für markierten Text über die Android-Offline-Erkennung.
+- Korrigiert wurden unter anderem gleichzeitige Paketumbenennungen, Berechtigungsvarianten, Labels, Sprungziele, Registerzählung und Listener bei Fensterwechsel. Die Zwischenablage wiederholt fehlgeschlagene Zugriffe und filtert sensible Inhalte.
+- Gemeinsame Samsung-Helfer prüfen Feldtypen und Aufrufer genauer. Korrekturen betreffen außerdem Einwilligungen, Daten in Logs, erlaubte Samsung-Server, Downloadgrenzen, Cachegröße, Gleitkomma-Grenzen und PNG-Transparenz.
+- Eigene Bundle-Metadaten, reproduzierbarer Build, Tests an synthetischen APKs und manuelle Freigabe. Details samt Restaufwand stehen in [FINDINGS.md](FINDINGS.md) und [TESTING.md](TESTING.md).
+
+## Frühere Upstream-Versionen
+
 ## [2.10.4](https://github.com/bearinmindcat/morphe-patches/compare/v2.10.3...v2.10.4) (2026-11-30)
 
 ### 🐛 Bug Fixes

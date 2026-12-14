@@ -1,20 +1,32 @@
-<h1><img width="100" src="docs/icons/avatar.png" alt="bearinmind patches" align="absmiddle"> bearinmind patches</h1>
+# Nicolas Keyboard Patches
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Built for Morphe](https://img.shields.io/badge/Built%20for-Morphe-1E5AA8?style=flat-square)](https://morphe.software)
+Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.1 ist eine Testversion.** Die echte Samsung-APK und HyperOS sind noch nicht verifiziert. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
 
-I'll continue to support patches for apps I use & apps that I get requests for (either for specific features or premium unlocking). Below is a short description of how to install my patches on morphe!
+## Patch-Quelle einrichten
 
-Install Morphe Manager if you have not yet: https://morphe.software
+1. Im Manager **Patch-Quellen → Patch-Quelle hinzufügen → Remote** öffnen. Diese vollständige Quell-URL einfügen und bestätigen.
 
-[Click here to add bearinmind patches to Morphe Manager](https://morphe.software/add-source?github=bearinmindcat/morphe-patches)
+   ```text
+   https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
+   ```
 
-Select the app you want to patch inside Morphe Manager, follow all instructions shown.
+2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.1**, enthält 32 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
+3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.1.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die Vorschau hat keine separate Bundle-Signatur. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
+4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
+5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
+
+## Deutsch und Englisch auf HyperOS
+
+Für den Samsung-Download die Internetberechtigung erhalten. **Hide predictive text download prompt**, **Use bundled typing layouts**, **Stop remote updates**, **Always incognito** und **Local word completion** zunächst ausgeschaltet lassen. Für den Alltag **Disable telemetry** und **No GIF tracking** ergänzen, bei Bedarf **No contacts access**. Die Icons in der Sprachverwaltung beweisen keine funktionierende Vorhersage.
+
+Für lokale Vorschläge die APK neu mit **Local word completion** bauen. Falls DE/EN nicht auswählbar sind, zusätzlich **Use bundled typing layouts** testen. Ab zwei Buchstaben lassen sich Wortenden antippen. Die Listen unterstützen keine automatische Korrektur oder Personalisierung. Für rein lokalen Betrieb zusätzlich **Remove internet permission** wählen. Das blockiert auch direkte Online-Downloads der App. Optional ergänzt **On-device dictation for selected text** das Textauswahlmenü um **Offline dictation**.
+
+[Kompatibilität aller 32 Schalter](PATCH_COMPATIBILITY.md) · [Testplan für Xiaomi](TESTING.md) · [Einschränkungen](KNOWN_LIMITATIONS.md) · [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) · [Audit](FINDINGS.md) · [Umsetzung](IMPLEMENTATION_PLAN.md) · [Änderungen](CHANGELOG.md)
 
 ## Patches
 
 <!-- PATCHES_START -->
-> **[v2.10.4](https://github.com/bearinmindcat/morphe-patches/releases/tag/v2.10.4)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;269 patches total
+> **v2.11.0-dev.1**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;272 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -322,7 +334,7 @@ Select the app you want to patch inside Morphe Manager, follow all instructions 
 </details>
 
 <details>
-<summary>📱 Samsung Apps&nbsp;&nbsp;•&nbsp;&nbsp;32 apps&nbsp;&nbsp;•&nbsp;&nbsp;105 patches</summary>
+<summary>📱 Samsung Apps&nbsp;&nbsp;•&nbsp;&nbsp;32 apps&nbsp;&nbsp;•&nbsp;&nbsp;108 patches</summary>
 <br>
 <blockquote>
 
@@ -518,7 +530,7 @@ Select the app you want to patch inside Morphe Manager, follow all instructions 
 </details>
 
 <details>
-<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;•&nbsp;&nbsp;11 patches</summary>
+<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;•&nbsp;&nbsp;13 patches</summary>
 <br>
 
 **Supported version(s):** 5.9.40.75, 5.9.40.48, 5.9.40.12, 5.9.40.11, 5.9.40.6, 5.9.30.97, 5.9.30.95, 5.9.30.90
@@ -531,16 +543,18 @@ Select the app you want to patch inside Morphe Manager, follow all instructions 
 | [Change package name](#change-package-name) | Installs next to the system Samsung Keyboard under its own package name. | • Package name |
 | [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics, crash reports and typed-text collection. |  |
 | [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Keyboard usable on non-One UI ROMs. |  |
-| [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Stops asking to download predictive text on phones other than Galaxy. |  |
+| [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
+| [Local word completion](#local-word-completion) | Experimental German and English prefix suggestions in Android's candidate row. Tap to complete. No Samsung models, learning or automatic replacements. |  |
 | [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |
 | [Remove internet permission](#remove-internet-permission) | Keeps the keyboard offline. GIFs, stickers, translation, AI tools and language downloads stop working. |  |
 | [Show GIFs in every region](#show-gifs-in-every-region) | Shows the GIF board where the phone's region turns it off. |  |
 | [Stop remote updates](#stop-remote-updates) | Ignores keyboard policies pushed from Samsung's servers. |  |
+| [Use bundled typing layouts](#use-bundled-typing-layouts) | Replaces download buttons with layout switches where possible. No prediction models are installed. Leave off to try regular downloads. |  |
 
 </details>
 
 <details>
-<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/sboard.png" width="20" height="20" align="top"> SBoard&nbsp;&nbsp;•&nbsp;&nbsp;18 patches</summary>
+<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/sboard.png" width="20" height="20" align="top"> SBoard&nbsp;&nbsp;•&nbsp;&nbsp;19 patches</summary>
 <br>
 
 **Supported version(s):** 5.9.40.75, 5.9.40.48, 5.9.40.12, 5.9.40.11, 5.9.40.6, 5.9.30.97, 5.9.30.95, 5.9.30.90
@@ -562,6 +576,7 @@ Select the app you want to patch inside Morphe Manager, follow all instructions 
 | [Key vibration length](#key-vibration-length) | Adds a key vibration length slider to Touch feedback (One UI). |  |
 | [More toolbar buttons](#more-toolbar-buttons) | Shows more buttons on the toolbar before the ... button. | • Buttons |
 | [No contacts access](#no-contacts-access) | Removes the contacts permission (names in suggestions). |  |
+| [On-device dictation for selected text](#on-device-dictation-for-selected-text) | Adds an Offline dictation action to the Android text selection menu for German and US English. Requires microphone access and an on-device recognizer. |  |
 | [One-handed keyboard on every phone](#one-handed-keyboard-on-every-phone) | Offers the one-handed keyboard mode on every phone. |  |
 | [Pure black theme](#pure-black-theme) | Makes the Dark and Solid dark themes pure black. |  |
 | [Voice input without navigation bar button](#voice-input-without-navigation-bar-button) | Starts voice input without asking for the keyboard button on the navigation bar. |  |
@@ -1352,20 +1367,10 @@ Can't find an APK in Morphe Manager? See [where to get each APK](docs/APK-SOURCE
 
 <!-- PATCHES_END -->
 
-## Building
+## Bauen und prüfen
 
-To build bearinmind patches, follow the [Morphe documentation](https://github.com/MorpheApp/morphe-documentation).
+Der [reproduzierbare Build](TESTING.md) verwendet öffentlich beziehbare Werkzeuge mit festen Prüfsummen. Der Entwicklungszweig heißt `feature/honeyboard-compatibility`. Dessen `patches-bundle.json` ist die Vorlage für eine spätere Freigabe. Die Vorschau nutzt eine gesonderte JSON-Datei auf `honeyboard-preview`. Eine Änderung am Entwicklungszweig aktualisiert diese Quelle nicht automatisch.
 
-## Want more patches & features?
+## Lizenz
 
-Open up an issue request and I'll do my best to fulfil your feature ideas for any specific apps you ask for, I enjoy working on random things so just ask!
-
-## Misc info for myself
-Always use Semantic commit (https://kapeli.com/cheat_sheets/Semantic_Commits.docset/Contents/Resources/Documents/index) messages. 
-To keep it simple use only 3 commit message types:
-feat: / fix: / chore:
-Commits of fix: and feat: will automatically generate new pre-releases and chore: will not create a new release.
-
-feat:/fix: make pre-releases on dev, and stable releases on main.
-
-
+[GPLv3](LICENSE) mit [NOTICE](NOTICE). Der Fork ist ein eigenständiges Projekt. Markennamen bezeichnen die jeweiligen Apps und Plattformen. Die [deutschen und englischen Wortlisten](patches/src/main/resources/samsungkeyboard/words/NOTICE.txt) beruhen auf CC0-Texten von Mozilla Common Voice. Die Quelle verteilt weder Honeyboard-APKs noch Samsung-Sprachmodelle.
