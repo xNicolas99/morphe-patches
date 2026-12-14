@@ -12,9 +12,7 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Samsung Internet starts its own fetches (update check, remote configuration, ad-block lists, Quick access sites and
@@ -31,8 +29,7 @@ public final class TermsGate {
     private static volatile boolean heldAny;
     private static boolean refreshed;
     private static Context context;
-    private static Method agreementNeeded;
-    private static final Set<String> logged = new HashSet<>();
+    private static volatile Method agreementNeeded;
     private static final List<Object[]> deferredPush = new ArrayList<>();
 
     private TermsGate() {
@@ -44,9 +41,8 @@ public final class TermsGate {
         try {
             agreementNeeded = Class.forName("com.sec.android.app.sbrowser.help_intro.utils.HelpIntroUtil", false,
                 TermsGate.class.getClassLoader()).getMethod("isAgreementNeeded", Context.class);
-        } catch (ReflectiveOperationException e) {
-            Log.w(TAG, "terms check not found, not holding anything", e);
-            accepted = true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            Log.w(TAG, "terms check unavailable, keeping connections on hold");
         }
     }
 
@@ -82,14 +78,15 @@ public final class TermsGate {
 
     private static boolean pending() {
         if (accepted) return false;
-        if (context == null) return true;
+        Method check = agreementNeeded;
+        if (check == null || context == null) return true;
         try {
-            if (!(Boolean) agreementNeeded.invoke(null, context)) {
+            if (Boolean.FALSE.equals(check.invoke(null, context))) {
                 accepted = true;
                 return false;
             }
             return true;
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             // Unknown: keep holding rather than leak; the next request asks again.
             return true;
         }
@@ -100,41 +97,38 @@ public final class TermsGate {
         if (!pending()) return false;
         heldAny = true;
         Log.i(TAG, "push held until the terms are accepted");
-        deferredPush.add(new Object[] {controller, callback});
+        if (agreementNeeded != null) deferredPush.add(new Object[] {controller, callback});
         return true;
     }
 
-    private static boolean held(String host) {
+    private static boolean held() {
         if (!pending()) return false;
         heldAny = true;
-        synchronized (logged) {
-            if (logged.add(String.valueOf(host))) Log.i(TAG, "held until the terms are accepted: " + host);
-        }
         return true;
     }
 
     public static URLConnection openConnection(URL url) throws IOException {
-        if (held(url.getHost())) throw new IOException("offline until the terms are accepted");
+        if (held()) throw new IOException("offline until the terms are accepted");
         return url.openConnection();
     }
 
     public static URLConnection openConnection(URL url, Proxy proxy) throws IOException {
-        if (held(url.getHost())) throw new IOException("offline until the terms are accepted");
+        if (held()) throw new IOException("offline until the terms are accepted");
         return url.openConnection(proxy);
     }
 
     public static InputStream openStream(URL url) throws IOException {
-        if (held(url.getHost())) throw new IOException("offline until the terms are accepted");
+        if (held()) throw new IOException("offline until the terms are accepted");
         return url.openStream();
     }
 
     public static InetAddress[] getAllByName(String host) throws UnknownHostException {
-        if (held(host)) throw new UnknownHostException(host + ": offline until the terms are accepted");
+        if (held()) throw new UnknownHostException("offline until the terms are accepted");
         return InetAddress.getAllByName(host);
     }
 
     public static InetAddress getByName(String host) throws UnknownHostException {
-        if (held(host)) throw new UnknownHostException(host + ": offline until the terms are accepted");
+        if (held()) throw new UnknownHostException("offline until the terms are accepted");
         return InetAddress.getByName(host);
     }
 }

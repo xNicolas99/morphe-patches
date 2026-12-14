@@ -124,6 +124,7 @@ final class SearchModel {
             part.delete();
             have = 0;
         }
+        boolean oversized = false;
         if (have < ONNX_SIZE) {
             Log.i(TAG, "search: downloading the model from " + have + " bytes");
             HttpURLConnection connection = (HttpURLConnection) new URL(URL_ONNX).openConnection();
@@ -136,10 +137,14 @@ final class SearchModel {
                 boolean resumed = code == HttpURLConnection.HTTP_PARTIAL;
                 if (code != HttpURLConnection.HTTP_OK && !resumed) throw new IOException("HTTP " + code);
                 if (!resumed) have = 0;
-                try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(part, resumed)) {
+                try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(part, have > 0)) {
                     byte[] buffer = new byte[64 * 1024];
                     int n;
                     while ((n = in.read(buffer)) > 0) {
+                        if (n > ONNX_SIZE - have) {
+                            oversized = true;
+                            break;
+                        }
                         out.write(buffer, 0, n);
                         have += n;
                         if (stopped.getAsBoolean()) {
@@ -152,8 +157,8 @@ final class SearchModel {
                 connection.disconnect();
             }
         }
-        if (part.length() != ONNX_SIZE || !ONNX_SHA256.equals(sha256(part))) {
-            Log.w(TAG, "search: the model does not match its SHA-256, discarded");
+        if (oversized || part.length() != ONNX_SIZE || !ONNX_SHA256.equals(sha256(part))) {
+            Log.w(TAG, "search: unexpected model size or SHA-256, discarded");
             part.delete();
             mismatch = true;
             return false;

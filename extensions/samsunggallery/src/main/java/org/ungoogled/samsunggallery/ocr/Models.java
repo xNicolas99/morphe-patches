@@ -69,10 +69,11 @@ final class Models {
         if (!dir.isDirectory() && !dir.mkdirs()) return false;
         for (String[] f : FILES) {
             File target = file(context, f[0]);
-            if (target.isFile() && target.length() == Long.parseLong(f[3])) continue;
+            long size = Long.parseLong(f[3]);
+            if (target.isFile() && target.length() == size) continue;
             File part = new File(dir, f[0] + ".part");
             try {
-                String hash = fetch(new URL(f[1] + f[0]), part);
+                String hash = fetch(new URL(f[1] + f[0]), part, size);
                 if (!hash.equals(f[2])) {
                     Log.w(TAG, "extract text: " + f[0] + " does not match its SHA-256, discarded");
                     part.delete();
@@ -88,7 +89,7 @@ final class Models {
         return ready(context);
     }
 
-    private static String fetch(URL url, File to) throws IOException {
+    private static String fetch(URL url, File to, long remaining) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setConnectTimeout(20000);
         connection.setReadTimeout(30000);
@@ -102,10 +103,13 @@ final class Models {
                 byte[] buffer = new byte[64 * 1024];
                 int n;
                 while ((n = in.read(buffer)) > 0) {
+                    if (n > remaining) throw new IOException("Model exceeds expected size");
+                    remaining -= n;
                     sha256.update(buffer, 0, n);
                     out.write(buffer, 0, n);
                 }
             }
+            if (remaining != 0) throw new IOException("Incomplete model");
             StringBuilder hex = new StringBuilder();
             for (byte b : sha256.digest()) hex.append(String.format("%02x", b));
             return hex.toString();
