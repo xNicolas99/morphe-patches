@@ -81,6 +81,7 @@ class Png(val width: Int, val height: Int, val argb: IntArray) {
                 val len = int32(data, pos)
                 val name = String(data, pos + 4, 4, Charsets.US_ASCII)
                 val body = pos + 8
+                if (len < 0 || len > data.size - body - 4) throw PatchException("invalid PNG chunk length for $name")
                 when (name) {
                     "IHDR" -> {
                         width = int32(data, body); height = int32(data, body + 4)
@@ -99,6 +100,15 @@ class Png(val width: Int, val height: Int, val argb: IntArray) {
             }
             if (depth != 8 || interlace != 0) throw PatchException("unsupported PNG: bit depth $depth, interlace $interlace")
             val bpp = when (type) { 0 -> 1; 2 -> 3; 3 -> 1; 4 -> 2; 6 -> 4; else -> throw PatchException("unsupported PNG colour type $type") }
+            // tRNS stores one big-endian 16-bit sample per channel even for 8-bit grey and RGB.
+            val transparentRgb = trns?.takeIf { type == 0 || type == 2 }?.let { key ->
+                if (key.size != 2 * bpp || (0 until bpp).any { key[2 * it].toInt() != 0 }) {
+                    throw PatchException("invalid PNG tRNS key for colour type $type")
+                }
+                fun channel(i: Int) = key[2 * i + 1].toInt() and 0xff
+                if (type == 0) channel(0) * 0x010101 else (channel(0) shl 16) or (channel(1) shl 8) or channel(2)
+            } ?: -1
+            fun withAlpha(rgb: Int) = if (rgb == transparentRgb) rgb else (0xff shl 24) or rgb
             val stride = width * bpp
             val raw = inflate(idat.toByteArray(), height * (stride + 1))
             val argb = IntArray(width * height)
@@ -111,8 +121,8 @@ class Png(val width: Int, val height: Int, val argb: IntArray) {
                     val o = x * bpp
                     fun b(i: Int) = cur[o + i].toInt() and 0xff
                     argb[y * width + x] = when (type) {
-                        0 -> (0xff shl 24) or (b(0) * 0x010101)
-                        2 -> (0xff shl 24) or (b(0) shl 16) or (b(1) shl 8) or b(2)
+                        0 -> withAlpha(b(0) * 0x010101)
+                        2 -> withAlpha((b(0) shl 16) or (b(1) shl 8) or b(2))
                         3 -> {
                             val i = b(0)
                             val a = trns?.let { if (i < it.size) it[i].toInt() and 0xff else 0xff } ?: 0xff
