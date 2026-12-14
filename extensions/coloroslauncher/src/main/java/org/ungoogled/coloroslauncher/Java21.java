@@ -71,7 +71,10 @@ public final class Java21 {
     }
 
     public static float clamp(float value, float min, float max) {
-        if (!(min <= max)) throw new IllegalArgumentException(min + " > " + max);
+        // Math.clamp orders -0.0f before +0.0f and rejects NaN bounds.
+        if (Float.isNaN(min) || Float.isNaN(max) || Float.compare(min, max) > 0) {
+            throw new IllegalArgumentException("Invalid range: " + min + " to " + max);
+        }
         return Math.min(max, Math.max(value, min));
     }
 
