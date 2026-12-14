@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.2",
+  "version": "2.11.0-dev.3",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -503,7 +503,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -579,7 +579,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -1000,7 +1000,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -1345,7 +1345,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -1581,7 +1581,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -2380,7 +2380,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -3305,7 +3305,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -5233,7 +5233,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -6273,7 +6273,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -6349,7 +6349,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -6572,7 +6572,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -6803,7 +6803,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -6879,7 +6879,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -6955,7 +6955,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -7031,7 +7031,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -7336,7 +7336,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -7412,7 +7412,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -7544,7 +7544,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -7620,7 +7620,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -7866,7 +7866,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -8002,7 +8002,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -8081,7 +8081,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -8136,7 +8136,17 @@
           ]
         }
       ],
-      "options": []
+      "options": [
+        {
+          "key": "preferSamsungBar",
+          "title": "Prefer Samsung suggestion bar",
+          "description": "Experimental on 5.9.40.75. Use the visible Samsung row when empty, otherwise use the Android row.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": false,
+          "values": null
+        }
+      ]
     },
     {
       "name": "Location provider toggle",
@@ -8484,7 +8494,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -8773,7 +8783,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -8933,7 +8943,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -9041,7 +9051,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -9120,7 +9130,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -9175,7 +9185,17 @@
           ]
         }
       ],
-      "options": []
+      "options": [
+        {
+          "key": "samsungNavigationMic",
+          "title": "Use Samsung navigation microphone",
+          "description": "Experimental on build 594075400. Open the offline dialog from Samsung’s navigation mic when available. Keep the extra button.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": false,
+          "values": null
+        }
+      ]
     },
     {
       "name": "One-handed keyboard on every phone",
@@ -9196,7 +9216,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -9358,7 +9378,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -9494,7 +9514,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -9638,7 +9658,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -9858,7 +9878,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -11056,7 +11076,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -11576,7 +11596,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -11790,7 +11810,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
@@ -11866,7 +11886,7 @@
               "version": "5.9.40.75",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 33,
               "description": null
             },
             {
