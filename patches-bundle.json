@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-14T21:22:56",
+  "description": "Honeyboard preview. Fixes recursive IME shutdown and moves local suggestions into the keyboard window. Optional Emoji 17 picker. Device retest pending.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/dca1aa85f4c84261e759027f77579b3685f4be63/patches-2.11.0-dev.4.mpp",
+  "version": "2.11.0-dev.4",
+  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
+  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
+}
