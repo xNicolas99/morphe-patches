@@ -12,6 +12,8 @@ VOICE = "On-device dictation for selected text"
 OFFLINE = "Remove internet permission"
 RENAME = "Change package name"
 SBOARD = "Build SBoard"
+LAYOUT = "Use bundled typing layouts"
+PROMPT = "Hide predictive text download prompt"
 
 
 def command(*args, expected=True):
@@ -26,6 +28,7 @@ def fixture(work, deps):
     resources = work / "res"
     values = resources / "values"
     values.mkdir(parents=True)
+    (values / "dimens.xml").write_text('<resources><dimen name="test_height">12dp</dimen></resources>')
     (values / "strings.xml").write_text('<resources><string name="app_name">Test keyboard</string></resources>')
     (values / "colors.xml").write_text('<resources><color name="test_color">#123456</color></resources>')
     # Include the drawable resource type found in an actual keyboard.
@@ -55,6 +58,29 @@ def fixture(work, deps):
     apk = work / "test.apk"
     command(aapt, "compile", "--dir", resources, "-o", work / "res.zip")
     command(aapt, "link", "-I", sdk, "-o", apk, "--manifest", manifest, work / "res.zip")
+    language = work / "Language.java"
+    language.write_text(f"""package {PKG}.base.languagepack.language;
+        public class Language {{ public int getId() {{return 1;}} }}
+    """)
+    row = work / "Row.java"
+    row.write_text(f"""package {PKG}.service;
+        public class Row {{
+            final boolean preloaded;
+            Row({PKG}.base.languagepack.language.Language l, boolean flag) {{preloaded = flag;}}
+            public String toString() {{
+                StringBuilder b = new StringBuilder("LanguageDownloadItem(language=");
+                b.append(this.hashCode());
+                b.append(", isPreloaded=");
+                return b.append(preloaded).toString();
+            }}
+            public String waiting(android.content.SharedPreferences prefs, int which) {{
+                String key = "NEED_TO_DOWNLOAD_SELECTED_LANGUAGES";
+                if (which == 0) return prefs.getString(key, "a");
+                if (which == 1) return prefs.getString(key, "b");
+                return prefs.getString(key, "c");
+            }}
+        }}
+    """)
     java = work / "HoneyBoardService.java"
     java.write_text(f'''package {PKG}.service;
         public class HoneyBoardService extends android.inputmethodservice.InputMethodService {{
@@ -63,9 +89,9 @@ def fixture(work, deps):
             public void field(java.lang.reflect.Field f) throws Exception {{ f.set(this, "inputFeatures"); }}
             public void calls() {{ {"android.os.Build.getSerial();" * 300} }}
         }}''')
-    command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", sdk, "-d", work, java)
+    command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", sdk, "-d", work, java, row, language)
     command("java", "-cp", deps / "r8.jar", "com.android.tools.r8.D8", "--min-api", "33", "--lib", sdk,
-            "--output", work, work / (SERVICE.replace(".", "/") + ".class"))
+            "--output", work, *sorted(work.rglob("*.class")))
     with ZipFile(apk, "a") as z:
         z.write(work / "classes.dex", "classes.dex")
     return apk
@@ -78,6 +104,7 @@ def run(deps, bundle):
         for i, (package, patches) in enumerate([
             (PKG, [LOCAL]),
             (PKG, [VOICE, OFFLINE]),
+            (PKG, [PROMPT, LAYOUT, LOCAL, OFFLINE]),
             ("org.ungoogled.honeyboard", [RENAME, LOCAL, VOICE]),
             ("org.ungoogled.sboard", [SBOARD, RENAME, "Change app name", LOCAL, VOICE, OFFLINE]),
         ]):
@@ -100,6 +127,13 @@ def run(deps, bundle):
                 assert (package + ".provider.t0").encode() in dex
                 assert (b"onUpdateSelection" in dex) == (LOCAL in patches)
             print("Synthetic APK passed", package, patches)
+
+        # No Samsung SPRs or One UI libraries in this test fixture. It must not pass as a supported ROM build.
+        failure = command("java", "-jar", deps / "desktop119.jar", "patch", "--unsigned", "--exclusive",
+                          "-p", bundle, "--enable=Enable non-One UI ROM support",
+                          "-o", work / "unsupported.apk", apk, expected=False)
+        assert "SPR" in failure, failure[-5200:]
+        print("Incomplete fixture rejected by the non-One UI patch")
 
 
 if __name__ == "__main__":

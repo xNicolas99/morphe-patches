@@ -615,8 +615,9 @@ def spoiler(label, count, targets, tbl, expanded=False, shots=""):
 def build_content(expanded=False):
     """Build the full generated patches section."""
     total_noun = "patch" if total == 1 else "patches"
+    version_label = f"v{ver}" if "-" in ver else f"[v{ver}](https://github.com/{owner}/{repo}/releases/tag/v{ver})"
     lines = [
-        f"> **[v{ver}](https://github.com/{owner}/{repo}/releases/tag/v{ver})**"
+        f"> **{version_label}**"
         f"&nbsp;&nbsp;•&nbsp;&nbsp;`{branch}`&nbsp;&nbsp;•&nbsp;&nbsp;"
         f"{total} {total_noun} total"
     ]

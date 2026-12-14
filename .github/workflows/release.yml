@@ -1,69 +1,67 @@
-name: Release
+name: Build and verify Morphe bundle
 
 on:
-  workflow_dispatch:
   push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      draft_version:
+        description: "Optional on dev only. Enter the reviewed prerelease version to create a draft"
+        required: false
+        type: string
+
+permissions:
+  contents: read
 
 jobs:
-  release:
-    name: Release
-    permissions:
-      contents: write
-      packages: write
-      id-token: write
-      attestations: write
-      # @semantic-release/github touches issues and PRs after publishing; without
-      # these it fails with "Resource not accessible by integration" and the run
-      # goes red even though the release itself succeeded.
-      issues: write
-      pull-requests: write
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-
-      - name: Setup Java
-        uses: actions/setup-java@v6.0.0
+          persist-credentials: false
+      - uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '21'
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - name: Fetch pinned tools
+        run: |
+          ./gradlew --version
+          python3 -B tools/fetch_build_inputs.py "$RUNNER_TEMP/deps" --linux-tests
+      - name: Compile Android bundle
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          python3 -B tools/build_portable.py --deps "$RUNNER_TEMP/deps"
+      - name: Test extensions, generated APKs and metadata
+        run: |
+          tools/check.sh "$RUNNER_TEMP/deps"
+          cp patches-bundle.json build/portable/
+          cd build/portable
+          sha256sum patches-*.mpp > SHA256SUMS
+      - uses: actions/upload-artifact@v4
         with:
-          node-version: 'lts/*'
-          cache: 'npm'
+          name: morphe-bundle
+          path: build/portable/
+          if-no-files-found: error
 
-      - name: Install dependencies
-        run: npm install
-
-      # Semantic release runs its own Gradle build command.
-      # Only dev and main branch will generate a release as specified by .releaserc
-      - name: Release
-        uses: cycjimmy/semantic-release-action@v6
-        id: release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Attest
-        if: steps.release.outputs.new_release_published == 'true'
-        # Build provenance cannot be persisted for user-owned PRIVATE repos:
-        # "Feature not available for user-owned private repositories." It runs
-        # after the release is already published, so a failure here costs
-        # nothing but turns the whole run red. This starts working by itself
-        # once the repo is public.
-        continue-on-error: true
-        uses: actions/attest-build-provenance@v4
+  draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.draft_version != '' && github.repository == 'xNicolas99/morphe-patches'
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          subject-name: 'Morphe Patches ${{ steps.release.outputs.new_release_git_tag }}'
-          subject-path: patches/build/libs/patches-*.mpp
-
-      # Always verify compilation when semantic-release did not publish a release.
-      # This covers non-main/dev branches, chore commits, docs commits, etc.
-      - name: Verify project compiles
-        if: steps.release.outputs.new_release_published != 'true'
+          name: morphe-bundle
+      - name: Create a private prerelease draft for review
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew :patches:buildAndroid clean --no-daemon
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.draft_version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]
+          test "$VERSION" = "$(jq -r .version patches-bundle.json)"
+          sha256sum --check SHA256SUMS
+          gh release create "v$VERSION" "patches-$VERSION.mpp" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "Nicolas Keyboard Patches $VERSION" --notes "$(jq -r .description patches-bundle.json)"
