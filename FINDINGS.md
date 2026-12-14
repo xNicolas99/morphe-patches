@@ -4,6 +4,10 @@
 
 **46 Befunde** ergeben sich aus 14 zu Honeyboard und SBoard, fünf zur Zwischenablage, drei zur Spracheingabe, zehn zu Samsung-Komponenten, sieben zu weiteren Apps und sieben zum Build. 35 sind bestätigt, drei wahrscheinlich und acht unbestätigt. 19 haben hohen, 23 mittleren und vier niedrigen Schweregrad. Der Status beschreibt die Beweislage vor der Änderung. Maßnahme und verbleibende Prüfungen stehen in der letzten Spalte.
 
+## Nachprüfung mit der Original-APK 594075400
+
+Der Ausgangsaudit bleibt unten als Vergleichsstand erhalten. Der [aktuelle Testbericht](TESTING.md#original-apk-594075400) ergänzt ihn um zwölf erfolgreiche Konfigurationen und die erwartete Ablehnung eines Konflikts. Dev.2 konnte die vorab gelesene Spracheigenschaft nicht zuordnen und deklarierte kein Mindest-SDK für diese Version. Dev.3 korrigiert beides. Die [Analyse des Originalcodes](HONEYBOARD_ANALYSIS.md#befunde-aus-594075400) belegt außerdem, wo Samsung nach Modellen sucht, und trennt den Start einer Sprachsitzung vom Stopp. Der aktualisierte Datenschutzpatch unterdrückt die gefundenen Adress- und XML-Ausgaben. Ein später Downloadfehler darf bei der zusätzlichen Bereinigung einen neuen Auftrag derselben Sprache nicht abbrechen. Die fehlenden Laufzeitnachweise stehen in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+
 ## Umfang und Aussagekraft
 
 - [Inventar nach Paket und Modul](docs/AUDIT_INVENTORY.md) für 6.053 versionierte Dateien, 269 öffentliche Patches, 89 Zielpakete und 83 Android-Erweiterungen. 491 Kotlin-Dateien und 5.180 Java-Dateien in den Extensions, zusätzlich 28 Java-Hilfsdateien außerhalb der Extensions. 90 Gradle-Kotlin-Skripte, 83 Erweiterungsmanifeste, 34 Python-Skripte, drei native C++-Quellen, fünf JSON-Dateien sowie Workflows und Release-Konfiguration.
