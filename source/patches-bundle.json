@@ -1,0 +1,7 @@
+{
+  "created_at": "2026-12-14T18:47:00",
+  "description": "Experimental Honeyboard compatibility build. German and English local word completion and on-device dictation are opt-in. Device validation pending.",
+  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.1/patches-2.11.0-dev.1.mpp",
+  "signature_download_url": "",
+  "version": "2.11.0-dev.1"
+}

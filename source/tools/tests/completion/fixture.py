@@ -1,0 +1,144 @@
+"""Patch a generated, non-installation IME fixture with Morphe Desktop. No Samsung APK is distributed or read."""
+import argparse
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+PKG = "com.samsung.android.honeyboard"
+SERVICE = PKG + ".service.HoneyBoardService"
+LOCAL = "Local word completion"
+VOICE = "On-device dictation for selected text"
+OFFLINE = "Remove internet permission"
+RENAME = "Change package name"
+SBOARD = "Build SBoard"
+LAYOUT = "Use bundled typing layouts"
+PROMPT = "Hide predictive text download prompt"
+
+
+def command(*args, expected=True):
+    process = subprocess.run(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if (process.returncode == 0) != expected:
+        raise RuntimeError(process.stdout[-5000:])
+    return process.stdout
+
+
+def fixture(work, deps):
+    # Synthetic resources and method shapes for the package-name and system-access checks.
+    resources = work / "res"
+    values = resources / "values"
+    values.mkdir(parents=True)
+    (values / "dimens.xml").write_text('<resources><dimen name="test_height">12dp</dimen></resources>')
+    (values / "strings.xml").write_text('<resources><string name="app_name">Test keyboard</string></resources>')
+    (values / "colors.xml").write_text('<resources><color name="test_color">#123456</color></resources>')
+    # Include the drawable resource type found in an actual keyboard.
+    (resources / "drawable").mkdir()
+    (resources / "drawable/fixture.xml").write_text(
+        '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"/>')
+    icons = resources / "mipmap-anydpi-v26"
+    icons.mkdir()
+    for icon in ("app_icon", "ic_launcher_round"):
+        (icons / (icon + ".xml")).write_text('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/test_color"/><foreground android:drawable="@color/test_color"/>
+            </adaptive-icon>''')
+    permissions = "".join(f'<permission android:name="{PKG}.permission.TEST{i}"/>' for i in range(11))
+    authorities = ";".join(f"{PKG}.provider.t{i}" for i in range(17))
+    manifest = work / "AndroidManifest.xml"
+    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+        package="{PKG}" android:versionCode="1" android:versionName="5.9.40.75">
+        <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36"/>
+        <uses-permission android:name="android.permission.INTERNET"/>
+        <uses-permission-sdk-23 android:name="android.permission.INTERNET"/>{permissions}
+        <application android:label="@string/app_name" android:icon="@mipmap/app_icon" android:roundIcon="@mipmap/ic_launcher_round">
+            <service android:name="{SERVICE}" android:exported="false"/>
+            <receiver android:name=".TestReceiver" android:exported="false"/>
+            <provider android:name="test.Only" android:exported="false" android:authorities="{authorities}"/>
+        </application></manifest>''')
+    aapt, sdk = deps / "aapt2", deps / "android-36/android.jar"
+    apk = work / "test.apk"
+    command(aapt, "compile", "--dir", resources, "-o", work / "res.zip")
+    command(aapt, "link", "-I", sdk, "-o", apk, "--manifest", manifest, work / "res.zip")
+    language = work / "Language.java"
+    language.write_text(f"""package {PKG}.base.languagepack.language;
+        public class Language {{ public int getId() {{return 1;}} }}
+    """)
+    row = work / "Row.java"
+    row.write_text(f"""package {PKG}.service;
+        public class Row {{
+            final boolean preloaded;
+            Row({PKG}.base.languagepack.language.Language l, boolean flag) {{preloaded = flag;}}
+            public String toString() {{
+                StringBuilder b = new StringBuilder("LanguageDownloadItem(language=");
+                b.append(this.hashCode());
+                b.append(", isPreloaded=");
+                return b.append(preloaded).toString();
+            }}
+            public String waiting(android.content.SharedPreferences prefs, int which) {{
+                String key = "NEED_TO_DOWNLOAD_SELECTED_LANGUAGES";
+                if (which == 0) return prefs.getString(key, "a");
+                if (which == 1) return prefs.getString(key, "b");
+                return prefs.getString(key, "c");
+            }}
+        }}
+    """)
+    java = work / "HoneyBoardService.java"
+    java.write_text(f'''package {PKG}.service;
+        public class HoneyBoardService extends android.inputmethodservice.InputMethodService {{
+            public String authority() {{return "{PKG}.provider.t0";}}
+            public void onFinishInput() {{ super.onFinishInput(); }}
+            public void field(java.lang.reflect.Field f) throws Exception {{ f.set(this, "inputFeatures"); }}
+            public void calls() {{ {"android.os.Build.getSerial();" * 300} }}
+        }}''')
+    command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", sdk, "-d", work, java, row, language)
+    command("java", "-cp", deps / "r8.jar", "com.android.tools.r8.D8", "--min-api", "33", "--lib", sdk,
+            "--output", work, *sorted(work.rglob("*.class")))
+    with ZipFile(apk, "a") as z:
+        z.write(work / "classes.dex", "classes.dex")
+    return apk
+
+
+def run(deps, bundle):
+    with TemporaryDirectory() as temp:
+        work = Path(temp)
+        apk = fixture(work, deps)
+        for i, (package, patches) in enumerate([
+            (PKG, [LOCAL]),
+            (PKG, [VOICE, OFFLINE]),
+            (PKG, [PROMPT, LAYOUT, LOCAL, OFFLINE]),
+            ("org.ungoogled.honeyboard", [RENAME, LOCAL, VOICE]),
+            ("org.ungoogled.sboard", [SBOARD, RENAME, "Change app name", LOCAL, VOICE, OFFLINE]),
+        ]):
+            output = work / f"result-{i}.apk"
+            command("java", "-jar", deps / "desktop119.jar", "patch", "--unsigned", "--exclusive",
+                    "-p", bundle, *(f"--enable={name}" for name in patches), "-o", output, apk)
+            manifest = command(deps / "aapt2", "dump", "xmltree", output, "--file", "AndroidManifest.xml")
+            assert f'package="{package}"' in manifest, manifest[:600]
+            assert (package + ".provider.t0") in manifest
+            if package != PKG:
+                assert (PKG + ".TestReceiver") in manifest
+            assert ("android.permission.INTERNET" in manifest) == (OFFLINE not in patches)
+            assert ("android.permission.RECORD_AUDIO" in manifest) == (VOICE in patches)
+            assert ("android.intent.action.PROCESS_TEXT" in manifest) == (VOICE in patches)
+            with ZipFile(output) as z:
+                assert not z.testzip()
+                for file in ("de.txt", "en.txt", "LICENSE", "NOTICE.txt"):
+                    assert (f"assets/local_words/{file}" in z.namelist()) == (LOCAL in patches)
+                dex = b"".join(z.read(f) for f in z.namelist() if f.endswith(".dex"))
+                assert (package + ".provider.t0").encode() in dex
+                assert (b"onUpdateSelection" in dex) == (LOCAL in patches)
+            print("Synthetic APK passed", package, patches)
+
+        # No Samsung SPRs or One UI libraries in this test fixture. It must not pass as a supported ROM build.
+        failure = command("java", "-jar", deps / "desktop119.jar", "patch", "--unsigned", "--exclusive",
+                          "-p", bundle, "--enable=Enable non-One UI ROM support",
+                          "-o", work / "unsupported.apk", apk, expected=False)
+        assert "SPR" in failure, failure[-5200:]
+        print("Incomplete fixture rejected by the non-One UI patch")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("deps", type=Path)
+    parser.add_argument("bundle", type=Path)
+    args = parser.parse_args()
+    run(args.deps.resolve(), args.bundle.resolve())

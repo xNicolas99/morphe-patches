@@ -1,0 +1,15 @@
+German and English word lists for local word completion
+
+Data from Mozilla Common Voice and its Sentence Collector contributors, CC0 1.0
+Universal. The CC0 text is included in LICENSE. The two derived word lists are
+also dedicated to the public domain under CC0 1.0 Universal.
+
+Source revision 081ceb28144c3176f7c07cbb59aacf536504d9c8
+https://github.com/common-voice/common-voice/tree/081ceb28144c3176f7c07cbb59aacf536504d9c8/server/data
+de/sentence-collector.txt and en/sentence-collector.txt
+
+tools/words/generate.py extracts individual words, combines case variants,
+filters rare and selected unsuitable entries, retains German capitalization
+heuristically and sorts by descending frequency with alphabetical tie breaks.
+The lists reflect this sample of read-aloud sentences. They contain no personal
+typing history, audio or Samsung model data.

@@ -1,0 +1,85 @@
+# Tests der Vorschau 2.11.0-dev.1
+
+Stand 14. Dezember 2026. **Kein Test auf einem Telefon oder mit der originalen Honeyboard-APK wurde durchgeführt.** Ein synthetischer Test prüft den Patchmechanismus für bekannte Klassenformen. Er kann die Treffer auf Samsung-Code, eine Installation oder das Verhalten der IME nicht bestätigen.
+
+## Reproduzierbarer Build
+
+Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Die Downloads erfordern einmalig Zugriff auf Gradle, die Android-SDK- und Maven-Server, Maven Central und die öffentliche Desktop-Veröffentlichung. Die Skripte prüfen feste SHA-256-Werte. Ein privates, sauberes Cacheverzeichnis verwenden. Im Verzeichnis mit `gradlew` ausführen.
+
+```bash
+./gradlew --version
+python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
+export SOURCE_DATE_EPOCH=1797274310
+python3 -B tools/build_portable.py --deps build/deps
+tools/check.sh build/deps
+python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
+cmp build/portable/patches-2.11.0-dev.1.mpp build/check2/patches-2.11.0-dev.1.mpp
+(cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
+python3 -B tools/words/generate.py --check
+```
+
+Der letzte Befehl überprüft die Wortlisten anhand der öffentlichen CC0-Quelldaten. Für eine Offline-Prüfung zusätzlich `--data PFAD_ZU_SERVER_DATA` angeben. Der normale Build nutzt die versionierten Wortlisten. Die plattformabhängigen Testwerkzeuge sind für Linux ausgelegt.
+
+Die herkömmliche Baseline mit `./gradlew --no-daemon clean build :patches:generatePatchesList` blieb bei der Auflösung von `app.morphe.patches:2.0.0` hängen bzw. brach ab. Nach Korrektur des lokalen Proxyzugriffs war die Gradle-Distribution prüfbar, die Plugin-Quelle weiter nicht verfügbar. Der alternative Build nutzt den Kotlin-Compiler aus Gradle, Patcher 2.0.0 aus Morphe Desktop 1.19.0, Android SDK 36, Java-Ziel 17 für Erweiterungen, JVM-Ziel 11 für Patches und D8 aus R8 9.6.1. Die Werkzeugdateien sind keine Bestandteile der MPP. Eine Gleichheit mit einem offiziellen Plugin-Build wurde nicht geprüft.
+
+Für die Baseline aus einem Git-Checkout mit Historie nach dem Bezug der Werkzeuge die unveränderten Quellen separat auspacken.
+
+```bash
+mkdir -p build/base-src
+git archive 3048979858531dd662506982dfe0a441fce189ce | tar -x -C build/base-src
+python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
+  --cache build/cache-base --out build/base --epoch 1796057457
+```
+
+## Ergebnisse auf dem Build-Rechner
+
+| Prüfung | Beobachtung |
+|---|---|
+| Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
+| Vorschau | Drei identische MPPs, je 11.516.450 Byte, einschließlich eines Laufs mit vollständigem Temurin 21.0.13+9. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 272 öffentliche Patches für 89 Pakete. 32 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 911 Objekten und 827 Kanten ohne Zyklen. |
+| Java/Kotlin | Kompilation aller Erweiterungen, separate Keyboard-Kompilation gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
+| Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 6.479 DE- und 8.526 EN-Einträge reproduziert. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
+| Zwischenablage | Simulierte Zugriffe inklusive erneuter Registrierung, Providerfehler, MIME-Typ, HTML, UID und vertraulicher Clips bestanden. Keine echte Screenshot- oder URI-Freigabe. |
+| Buildkonfiguration | JSON und Workflow-Syntax geprüft, actionlint 1.7.9 ohne ShellCheck bestanden. GitHub-Runner und manueller Release-Entwurf ausstehend. |
+
+```text
+090eb14f17b540e8af107da6538fbcbd13ad2bdfd1eb819a93af7619e8b49d29  patches-2.10.4.mpp
+d4c45ea2a205711be0b20b3caef558449d21a33991ea225d9ac46f9bb019c4b3  patches-2.11.0-dev.1.mpp
+```
+
+[Der APK-Test](tools/tests/completion/fixture.py) erstellt zur Laufzeit eine kleine Eingabe-APK mit dem Testpaketnamen, führt den echten Patcher aus und kontrolliert unter anderem Manifest, Provider, Assets und DEX. Die Ergebnisse sind unsigniert und nur für die Prüfung bestimmt.
+
+| Erzeugte Variante | Gewählte Optionen | Automatisches Ergebnis |
+|---|---|---|
+| Originalname | Lokale Ergänzung | Bestanden, beide Listen eingebettet |
+| Originalname | Diktat und Internetentzug | Bestanden, Mikrofon und Textaktion vorhanden, beide Internetdeklarationen entfernt |
+| Originalname | Layout, Hinweisunterdrückung, lokale Ergänzung und Internetentzug | Bestanden |
+| Neues Paket | Paketwechsel, lokale Ergänzung und Diktat | Bestanden, `org.ungoogled.honeyboard` |
+| SBoard | Build SBoard, beide Namensänderungen, lokale Ergänzung, Diktat und Internetentzug | Bestanden, `org.ungoogled.sboard` hat Vorrang |
+| Nur Non-One-UI | Keine Samsung-SPR-Ressourcen in der Test-APK | Erwarteter Abbruch wegen SPR. Der positive Test an einer Original-APK ist offen. |
+
+## Manueller Testplan – vollständig ausstehend
+
+Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein Root, entsperrter Bootloader oder Shizuku erforderlich. Nach Möglichkeit dieselben Schritte auf einem zweiten ROM und Android 16 wiederholen.
+
+1. **Vorbereitung.** Eine zweite funktionierende IME aktiviert lassen. Manager-Version, ROM-Build, Android-Sicherheitsstand, APK-Version 5.9.40.75, vollständigen versionCode, SHA-256, ABI und Bundle-Version festhalten. Nur unveränderte, rechtmäßig bezogene vollständige APKs verwenden. Nie die bereits gepatchte Ausgabe erneut als Eingabe wählen. Mehrere verfügbare versionCodes getrennt dokumentieren.
+2. **Quelle.** [Vorschau](README.md#patch-quelle-einrichten) als Remote-Quelle eintragen. Erwartet sind die Version oben und 32 Patchnamen für Honeyboard. Für diese App nacheinander nur Fork, nur Upstream, beide und wieder nur Fork aktivieren. Quelle und Paket je Karte festhalten. Keinen parallelen lokalen Import aktiv lassen. Bei einer Warnung über einen geänderten Schlüssel oder eine gesperrte Quelle abbrechen und die Herkunft klären.
+3. **Minimalprofil.** Vorauswahl vollständig abwählen. Nur `Enable non-One UI ROM support` anwenden. Patchfehler mit Patchname und bereinigter Fehlerklasse festhalten. Nur bei freiem Paketnamen und freien Authorities installieren. Tastatur aktivieren, auswählen, in zwei Offline-Editoren tippen, IME wechseln, Gerät neu starten, Einstellungen und Toolbar prüfen. Ein nicht erreichbarer Editor oder ein Absturz ist ein Fehler.
+4. **Varianten.** Mit derselben Original-APK das [Zweitpaket und SBoard](PATCH_COMPATIBILITY.md) einzeln bauen. Paketname, Label, Icon, Provider und unabhängige Einstellungen prüfen. Erst danach die absichtliche Kombination SBoard plus beide Namensoptionen testen. SBoard muss Vorrang haben. Signaturkonflikte im Originalpaket durch eine getrennte Variante vermeiden. Keine bestehende App ungefragt deinstallieren.
+5. **Reguläre Sprachdaten.** Im Minimalprofil ohne lokale Option und mit INTERNET die Sprachenverwaltung öffnen. DE allein, EN allein und beide aktiv versuchen. Pro Sprache Angebot, Schaltfläche, Beginn, Ende, Fehlermeldung, Zustand nach Neustart und erneuten Versuch protokollieren. Ohne Netz starten, anschließend Netz wieder einschalten und erneut testen. Bei 1004 nur Code und Zeitpunkt festhalten. Ein nutzbares Layout oder eine geschlossene Meldung reicht nie als Erfolgsbeleg.
+6. **Engine.** Intelligente Texteingabe und danach Auto-Ersetzen getrennt aktivieren. In normalen Textfeldern Präfixe, vollständige Wörter, einen Tippfehler vor und nach Leertaste sowie ein erfundenes Benutzerwort nach Neustart prüfen. Android-Rechtschreibmarkierungen separat vermerken. DE/EN per Leertaste wechseln. Ein vorhandenes Modell im Flugmodus erneut testen. Mit einem berechtigten Samsung-Referenzgerät und gleichem Build vergleichen. Ohne direkten Nachweis Dateien, Registrierung oder JNI-Status als unbekannt markieren.
+7. **Schalter isolieren.** Das Alltagsprofil mit dem Minimalprofil vergleichen. Jeweils nur einen weiteren Schalter ändern und Schritte 5–6 wiederholen. Prüfen, wie sich `Stop remote updates`, `Always incognito`, `Hide Galaxy AI`, `No contacts access`, `Use bundled typing layouts` und die Hinweisunterdrückung auswirken. Mit `Remove internet permission` dürfen keine direkten neuen Downloads der App funktionieren. Für ein Profil ohne vorhandene Daten eine eigene Testinstallation verwenden.
+8. **Lokale Wortergänzung.** Separat mit `Local word completion` und ohne INTERNET bauen. Flugmodus aktivieren. Im normalen Feld mit DE-Hinweis „Tasta“ und „schö“, mit EN-Hinweis „hel“ testen. Erwartet werden unter den Kandidaten „Tastatur“, „schön“ und „hello“. Nur der fehlende Teil darf nach Antippen hinzukommen. Ein Buchstabe, markierter Text, Wortmitte, E-Mail, URL, PIN, Passwort und Felder ohne Lernfreigabe dürfen keine lokalen Vorschläge erhalten. Schnell zwischen Feldern wechseln, löschen, rotieren und schließen. Keine veralteten Treffer oder überdeckten Tasten zulassen.
+9. **Diktat.** Mit der optionalen Diktatfunktion einen harmlosen Platzhalter markieren und im Textmenü „Offline dictation“ wählen. Zielpaket prüfen. Mikrofon zuerst verweigern, dann freigeben, Sprache erneut antippen. DE und en-US mit lokalen Paketen im Flugmodus prüfen. Nur die bestätigte Vorschau darf den Platzhalter ersetzen. Abbruch, Fokusverlust, 30 Sekunden Timeout, fehlendes Sprachpaket und fehlender Dienst dürfen keine automatische Online-Anfrage oder Ersetzung auslösen. In einem zweiten Editor und schreibgeschützt prüfen. Samsung- und Google-Eingabe sowie Navigationsleistenpatch getrennt erfassen.
+10. **Clipboard.** IME aktivieren. Text A, HTML mit gleichem Text, markiert sensiblen Test-Clip und erneut A kopieren. Verlauf, Einfügen und Löschung prüfen. Einen Screenshot nur speichern, dann im Bildbetrachter bewusst ein Bild kopieren. Android-Clip, Bild-URI, erreichbaren Empfänger und Honeyboard-Verlauf getrennt bewerten. Bilder in einem bildfähigen Editor und einem Nur-Text-Feld testen. Sensible Clips dürfen nicht im lokalen Verlauf erscheinen. Für Bilder ist keine neue Archivierung implementiert.
+11. **Bedienung.** Helles und dunkles Theme, Größenlimits, Einhandmodus, Floating, Querformat, Gestenleiste, Haptik und mindestens zehn IME-Wechsel prüfen. Emoji und Verlauf durchscrollen. Toolbar, GIF-Suche mit einem neutralen Begriff, Sticker, Übersetzung und Galaxy AI bei erlaubtem und entzogenem Internet gesondert bewerten. Keine echten Chats oder vertraulichen Suchbegriffe verwenden.
+12. **Update und Rückweg.** Pro Paket mit demselben privaten Schlüssel und zulässigem versionCode ein Testupdate aus der Original-APK herstellen. Einstellungen, Sprachen und Berechtigungen kontrollieren. Zur Ersatz-IME wechseln, die Test-IME deaktivieren und erneut aktivieren. Keine Schlüssel weitergeben. Bei Datenverlust, ungewollter Aufnahme, Eingaben in Logs oder einem Startfehler den Test abbrechen.
+
+### Protokoll pro Versuch
+
+| ROM / APK-Hash / versionCode | Paket / Profil / Quelle | Netz / Sprache | Erwartung | Beobachtung / Fehlerklasse | Ergebnis |
+|---|---|---|---|---|---|
+| offen | offen | offen | siehe Schritt | keine personenbezogenen Daten | ausstehend |
+
+Nur lokale, bereinigte Testergebnisse verwenden. Keine Gerätekennungen, Tokens, Modellinhalte, Tastatureingaben, Rohprotokolle oder privaten Datenbanken veröffentlichen.
