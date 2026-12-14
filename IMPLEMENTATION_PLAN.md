@@ -1,8 +1,8 @@
 # Umsetzung und nächste Prüfschritte
 
-## Stand der dritten Vorschau
+## Stand der vierten Vorschau
 
-Die Erweiterungen in dev.3 betreffen nur die Tastatur und die Bereitstellung des Bundles. Die lokale Vorhersage berücksichtigt zwei Vorgängerwörter. Autokorrektur, persönliches Wörterbuch, ein direktes Mikrofon und das Einfügen kopierter Bilder sind einzeln wählbar. Die MPP ist signiert. Die [Original-APK 594075400](TESTING.md#original-apk-594075400) wurde gepatcht. Die Anbindung von Samsungs Leiste und Navigationsmikrofon ist optional. Die sichtbare Funktion und die selbstständige Übernahme von Screenshots auf HyperOS sind ungeklärt.
+Die Erweiterungen in dev.4 betreffen nur die Tastatur und die Bereitstellung des Bundles. Die lokale Vorhersage berücksichtigt zwei Vorgängerwörter. Autokorrektur, persönliches Wörterbuch, ein direktes Mikrofon und das Einfügen kopierter Bilder sind einzeln wählbar. Die MPP ist signiert. Die [Original-APK 594075400](TESTING.md#original-apk-594075400) wurde gepatcht. Dev.4 beseitigt die rekursive Schließfolge und bietet Emoji 17 separat an. Die Anbindung von Samsungs Leiste und Navigationsmikrofon ist optional. Die sichtbare Funktion und die selbstständige Übernahme von Screenshots auf HyperOS sind ungeklärt.
 
 ## Erledigter Entwicklungsumfang
 
@@ -10,7 +10,7 @@ Die Erweiterungen in dev.3 betreffen nur die Tastatur und die Bereitstellung des
 |---|---|---|
 | 1. Vergleichsstand | Inventar zu `30489798`, Baseline mit getrenntem Buildverzeichnis und fixierten Werkzeugen. | 269 öffentliche Patches, 83 Erweiterungen, unveränderter Baseline-Katalog und zweimal identischer Hash. |
 | 2. Samsung-Download | In der Basiskompatibilität nur die Fehlerbehandlung belassen. Layout-Freischaltung und Eingriff in die Warteliste getrennt abwählbar. XML-Resultate, Abbruch und Jobfehler trennen. | Keine vorweggenommene Ablehnung und kein neues persistentes Sperrflag. Regressionstests für XML, Präferenzen und Listenbesitzer. |
-| 3. Lokale Ergänzung | Freie, reproduzierbare Wortlisten und Android-Kandidatenzeile als eigener Patch. Keine Überschreibung der internen Samsung-Formate. | DE/EN-Treffer, Feldeinschränkungen, automatische Ersetzungen nur nach zusätzlicher Auswahl, Ressourcen nur bei Auswahl. |
+| 3. Lokale Ergänzung | Freie, reproduzierbare Wortlisten und Zusatzleiste im Tastaturfenster als eigener Patch. Keine Überschreibung der internen Samsung-Formate. | DE/EN-Treffer, Feldeinschränkungen, automatische Ersetzungen nur nach zusätzlicher Auswahl, Ressourcen nur bei Auswahl. |
 | 4. Spracheingabe | Eigener Einstieg über Android-Textauswahl. Erkennungsdienst lokal, Mikrofon und Ergebnis nur auf Nutzeraktion. | Manifest, Paketabfrage und DEX geprüft. Gerätefreigabe erst nach Tests von Abbruch, Berechtigungsentzug und Flugmodus. |
 | 5. Kompatibilität | Änderungen an Paketnamen, Sprüngen, Parametern, Fensterwechsel und Clipboard auf die identifizierten Pfade beschränken. Weitere Korrekturen nach [Befund](FINDINGS.md). | JVM- und Bytecode-Prüfungen sowie Manifestchecks für Originalpaket, separates Paket und SBoard. |
 | 6. Verteilung | Fork-Metadaten, reproduzierbare MPP, lesende Build-Jobs und separater Vorschauzweig. | Hash, Struktur, CLI-Laden, Patchgraph und Abgleich mit der [Matrix](PATCH_COMPATIBILITY.md). Kein automatischer Stable-Release. |

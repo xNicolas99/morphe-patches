@@ -1,5 +1,12 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.4 (14. Dezember 2026)
+
+- Die lokale Zeile löst beim Schließen keinen weiteren Schließvorgang der Eingabemethode aus. Damit entfällt der im Fehlerbericht sichtbare rekursive Aufruf.
+- Die Zeile positioniert sich im Tastaturfenster oberhalb der Samsung-Werkzeugleiste. Text und Symbole erhalten explizite Kontrastfarben. Der sichtbare Bereich wird nach Samsungs Berechnung berücksichtigt.
+- **Emoji 17 picker** schaltet die vorhandene aktuelle Emoji-Auswahl samt zugehörigen Tabellen frei. Voraussetzung ist die Unterstützung durch die installierte Schrift.
+- Nachgestellte Patch-Auswahl mit zwölf und dreizehn Patches erfolgreich gebaut. Der [erneute Gerätetest](TESTING.md#wechsel-in-die-einstellungen) steht aus. Die Version führt kein neues Eingabeprotokoll ein.
+
 ## 2.11.0-dev.3 (14. Dezember 2026)
 
 - Die [Original-APK 594075400](TESTING.md#original-apk-594075400) lässt sich mit dem Layout-Fallback patchen. Die Feldsuche folgt dem Wert für `isPreloaded`. Die Versionsangabe enthält jetzt API 33.
