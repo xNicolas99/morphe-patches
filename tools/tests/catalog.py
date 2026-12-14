@@ -28,6 +28,10 @@ canonical = keyboard["Enable non-One UI ROM support"]["compatiblePackages"]
 assert len(canonical) == 1 and canonical[0]["apkFileType"] == "APK"
 assert [t.get("minSdk") for t in canonical[0]["targets"] if t["version"] == "5.9.40.75"] == [33]
 assert all(p["compatiblePackages"] == canonical for p in keyboard.values())
+for patch, key in (("Local word completion", "preferSamsungBar"),
+                   ("On-device keyboard microphone", "samsungNavigationMic")):
+    option, = keyboard[patch]["options"]
+    assert option["key"] == key and option["default"] is False and option["type"] == "kotlin.Boolean"
 matrix = (ROOT / "PATCH_COMPATIBILITY.md").read_text()
 for title, patch in keyboard.items():
     expected = "An" if patch["default"] else "Aus"

@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import org.ungoogled.patches.samsungkeyboard.sboard.addDictation
 import java.util.WeakHashMap
+import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
@@ -125,7 +126,15 @@ val localSuggestionsPatch = bytecodePatch(
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
     dependsOn(localWords, localBar)
-    execute { enableLocal("useWords") }
+    val preferSamsungBar = booleanOption(
+        key = "preferSamsungBar", default = false, required = true,
+        title = "Prefer Samsung suggestion bar",
+        description = "Experimental on 5.9.40.75. Use the visible Samsung row when empty, otherwise use the Android row.",
+    )
+    execute {
+        enableLocal("useWords")
+        if (preferSamsungBar.value == true) bindCandidateHolder()
+    }
 }
 
 @Suppress("unused")
@@ -167,7 +176,15 @@ val localKeyboardMicPatch = bytecodePatch(
             }
         }
     })
-    execute { enableLocal("useMic") }
+    val samsungNavigationMic = booleanOption(
+        key = "samsungNavigationMic", default = false, required = true,
+        title = "Use Samsung navigation microphone",
+        description = "Experimental on build 594075400. Open the offline dialog from Samsung’s navigation mic when available. Keep the extra button.",
+    )
+    execute {
+        enableLocal("useMic")
+        if (samsungNavigationMic.value == true) bindNavigationMic()
+    }
 }
 
 @Suppress("unused")

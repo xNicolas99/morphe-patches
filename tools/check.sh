@@ -15,7 +15,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -cp "$ANDROID_JAR" -d "$tmp" \
     extensions/*/src/main/java/org/ungoogled/*/Java21.java \
     extensions/honorweather/src/main/java/org/ungoogled/honorweather/WeatherCache.java \
     extensions/samsungnotes/src/main/java/org/ungoogled/samsungnotes/account/AccountEndpoints.java \
-    "$base"/{CompletionWords,LocalSuggestions,WordWindow,PersonalWords,KeyboardMic,ClipboardImages}.java
+    "$base"/{CompletionWords,LocalSuggestions,SamsungCandidates,WordWindow,PersonalWords,KeyboardMic,ClipboardImages}.java
 java -ea -cp "$tmp" ClampCheck
 java -ea -cp "$tmp" org.ungoogled.honorweather.WeatherCacheCheck
 java -ea -cp "$tmp" org.ungoogled.samsungnotes.account.EndpointChecks

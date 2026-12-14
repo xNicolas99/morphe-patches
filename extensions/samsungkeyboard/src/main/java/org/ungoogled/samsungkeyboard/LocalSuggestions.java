@@ -30,7 +30,7 @@ public final class LocalSuggestions {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static CompletionWords words; // worker thread only
     private static PersonalWords personal; // worker thread only
-    private static WeakReference<LinearLayout> row = new WeakReference<>(null);
+    private static WeakReference<SamsungCandidates> row = new WeakReference<>(null);
     private static WeakReference<InputMethodService> owner = new WeakReference<>(null);
     private static volatile long generation;
     private static boolean unavailable;
@@ -64,6 +64,20 @@ public final class LocalSuggestions {
         });
     }
 
+    /** The optional Samsung navigation action may only open the chooser, never start recording. */
+    public static void openMicFromKeyboard() {
+        if (Looper.myLooper() != Looper.getMainLooper() || !useMic()) return;
+        InputMethodService service = owner.get();
+        if (service == null) return;
+        try {
+            if (!eligible(service, service.getCurrentInputConnection())) return;
+            View decor = service.getWindow().getWindow().getDecorView();
+            if (decor.isAttachedToWindow() && decor.isShown()) KeyboardMic.open(service, decor);
+        } catch (RuntimeException ignored) {
+            // The navigation action can outlive the IME window. Never queue a recording on another field.
+        }
+    }
+
     public static void clear(InputMethodService service) {
         if (owner.get() != null && owner.get() != service) return;
         owner.clear();
@@ -75,15 +89,17 @@ public final class LocalSuggestions {
         hide(service);
     }
 
+    static boolean current(SamsungCandidates bar) {
+        InputMethodService service = owner.get();
+        return row.get() == bar && service != null && bar.getContext() == service
+                && eligible(service, service.getCurrentInputConnection());
+    }
+
     private static void hide(InputMethodService service) {
-        LinearLayout bar = row.get();
+        SamsungCandidates bar = row.get();
         if (bar == null || bar.getContext() != service) return;
         try {
-            bar.removeAllViews();
-            if (bar.getVisibility() == View.VISIBLE) {
-                bar.setVisibility(View.GONE);
-                service.setCandidatesViewShown(false);
-            }
+            bar.hideRow();
         } catch (RuntimeException ignored) {
             row.clear();
         }
@@ -255,12 +271,9 @@ public final class LocalSuggestions {
 
     private static void display(InputMethodService service, InputConnection connection,
                                 long ticket, WordWindow value, List<String> results, List<String> saved) {
-        LinearLayout bar = row.get();
-        if (bar == null || bar.getContext() != service || !bar.isAttachedToWindow()) {
-            bar = new LinearLayout(service);
-            bar.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-            bar.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
-            service.setCandidatesView(bar);
+        SamsungCandidates bar = row.get();
+        if (bar == null || bar.getContext() != service) {
+            bar = new SamsungCandidates(service);
             row = new WeakReference<>(bar);
         }
         bar.removeAllViews();
@@ -299,7 +312,6 @@ public final class LocalSuggestions {
             hide(service);
             return;
         }
-        bar.setVisibility(View.VISIBLE);
-        service.setCandidatesViewShown(true);
+        bar.showRow();
     }
 }
