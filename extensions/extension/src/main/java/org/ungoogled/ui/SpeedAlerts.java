@@ -43,7 +43,6 @@ public final class SpeedAlerts {
             if (!over && speed >= limit + margin(mode, kmh) && now - chimedAt >= 20000L) {
                 over = true;
                 chimedAt = now;
-                android.util.Log.i("UA", "speeding chime: " + speed + " in a " + limit + (kmh ? " km/h" : " mph") + " limit");
                 Chime.speeding();
             } else if (over && speed <= limit) {
                 over = false;

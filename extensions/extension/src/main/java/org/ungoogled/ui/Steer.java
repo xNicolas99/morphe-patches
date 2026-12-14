@@ -324,7 +324,7 @@ public final class Steer {
         List<SpeedCameras.Camera> cams = SpeedCameras.flocksAlong(google);
         if (cams == null) return;
         List<SpeedCameras.Camera> hits = onRoute(google, cams);
-        android.util.Log.i("UA", "avoid flock: Google's route " + key + " passes " + hits.size() + " Flock cameras");
+        android.util.Log.i("UA", "avoid flock: Google's route passes " + hits.size() + " Flock cameras");
         if (hits.isEmpty()) {
             tellOnce(key, "No Flock cameras on this route");
             return;
@@ -647,12 +647,8 @@ public final class Steer {
                 http.setRequestProperty("User-Agent", AGENT);
                 int code = http.getResponseCode();
                 if (code != 200) {
-                    String why = "";
-                    try {
-                        why = text(http.getErrorStream());
-                    } catch (Throwable ignored) {
-                    }
-                    android.util.Log.w("UA", "avoid flock: BRouter HTTP " + code + " " + why.replace('\n', ' ').trim());
+                    // The response body and exception message can contain the URL with both coordinates.
+                    android.util.Log.w("UA", "avoid flock: BRouter HTTP " + code);
                     return null;
                 }
                 JSONObject feature = new JSONObject(text(http.getInputStream())).getJSONArray("features").getJSONObject(0);
@@ -668,7 +664,7 @@ public final class Steer {
                 http.disconnect();
             }
         } catch (Throwable t) {
-            android.util.Log.w("UA", "avoid flock: BRouter " + t);
+            android.util.Log.w("UA", "avoid flock: BRouter " + t.getClass().getSimpleName());
             return null;
         }
     }
