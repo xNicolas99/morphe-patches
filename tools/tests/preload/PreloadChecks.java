@@ -57,7 +57,7 @@ public class PreloadChecks {
         assert GermanPreload.stage(parent, tfSource).equals(tfRoot);
         var index = tfAssets.resolve("index");
         String good = Files.readString(index);
-        assert good.startsWith("#de_tf\n");
+        assert good.startsWith("#packs-v1\n");
         for (var bad : new String[]{"../more.json", "a/b/more.json", "/more.json", "a\\more.json", "x/."}) {
             Files.writeString(index, good.replace("emoji_search/mock.first.json", bad));
             try {
@@ -87,6 +87,27 @@ public class PreloadChecks {
         } catch (IOException expected) {
             assert parent.list().length == 3;
         }
+        GermanPreload.Assets multi = name -> Files.newInputStream(work.resolve("multi-assets").resolve(name));
+        var all = GermanPreload.stage(parent, multi);
+        String supplied = GermanPreload.supply(all);
+        assert all.list().length == 3;
+        assert GermanPreload.locale(supplied, "en_us_tf", "en_us_tf").equals("en_us");
+        assert GermanPreload.locale(supplied, "de_tf", "de_tf").equals("de");
+        assert GermanPreload.locale(supplied, "fr_tf", "fr_tf").equals("fr_tf");
+        assert GermanPreload.locale(supplied, "es", "es").equals("es");
+        assert Files.readString(all.toPath().resolve("en_us_tf/config.xml")).equals("<Version>2.0.1</Version>");
+        assert Files.size(all.toPath().resolve("de_tf/emoji_search/.config")) == 696;
+        var downloaded = Files.createDirectory(work.resolve("existing"));
+        Files.writeString(Files.createDirectory(downloaded.resolve("de")).resolve("other"), "existing");
+        Files.createDirectory(downloaded.resolve("es"));
+        var only = GermanPreload.stage(parent, multi, downloaded.toFile());
+        assert only.list().length == 2 && !only.toPath().resolve("de_tf").toFile().exists();
+        assert Files.mismatch(only.toPath().resolve("en_us_tf/config.xml"), all.toPath().resolve("en_us_tf/config.xml")) == -1;
+        assert Files.readString(downloaded.resolve("de/other")).equals("existing");
+        Files.writeString(downloaded.resolve("es/config.xml"), "existing");
+        Files.writeString(Files.createDirectory(downloaded.resolve("en_us_tf")).resolve("other"), "existing");
+        assert GermanPreload.stage(parent, multi, downloaded.toFile()) == null;
+        System.out.println("Multi-language staging, region lookup and per-language download precedence passed");
         System.out.println("TF model parts and nested metadata preserved. Locale mapping restricted to staged de_tf.");
     }
 }

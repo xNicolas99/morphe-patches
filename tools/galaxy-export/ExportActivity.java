@@ -168,7 +168,7 @@ public final class ExportActivity extends Activity {
             }
             runOnUiThread(() -> {
                 status.setText("ZIP gespeichert");
-                details.setText("Auf dem Xiaomi in Morphe bei „Import German Samsung model“ über das Zahnrad auswählen.");
+                details.setText("Auf dem Xiaomi in Morphe bei „Import Samsung language packs“ über das Zahnrad auswählen.");
             });
         });
     }

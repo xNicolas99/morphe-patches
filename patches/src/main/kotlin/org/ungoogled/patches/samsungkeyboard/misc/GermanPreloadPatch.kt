@@ -21,13 +21,19 @@ import java.io.IOException
 import java.util.logging.Logger
 
 // Scope the root and locale mapping to the private preload scan. Keep all availability checks.
-private val germanPreloadHook = bytecodePatch(description = "Offers a private German preload folder to Honeyboard.") {
+private val germanPreloadHook = bytecodePatch(description = "Offers private language packs to Honeyboard.") {
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
     execute {
         fun unsupported(): Nothing = throw PatchException(
-            "German model import needs the original 5.9.40.75 (594075400) preload scanner. Disable this patch."
+            "Unexpected language scanner. Select the unpatched Samsung Keyboard APK from storage (5.9.40.75, build 594075400, 134890556 bytes)."
         )
-        if (packageMetadata.versionCode != "594075400" || packageMetadata.versionName != "5.9.40.75") unsupported()
+        val detected = packageMetadata.versionCode.toString().takeIf { it.matches(Regex("[0-9]{1,12}")) } ?: "unknown"
+        if (detected != "594075400" || packageMetadata.versionName != "5.9.40.75") {
+            throw PatchException(
+                "Selected APK build $detected. Choose Samsung Keyboard 5.9.40.75 build 594075400 (134890556 bytes) " +
+                    "from storage instead of the cached APK. The language ZIP has not been opened."
+            )
+        }
         val owner = classDefByOrNull("Lo50/u;") ?: unsupported()
         val scan = owner.methods.singleOrNull { it.key() == "Lo50/u;->S()V" && !it.isStatic } ?: unsupported()
         val code = scan.instructions()
@@ -85,27 +91,27 @@ private val germanPreloadHook = bytecodePatch(description = "Offers a private Ge
 
 @Suppress("unused")
 val germanPreloadPatch = resourcePatch(
-    name = "Import German Samsung model",
-    description = "Experimental, build 594075400 only. Imports your private Galaxy de or de_tf ZIP. No model included. Samsung prediction needs an offline device test.",
+    name = "Import Samsung language packs",
+    description = "Choose the original 134890556-byte APK, build 594075400. Imports one or more personal Galaxy language packs. No models included. Experimental.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
     dependsOn(germanPreloadHook)
     val source = filePathOption(
         key = "germanModel",
-        title = "German model ZIP",
-        description = "Choose Honeyboard-DE.zip or Honeyboard-DE-TF.zip from your Galaxy. Keep the ZIP and resulting APK private.",
+        title = "Language pack ZIP",
+        description = "Choose Honeyboard-Sprachen.zip or your existing Honeyboard-DE-TF.zip. Keep the ZIP and resulting APK private.",
         allowedExtensions = listOf("zip"),
         required = true,
     )
     execute {
         val path = source.value?.takeIf { it.isNotBlank() }
-            ?: throw PatchException("Select your German model ZIP or disable Import German Samsung model.")
-        try {
+            ?: throw PatchException("Select your Language pack ZIP or disable Import Samsung language packs.")
+        val count = try {
             packageGermanModel(File(path)) { get("assets/honeyboard_de/$it") }
         } catch (_: IOException) {
-            throw PatchException("Cannot read the German model ZIP or write the private assets. Check file access and space.")
+            throw PatchException("Cannot read the Language pack ZIP or write the private assets. Check file access and space.")
         }
-        Logger.getLogger("SamsungKeyboard").info("German preload packaged. Native model loading needs an offline device test.")
+        Logger.getLogger("SamsungKeyboard").info("Galaxy language packs embedded: $count. Native model loading needs an offline device test.")
     }
 }

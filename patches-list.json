@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.8",
+  "version": "2.11.0-dev.9",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -7835,8 +7835,37 @@
       "options": []
     },
     {
-      "name": "Import German Samsung model",
-      "description": "Experimental, build 594075400 only. Imports your private Galaxy de or de_tf ZIP. No model included. Samsung prediction needs an offline device test.",
+      "name": "Import MIUI backup",
+      "description": "Adds Import MIUI backup to Settings, for notes from a Xiaomi phone's local backup.",
+      "default": true,
+      "category": null,
+      "dependencies": [
+        "ResourcePatch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.miui.notes",
+          "name": "Xiaomi Notes",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#FDC038",
+          "signatures": null,
+          "targets": [
+            {
+              "version": "3.2.7.9",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Import Samsung language packs",
+      "description": "Choose the original 134890556-byte APK, build 594075400. Imports one or more personal Galaxy language packs. No models included. Experimental.",
       "default": false,
       "category": null,
       "dependencies": [
@@ -7913,43 +7942,14 @@
       "options": [
         {
           "key": "germanModel",
-          "title": "German model ZIP",
-          "description": "Choose Honeyboard-DE.zip or Honeyboard-DE-TF.zip from your Galaxy. Keep the ZIP and resulting APK private.",
+          "title": "Language pack ZIP",
+          "description": "Choose Honeyboard-Sprachen.zip or your existing Honeyboard-DE-TF.zip. Keep the ZIP and resulting APK private.",
           "required": true,
           "type": "kotlin.String",
           "default": null,
           "values": null
         }
       ]
-    },
-    {
-      "name": "Import MIUI backup",
-      "description": "Adds Import MIUI backup to Settings, for notes from a Xiaomi phone's local backup.",
-      "default": true,
-      "category": null,
-      "dependencies": [
-        "ResourcePatch"
-      ],
-      "compatiblePackages": [
-        {
-          "packageName": "com.miui.notes",
-          "name": "Xiaomi Notes",
-          "description": null,
-          "apkFileType": "APK",
-          "appIconColor": "#FDC038",
-          "signatures": null,
-          "targets": [
-            {
-              "version": "3.2.7.9",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
     },
     {
       "name": "Import and export notes",

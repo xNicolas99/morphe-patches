@@ -16,6 +16,7 @@ fun main(args: Array<String>) {
     }
     val config = "<Config><Version>1.3.8</Version></Config>".toByteArray()
     packageGermanModel(File(root, "tf.zip")) { File(root, "tf-assets/$it") }
+    check(packageGermanModel(File(root, "multi.zip")) { File(root, "multi-assets/$it") } == 3)
     val valid = ZipFile(File(root, "tf.zip")).use { archive ->
         archive.entries().toList().associate { it.name to archive.getInputStream(it).readBytes() }
     }
@@ -24,7 +25,7 @@ fun main(args: Array<String>) {
     check(valid.values.sumOf { it.size } == 9183505)
     for (name in listOf("de/config.xml", "de_tf/user.json", "de_tf/learned.json", "de_tf/backup/original.lm",
         "de_tf/../x.json", "de_tf//test.json", "de_tf/a/b/c.json", "de_tf/extra/x.json", "de_tf/x.so",
-        "de_tf/emoji_search/learned.json", "de_tf/emoji_search/../test.lm", "de_tf/absent", "de_tf/emoji",
+        "de_tf/emoji_search/learned.json", "de_tf/emoji_search/../test.lm", "de_tf/absent", "de_tf/emoji", "en_us_tf/config.xml", "unlisted/config.xml",
         "de_tf/secret.json", "de_tf/truncated", "de_tf/payload.lm1")) {
         val zip = File(root, "bad-tf.zip")
         val contents = when (name) {

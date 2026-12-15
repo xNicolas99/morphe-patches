@@ -37,6 +37,29 @@ final class Factory {
     private static final Pattern DISPLAY_NAME = Pattern.compile("[a-zA-Z0-9_][a-zA-Z0-9._+-]{0,80}");
     private final File source;
     private final boolean packed;
+    // Language and region pairs present in Honeyboard 594075400. Match the importer.
+    static final String LANGUAGES = "de de_ch en_us en_gb en_au en_ca en_in es es_es es_us es_la es_mx fr fr_ca fr_fr fr_be fr_ch it it_ch nl nl_be pt pt_pt pt_br pl tr ro cs hr hu da nb fi sk sv el uk ru id vi he ar th ko";
+    private long size;
+    private int count;
+    private String pack = "de";
+    long size() { return size; }
+    int count() { return count; }
+    String pack() { return pack; }
+
+    static String base(String folder) {
+        return folder.endsWith("_tf") ? folder.substring(0, folder.length() - 3) : folder;
+    }
+
+    static boolean supports(String folder) {
+        return folder.matches("[a-z]{2}(_[a-z]{2})?(_tf)?") &&
+                (" " + LANGUAGES + " ").contains(" " + base(folder) + " ");
+    }
+
+    static File[] firmware() {
+        File[] dirs = new File[ROOTS.length];
+        for (int i = 0; i < ROOTS.length; i++) dirs[i] = new File(ROOTS[i], "SwiftKey");
+        return dirs;
+    }
 
     private Factory(File path, boolean packed) {
         this.source = path;
@@ -193,6 +216,11 @@ final class Factory {
     // Only the separate Galaxy test build calls this with its own Context.getDir("SwiftKey", 0).
     static Factory localBase(File root, String name, StringBuilder info) throws IOException {
         if (!"de".equals(name) && !"de_tf".equals(name)) throw new IOException(BAD);
+        return language(root, name, info);
+    }
+
+    static Factory language(File root, String name, StringBuilder info) throws IOException {
+        if (!supports(name)) throw new IOException(BAD);
         // Android may alias an ancestor of the private app directory. Resolve that
         // ancestor only, never follow a link at the SwiftKey or language boundary.
         if (Files.isSymbolicLink(root.toPath())) throw rejected(info, "Verknüpfter Stammordner.");
@@ -203,6 +231,7 @@ final class Factory {
             return null;
         }
         Factory result = new Factory(file, false);
+        result.pack = name;
         try {
             result.process(null, info);
         } catch (IOException failure) {
@@ -224,7 +253,7 @@ final class Factory {
 
     // No contents, paths or basenames in the diagnostic. Count at most one level of TF metadata.
     private static void inventory(File dir, StringBuilder report) throws IOException {
-        inventory(dir, report, dir.getName().equals("de_tf"));
+        inventory(dir, report, dir.getName().endsWith("_tf"));
     }
 
     private static void inventory(File dir, StringBuilder report, boolean tf) throws IOException {
@@ -315,6 +344,13 @@ final class Factory {
         }
     }
 
+    void append(ZipOutputStream zip) throws IOException {
+        long expected = size;
+        int expectedCount = count;
+        process(zip, new StringBuilder());
+        if (size != expected || count != expectedCount) throw new IOException(BAD);
+    }
+
     private void process(ZipOutputStream dest, StringBuilder report) throws IOException {
         if (!source.getCanonicalFile().equals(source)) throw rejected(report, "Unerwarteter Ordnerpfad.");
         TreeMap<String, ZipEntry> files = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -330,7 +366,7 @@ final class Factory {
                     add(files, name.substring(7), entry, report, false);
                 }
             } else {
-                collect(files, source, source.getName().equals("de_tf"), "", report);
+                collect(files, source, pack.endsWith("_tf"), "", report);
             }
             if (!files.keySet().stream().anyMatch("config.xml"::equals)) throw rejected(report, "config.xml fehlt.");
             if (files.size() < 2) throw rejected(report, "Nur config.xml vorhanden.");
@@ -342,7 +378,7 @@ final class Factory {
                 if (!packed && (!file.isFile() || !file.getCanonicalFile().equals(file))) throw new IOException(BAD);
                 boolean config = name.equals("config.xml");
                 ByteArrayOutputStream xml = new ByteArrayOutputStream();
-                if (dest != null) dest.putNextEntry(new ZipEntry((source.getName().equals("de_tf") ? "de_tf/" : "de/") + name));
+                if (dest != null) dest.putNextEntry(new ZipEntry((pack + "/") + name));
                 int total = 0;
                 boolean zero = false;
                 try (InputStream input = packed ? apk.getInputStream(files.get(name)) : new FileInputStream(file)) {
@@ -364,12 +400,12 @@ final class Factory {
                     if (!text.matches("(?s).*<Version>\\s*[0-9]+(\\.[0-9]+)*\\s*</Version>.*"))
                         throw rejected(report, "Abweichendes Versionsformat in config.xml.");
                 }
-                binary |= !config && total >= 4096 && zero && (packed || !source.getName().equals("de_tf")
+                binary |= !config && total >= 4096 && zero && (packed || !pack.endsWith("_tf")
                         || name.endsWith(".lm") && name.indexOf('/') < 0);
                 if (dest != null) dest.closeEntry();
             }
             if (!binary) throw rejected(report, "Keine Binärdatei ab 4096 B mit Nullbyte.");
-            if (!packed && source.getName().equals("de_tf")) {
+            if (!packed && pack.endsWith("_tf")) {
                 for (String suffix : new String[]{".config", ".lm", ".lm1", ".lm2", ".lm3", ".json"}) {
                     if (files.keySet().stream().noneMatch(n -> n.indexOf('/') < 0 && n.endsWith(suffix)))
                         throw rejected(report, "Modellteil fehlt · " + suffix);
@@ -381,6 +417,8 @@ final class Factory {
                 if (files.keySet().stream().anyMatch(".config"::equals)) report.append(".config im Hauptordner erkannt.\n");
                 if (files.keySet().stream().anyMatch("emoji_search/.config"::equals)) report.append("emoji_search mit .config erkannt.\n");
             }
+            size = LIMIT - remaining;
+            count = files.size();
             report.append(files.size()).append(" Dateien im passenden Format.\n");
         }
     }

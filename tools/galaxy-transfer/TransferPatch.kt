@@ -147,7 +147,7 @@ val transferPatch = resourcePatch(
             activity.setAttribute("android:process", ":report")
             activity.setAttribute("android:directBootAware", "false")
             activity.setAttribute("android:exported", "true")
-            activity.setAttribute("android:label", "DE-Sprachtest")
+            activity.setAttribute("android:label", "Sprachpakete")
             activity.setAttribute("android:theme", "@android:style/Theme.Material.NoActionBar")
             val filter = xml.createElement("intent-filter")
             for ((type, name) in listOf("action" to "android.intent.action.MAIN", "category" to "android.intent.category.LAUNCHER")) {

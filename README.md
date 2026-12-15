@@ -1,6 +1,6 @@
 # Nicolas Keyboard Patches
 
-Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.8 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
+Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.9 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
 
 ## Patch-Quelle einrichten
 
@@ -10,16 +10,16 @@ Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/m
    https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
    ```
 
-2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.8**, enthält 38 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
-3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.8.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
+2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.9**, enthält 38 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
+3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.9.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
 4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
 5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
 
-## Update auf dev.8
+## Update auf dev.9
 
 **Springender Chat.** Bei einem Neustart im aktiven Textfeld verwirft der Patch alte Tasten und Vorschläge, hält aber die bestehende Zeile für lokale Wörter offen. So bleibt ihre Höhe auch bei einer kurz fehlenden Textverbindung erhalten. Die Simulation bestand 80 Neustarts. Ein Gerätetest steht aus.
 
-**Deutsches Samsung-Modell.** Für Build 594075400 gibt es **Import German Samsung model**. Über das Zahnrad die eigene, rechtmäßig nutzbare `Honeyboard-DE.zip` oder `Honeyboard-DE-TF.zip` wählen. Der [DE-Sprachtest](tools/galaxy-transfer/README.md) kann die Transformer-Variante aus dem Speicher der separaten Galaxy-Testkopie exportieren. Den Ordner `de_tf` unverändert lassen. Die ZIP und die erzeugte APK privat halten. [Export und Test im Flugmodus](tools/galaxy-export/README.md). Der Import ist experimentell. Die originale Vorhersage auf HyperOS bleibt ungeprüft.
+**Sprachpakete.** Die Original-APK **5.9.40.75, Build 594075400, 134.890.556 Byte** ausdrücklich aus dem Gerätespeicher wählen. Mehrere Builds tragen denselben Versionsnamen. Der bisherige Patch **Import German Samsung model** heißt jetzt **Import Samsung language packs**. Über das Zahnrad unter **Language pack ZIP** die eigene, rechtmäßig nutzbare `Honeyboard-Sprachen.zip` wählen. Ältere Exporte als `Honeyboard-DE.zip` und `Honeyboard-DE-TF.zip` funktionieren weiterhin. Die [Galaxy-Testkopie](tools/galaxy-transfer/README.md) kann mehrere passende Pakete zusammen exportieren. Die ZIP unverändert lassen. Modell-ZIP und gepatchte APK privat aufbewahren. Die [Prüfung im Flugmodus](tools/galaxy-export/README.md#auf-dem-xiaomi) auf HyperOS steht noch aus.
 
 **Ruhige Vorschlagsleiste.** Mit **Local word completion** bleibt die Zeile in geeigneten Textfeldern auf gleicher Höhe. Sie bietet ab dem ersten Buchstaben Wörter an. Wenn keine Wortaktion passt, erscheinen Komma, Fragezeichen und Ausrufezeichen zum Antippen. Während des Ladens oder einer Textauswahl kann kurz „DE · EN“ erscheinen. Für den ersten Test **Prefer Samsung suggestion bar** ausgeschaltet lassen.
 
@@ -74,7 +74,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.8**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;278 patches total
+> **v2.11.0-dev.9**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;278 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -593,7 +593,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | [Emoji 17 picker](#emoji-17-picker) | Selects Samsung’s built-in Emoji 17 tables. Requires a compatible font. Logs a warning and keeps the original picker if the tables cannot be verified. |  |
 | [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Keyboard usable on non-One UI ROMs. |  |
 | [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
-| [Import German Samsung model](#import-german-samsung-model) | Experimental, build 594075400 only. Imports your private Galaxy de or de_tf ZIP. No model included. Samsung prediction needs an offline device test. | • German model ZIP |
+| [Import Samsung language packs](#import-samsung-language-packs) | Choose the original 134890556-byte APK, build 594075400. Imports one or more personal Galaxy language packs. No models included. Experimental. | • Language pack ZIP |
 | [Local autocorrect](#local-autocorrect) | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |
 | [Local word completion](#local-word-completion) | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
 | [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |

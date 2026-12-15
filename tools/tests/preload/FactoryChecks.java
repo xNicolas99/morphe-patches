@@ -107,5 +107,37 @@ public class FactoryChecks {
         Files.write(emoji.resolve("other.lm"), new byte[328715]);
         Factory local = Factory.localBase(tf.getParent().toFile(), "de_tf", new StringBuilder());
         local.export(Files.newOutputStream(work.resolve("tf.zip")));
+        Path firmware = Files.createDirectory(work.resolve("firmware"));
+        Path us = firmware.resolve("en_us_tf");
+        try (var files = Files.walk(tf)) {
+            for (var entry : files.toList()) Files.copy(entry, us.resolve(tf.relativize(entry)));
+        }
+        Files.writeString(us.resolve("config.xml"), "<Version>2.0.1</Version>");
+        Files.createDirectory(firmware.resolve("de"));
+        Files.createDirectory(firmware.resolve("en_gb_tf"));
+        Files.createSymbolicLink(firmware.resolve("fr_tf"), us);
+        Files.createDirectory(firmware.resolve("not_a_language"));
+        Path es = Files.createDirectory(firmware.resolve("es"));
+        Files.writeString(es.resolve("config.xml"), config);
+        Files.write(es.resolve("spanish.lm"), binary);
+        LanguagePacks bundle = LanguagePacks.scan(tf.getParent().toFile(), firmware.toFile());
+        assert bundle.choices.keySet().equals(java.util.Set.of("de","en_us","es"));
+        assert bundle.factory.equals(java.util.Set.of("en_us","es"));
+        assert bundle.rejected.containsKey("en_gb") && bundle.rejected.containsKey("fr");
+        assert !bundle.rejected.containsKey("not_a_language");
+        assert bundle.choices.get("de").size() == 9183505;
+        bundle.save(java.util.List.of("en_us", "de", "es"), Files.newOutputStream(work.resolve("multi.zip")));
+        for (var invalid : java.util.List.of(java.util.List.<String>of(), java.util.List.of("de","de"), java.util.List.of("de","fr"))) {
+            try {
+                bundle.save(invalid, new java.io.ByteArrayOutputStream());
+                throw new AssertionError("Wrong selection");
+            } catch (java.io.IOException expected) {}
+        }
+        Files.writeString(es.resolve("learned.json"), "private");
+        try {
+            bundle.save(java.util.List.of("es"), new java.io.ByteArrayOutputStream());
+            throw new AssertionError("Files changed since validation");
+        } catch (java.io.IOException expected) {}
+        System.out.println("Local DE and firmware US/ES combined, duplicates and personal data rejected");
     }
 }
