@@ -17,6 +17,37 @@ fun main(args: Array<String>) {
     val config = "<Config><Version>1.3.8</Version></Config>".toByteArray()
     packageGermanModel(File(root, "tf.zip")) { File(root, "tf-assets/$it") }
     check(packageGermanModel(File(root, "multi.zip")) { File(root, "multi-assets/$it") } == 3)
+    check(packageGermanModel(File(root, "trio.zip")) { File(root, "trio-assets/$it") } == 3)
+    check(packageGermanModel(File(root, "korean.zip")) { File(root, "ko-assets/$it") } == 1)
+    val korean = ZipFile(File(root, "korean.zip")).use { archive ->
+        archive.entries().toList().associate { it.name to archive.getInputStream(it).readBytes() }
+    }
+    check(korean.size == 12 && korean["ko/sample.vf"]?.size == 1932871)
+    for (name in listOf("ko/other.vf", "ko/emoji_search/file.vf", "ko/dynamic.vf", "ko/bad.json",
+        "ko/sample.lm2", "ko/two.lm", "ko/.config", "ko/sample.vf", "ko/emoji_search/.config", "ko/no.vf")) {
+        val contents = when (name) {
+            "ko/bad.json" -> korean + (name to ByteArray(65537))
+            "ko/no.vf" -> korean - "ko/sample.vf"
+            "ko/sample.vf" -> korean + (name to "dex\n".toByteArray())
+            in korean -> korean - name
+            else -> korean + (name to ByteArray(100))
+        }
+        val zip = File(root, "bad-ko.zip")
+        ZipOutputStream(zip.outputStream()).use { out ->
+            for ((path, bytes) in contents) {
+                out.putNextEntry(ZipEntry(path))
+                out.write(bytes)
+            }
+        }
+        try {
+            packageGermanModel(zip) { File(root, "reject-ko/$it") }
+            error("Unexpected acceptance of $name")
+        } catch (_: PatchException) {
+            check(!File(root, "reject-ko/index").exists())
+            File(root, "reject-ko").deleteRecursively()
+        }
+    }
+    println("Korean model integrity checks and three-language ZIP passed")
     val valid = ZipFile(File(root, "tf.zip")).use { archive ->
         archive.entries().toList().associate { it.name to archive.getInputStream(it).readBytes() }
     }
@@ -26,7 +57,7 @@ fun main(args: Array<String>) {
     for (name in listOf("de/config.xml", "de_tf/user.json", "de_tf/learned.json", "de_tf/backup/original.lm",
         "de_tf/../x.json", "de_tf//test.json", "de_tf/a/b/c.json", "de_tf/extra/x.json", "de_tf/x.so",
         "de_tf/emoji_search/learned.json", "de_tf/emoji_search/../test.lm", "de_tf/absent", "de_tf/emoji", "en_us_tf/config.xml", "unlisted/config.xml",
-        "de_tf/secret.json", "de_tf/truncated", "de_tf/payload.lm1")) {
+        "de_tf/secret.json", "de_tf/truncated", "de_tf/payload.lm1", "de_tf/sample.vf")) {
         val zip = File(root, "bad-tf.zip")
         val contents = when (name) {
             "de_tf/truncated" -> valid - "de_tf/sample.lm2"

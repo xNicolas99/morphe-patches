@@ -126,7 +126,65 @@ public class FactoryChecks {
         assert bundle.rejected.containsKey("en_gb") && bundle.rejected.containsKey("fr");
         assert !bundle.rejected.containsKey("not_a_language");
         assert bundle.choices.get("de").size() == 9183505;
+        Path engine = Files.createDirectories(work.resolve("engines/SwiftKey"));
+        Files.createDirectories(engine.resolveSibling("Omron/ja_om"));
+        Files.createDirectory(engine.resolveSibling("Xt9"));
+        Files.createDirectory(engine.resolveSibling("SOGOUDB"));
+        Files.createDirectory(engine.resolve("ko"));
+        Files.createDirectory(engine.resolve("bg_tf"));
+        Files.createDirectory(engine.resolve("private_words"));
+        Files.createSymbolicLink(engine.resolve("lt_tf"), us);
+        Files.writeString(engine.resolve("de_pp"), "private");
+        LanguagePacks diagnostic = LanguagePacks.scan(tf.getParent().toFile(), engine.toFile());
+        assert diagnostic.choices.keySet().equals(java.util.Set.of("de"));
+        assert diagnostic.overview().contains("Koreanisch · Ordner ist leer.");
+        assert diagnostic.overview().contains("Japanisch · Omron");
+        assert diagnostic.overview().contains("SOGOUDB") && diagnostic.overview().contains("Xt9");
+        assert diagnostic.report().contains("Bulgarisch");
+        assert !diagnostic.report().contains("Litauisch") && !diagnostic.report().contains("private");
+        assert !diagnostic.report().contains(engine.toString());
+        assert !diagnostic.overview().contains("private_words");
+        System.out.println("Firmware, alternate engines and rejected languages reported without personal filenames");
         bundle.save(java.util.List.of("en_us", "de", "es"), Files.newOutputStream(work.resolve("multi.zip")));
+        // The Galaxy reported only top-level types and aggregate sizes. The nested layout is a test case.
+        Path ko = Files.createDirectory(firmware.resolve("ko"));
+        Files.writeString(ko.resolve("config.xml"), config + " ".repeat(177 - config.length()));
+        Files.writeString(ko.resolve(".config"), "{}" + " ".repeat(1831));
+        for (String id : new String[]{"first", "second", "third"})
+            Files.writeString(ko.resolve("mock." + id + ".json"), "{}" + " ".repeat(358));
+        Files.write(ko.resolve("one.lm"), new byte[7000000]);
+        Files.write(ko.resolve("two.lm"), new byte[988366]);
+        Files.write(ko.resolve("sample.lm2"), new byte[272781]);
+        Files.write(ko.resolve("sample.lm3"), new byte[285]);
+        Files.write(ko.resolve("sample.vf"), new byte[1932871]);
+        Factory korean = Factory.language(firmware.toFile(), "ko", new StringBuilder());
+        assert korean.count() == 10 && korean.size() == 10197393;
+        Path search = Files.createDirectory(ko.resolve("emoji_search"));
+        Files.writeString(search.resolve(".config"), "{}");
+        Files.write(search.resolve("emoji.lm"), binary);
+        for (String extra : new String[]{"emoji_search/other.vf", "learned.json", "other.vf", "unsupported.xyz"}) {
+            Path file = Files.write(ko.resolve(extra), binary);
+            StringBuilder why = new StringBuilder();
+            try {
+                Factory.language(firmware.toFile(), "ko", why);
+                throw new AssertionError("Unexpected Korean file " + extra);
+            } catch (java.io.IOException expected) {
+                assert why.toString().contains("In emoji_search") && !why.toString().contains(extra);
+            }
+            Files.delete(file);
+        }
+        Path unknown = Files.move(search, ko.resolve("unknown_folder"));
+        var rejected = LanguagePacks.scan(tf.getParent().toFile(), firmware.toFile());
+        assert rejected.rejected.get("ko").contains("Im Unterordner") && !rejected.report().contains("unknown_folder");
+        assert !rejected.choices.containsKey("ko") && rejected.choices.containsKey("de");
+        Files.move(unknown, search);
+        for (String name : new String[]{"extra.dat", "emoji_intercept.bin", "emoji_coefficients.zlib", "lex.lm"})
+            Files.write(us.resolve(name), new byte[200000]);
+        var trio = LanguagePacks.scan(tf.getParent().toFile(), firmware.toFile());
+        assert trio.choices.get("ko").count() == 12 && trio.choices.get("en_us").count() == 19;
+        trio.save(java.util.List.of("ko"), Files.newOutputStream(work.resolve("korean.zip")));
+        trio.save(java.util.List.of("de","en_us","ko"), Files.newOutputStream(work.resolve("trio.zip")));
+        System.out.println("Korean .vf export, nested diagnostics and DE/US/KO selection passed");
         for (var invalid : java.util.List.of(java.util.List.<String>of(), java.util.List.of("de","de"), java.util.List.of("de","fr"))) {
             try {
                 bundle.save(invalid, new java.io.ByteArrayOutputStream());

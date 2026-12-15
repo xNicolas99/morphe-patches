@@ -28,22 +28,30 @@ internal fun packageGermanModel(source: File, asset: (String) -> File): Int {
         val excluded = listOf("..", "dynamic", "learned", "personal", "original.lm", "user", "history", "backup", "account", "private")
         val tfFile = Regex("""config\.xml|(emoji_search/)?(\.config|[A-Za-z0-9._+-]{1,100}\.(lm[123]?|config|bin|dat|model|json|zlib))""")
         val baseFile = Regex("""config\.xml|\.config|[A-Za-z0-9._-]{1,100}\.(lm|config|bin|dat|model)""")
+        val koreanVector = Regex("""[A-Za-z0-9._+-]{0,100}\.vf""")
+        val requireMainModel = mutableSetOf<String>()
         for ((root, group) in packs) {
             checkModel(root.removeSuffix("_tf") in languages && group.size in 2..64 && group.sumOf { it.size } <= MAX_MODEL)
             val tf = root.endsWith("_tf")
-            val allowed = if (tf) tfFile else baseFile
+            val paths = group.map { it.name.substringAfter('/') }
+            // Samsung also ships a non-Transformer ko directory with a .vf file and no .lm1.
+            val korean = root == "ko" && paths.any { it.endsWith(".vf") }
+            val allowed = if (tf || korean) tfFile else baseFile
             checkModel(group.all { entry ->
-                entry.name.startsWith("$root/") && allowed.matches(entry.name.substringAfter('/')) &&
+                val path = entry.name.substringAfter('/')
+                entry.name.startsWith("$root/") && (allowed.matches(path) || korean && koreanVector.matches(path)) &&
                     (!entry.name.endsWith(".json") || entry.size <= 65536) &&
                     excluded.none { entry.name.contains(it, ignoreCase = true) }
             })
-            if (tf) {
-                val paths = group.map { it.name.substringAfter('/') }
+            if (tf || korean) {
+                requireMainModel.add(root)
                 val search = paths.filter { it.startsWith("emoji_search/") }
                 if (search.isNotEmpty()) checkModel("emoji_search/.config" in search && search.any { it.endsWith(".lm") })
-                checkModel(listOf(".config", ".lm", ".lm1", ".lm2", ".lm3", ".json").all { suffix ->
-                    paths.any { '/' !in it && it.endsWith(suffix) }
-                })
+                val top = paths.filterNot { '/' in it }
+                checkModel(listOf(".config", ".lm", ".lm2", ".lm3", ".json").all { suffix -> top.any { it.endsWith(suffix) } })
+                if (korean) {
+                    checkModel(".config" in top && top.count { it.endsWith(".vf") } == 1 && top.count { it.endsWith(".lm") } >= 2)
+                } else checkModel(top.any { it.endsWith(".lm1") })
             }
             val config = group.singleOrNull { it.name == "$root/config.xml" } ?: throw PatchException("A language pack is missing config.xml.")
             checkModel(config.size <= 65536)
@@ -56,7 +64,7 @@ internal fun packageGermanModel(source: File, asset: (String) -> File): Int {
         for ((i, entry) in entries.withIndex()) {
             val folder = entry.name.substringBefore('/')
             val isModel = entry.name.endsWith(".lm") && entry.name.count { it == '/' } == 1
-            val candidate = entry.size >= 4096 && (isModel || (!folder.endsWith("_tf") && !entry.name.endsWith("config.xml")))
+            val candidate = entry.size >= 4096 && (isModel || (folder !in requireMainModel && !entry.name.endsWith("config.xml")))
             val target = asset("$i.bin")
             checkModel(!target.exists())
             target.parentFile.mkdirs()

@@ -251,12 +251,12 @@ final class Factory {
         return new IOException(BAD);
     }
 
-    // No contents, paths or basenames in the diagnostic. Count at most one level of TF metadata.
+    // No contents, paths or basenames in the diagnostic. Count at most one level of metadata.
     private static void inventory(File dir, StringBuilder report) throws IOException {
-        inventory(dir, report, dir.getName().endsWith("_tf"));
+        inventory(dir, report, dir.getName().endsWith("_tf") || dir.getName().equals("ko"));
     }
 
-    private static void inventory(File dir, StringBuilder report, boolean tf) throws IOException {
+    private static void inventory(File dir, StringBuilder report, boolean nested) throws IOException {
         if (!dir.getCanonicalFile().equals(dir)) return;
         TreeMap<String, long[]> totals = new TreeMap<>();
         File sub = null;
@@ -273,7 +273,7 @@ final class Factory {
                 String type;
                 if (attr.isDirectory()) {
                     type = "Unterordner";
-                    if (tf && safeFolder(name)) sub = path.toFile();
+                    if (nested && safeFolder(name)) sub = path.toFile();
                 }
                 else if (!attr.isRegularFile()) type = "Verweis oder Sonderdatei";
                 else if (personal(name)) type = "Ausgeschlossene Datei";
@@ -312,7 +312,7 @@ final class Factory {
         return name.matches("[A-Za-z0-9_-][A-Za-z0-9._+-]{0,63}") && !name.contains("..") && !personal(name);
     }
 
-    private static void collect(TreeMap<String, ZipEntry> files, File dir, boolean tf, String prefix,
+    private static void collect(TreeMap<String, ZipEntry> files, File dir, boolean extended, boolean korean, String prefix,
                                 StringBuilder report) throws IOException {
         if (!dir.getCanonicalFile().equals(dir)) throw rejected(report, "Unerwarteter Ordnerpfad.");
         String[] names = dir.list();
@@ -325,16 +325,16 @@ final class Factory {
             File child = new File(dir, name);
             BasicFileAttributes attr = Files.readAttributes(child.toPath(), BasicFileAttributes.class,
                     LinkOption.NOFOLLOW_LINKS);
-            if (attr.isDirectory() && tf && prefix.isEmpty() && safeFolder(name)) {
+            if (attr.isDirectory() && extended && prefix.isEmpty() && safeFolder(name)) {
                 if (!name.equals("emoji_search")) throw rejected(report, "Unbekannter Modellunterordner.");
                 if (++folders > 1) throw rejected(report, "Mehrere Modellunterordner.");
-                collect(files, child, true, name + "/", report);
+                collect(files, child, true, false, name + "/", report);
                 continue;
             }
             if (!attr.isRegularFile()) throw rejected(report, "Unterordner oder Verweis im Paket.");
-            if (tf && name.endsWith(".json") && attr.size() > 65536)
+            if (extended && name.endsWith(".json") && attr.size() > 65536)
                 throw rejected(report, "JSON-Metadaten größer als 64 KiB.");
-            add(files, prefix + name, null, report, tf);
+            add(files, prefix + name, null, report, extended, korean);
         }
     }
 
@@ -355,6 +355,16 @@ final class Factory {
         if (!source.getCanonicalFile().equals(source)) throw rejected(report, "Unerwarteter Ordnerpfad.");
         TreeMap<String, ZipEntry> files = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         if (packed && (source.length() > LIMIT || !source.isFile())) throw new IOException(BAD);
+        // The Korean firmware package can use .vf instead of the usual TF layout.
+        // Do not change validation for flat packs, including older Korean packages.
+        boolean korean = false;
+        if (!packed && pack.equals("ko")) {
+            String[] vf = source.list((dir, name) -> name.endsWith(".vf"));
+            if (vf == null) throw rejected(report, "Ordner nicht lesbar.");
+            if (vf.length > 1) throw rejected(report, "Mehrere .vf-Dateien.");
+            korean = vf.length == 1;
+        }
+        boolean extended = !packed && (pack.endsWith("_tf") || korean);
         try (ZipFile apk = packed ? new ZipFile(source) : null) {
             if (packed) {
                 Enumeration<? extends ZipEntry> entries = apk.entries();
@@ -363,10 +373,10 @@ final class Factory {
                     String name = entry.getName();
                     if (entry.isDirectory() || !name.startsWith("assets/") ||
                             name.startsWith("assets/origin_lm/") || name.startsWith("assets/small_lm/")) continue;
-                    add(files, name.substring(7), entry, report, false);
+                    add(files, name.substring(7), entry, report, false, false);
                 }
             } else {
-                collect(files, source, pack.endsWith("_tf"), "", report);
+                collect(files, source, extended, korean, "", report);
             }
             if (!files.keySet().stream().anyMatch("config.xml"::equals)) throw rejected(report, "config.xml fehlt.");
             if (files.size() < 2) throw rejected(report, "Nur config.xml vorhanden.");
@@ -400,13 +410,17 @@ final class Factory {
                     if (!text.matches("(?s).*<Version>\\s*[0-9]+(\\.[0-9]+)*\\s*</Version>.*"))
                         throw rejected(report, "Abweichendes Versionsformat in config.xml.");
                 }
-                binary |= !config && total >= 4096 && zero && (packed || !pack.endsWith("_tf")
+                binary |= !config && total >= 4096 && zero && (!extended
                         || name.endsWith(".lm") && name.indexOf('/') < 0);
                 if (dest != null) dest.closeEntry();
             }
             if (!binary) throw rejected(report, "Keine Binärdatei ab 4096 B mit Nullbyte.");
-            if (!packed && pack.endsWith("_tf")) {
-                for (String suffix : new String[]{".config", ".lm", ".lm1", ".lm2", ".lm3", ".json"}) {
+            if (extended) {
+                if (korean && (files.keySet().stream().noneMatch(".config"::equals)
+                        || files.keySet().stream().filter(n -> n.indexOf('/') < 0 && n.endsWith(".lm")).count() < 2
+                        || files.keySet().stream().filter(n -> n.endsWith(".vf")).count() != 1))
+                    throw rejected(report, "Koreanisches Paket unvollständig. .config, zwei .lm und eine .vf erforderlich.");
+                for (String suffix : new String[]{".config", ".lm", korean ? ".vf" : ".lm1", ".lm2", ".lm3", ".json"}) {
                     if (files.keySet().stream().noneMatch(n -> n.indexOf('/') < 0 && n.endsWith(suffix)))
                         throw rejected(report, "Modellteil fehlt · " + suffix);
                 }
@@ -424,14 +438,15 @@ final class Factory {
     }
 
     private static void add(TreeMap<String, ZipEntry> files, String name, ZipEntry entry, StringBuilder report,
-                            boolean tf) throws IOException {
+                            boolean extended, boolean korean) throws IOException {
         String lower = name.toLowerCase(Locale.ROOT);
         if (personal(name)) throw rejected(report, "Mögliche persönliche Daten ausgeschlossen.");
         if (files.size() >= 64) throw rejected(report, "Dateilimit erreicht.");
         if (files.containsKey(name)) throw rejected(report, "Doppelter Dateiname.");
-        String pattern = tf ? "(?:emoji_search/)?(?:\\.config|[A-Za-z0-9._+-]{1,100}\\.(lm[123]?|config|bin|dat|model|json|zlib))"
+        String pattern = extended ? "(?:emoji_search/)?(?:\\.config|[A-Za-z0-9._+-]{1,100}\\.(lm[123]?|config|bin|dat|model|json|zlib))"
                 : "[A-Za-z0-9._-]{1,100}\\.(lm|config|bin|dat|model)";
-        if ((!name.equals("config.xml") && !name.equals(".config") && !name.matches(pattern)) || lower.contains(".."))
+        boolean vf = korean && name.matches("[A-Za-z0-9._+-]{0,100}\\.vf");
+        if ((!name.equals("config.xml") && !name.equals(".config") && !name.matches(pattern) && !vf) || lower.contains(".."))
             throw rejected(report, "Unbekannter Dateityp oder unzulässiger Name.");
         files.put(name, entry);
     }

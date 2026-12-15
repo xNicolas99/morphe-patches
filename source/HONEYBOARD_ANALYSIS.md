@@ -1,6 +1,6 @@
 # Samsung Keyboard auf HyperOS
 
-**Stand** 2.11.0-dev.9 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
+**Stand** 2.11.0-dev.10 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
 
 ## Was bisher passierte
 
@@ -38,11 +38,13 @@ Codepfade beziehen sich auf die [Keyboard-Patches](patches/src/main/kotlin/org/u
 
 Fehlen nachweislich Daten, beginnt die Untersuchung beim Download. Bei vollständigen Daten ohne passenden Katalogeintrag ist die Registrierung zu prüfen. Sind Katalog und Daten vorhanden, bleiben Initialisierung, JNI und Sprachwahl. Wenn die Engine nachweisbar Kandidaten liefert und sie fehlen, ist die Anzeige gesondert zu prüfen. In der vorliegenden Umgebung lässt sich keine dieser Zustandsdiagnosen dem Xiaomi zuordnen.
 
-## Experimenteller lokaler Import in dev.9
+## Experimenteller lokaler Import in dev.10
 
 Die geprüfte APK ruft in `o50.u.update()` zuerst den Werksdaten-Scan `S()` und dann die Downloadsuche `Q()` auf. In `S()` wird die Wurzel von `to.b.g()` vor dem Aufbau von `File` gelesen. An dieser Stelle übergibt [GermanPreloadPatch](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/GermanPreloadPatch.kt) das lokale Verzeichnis. Die Verzeichnisnamen und die Versionsangabe aus `config.xml` verarbeitet weiter Samsung über `U`, `Y` und `o50.p.c`. Die Kennzeichnung als verfügbar und die Initialisierung von Fluency bleiben beim Original. Store-Anfragen, deren Signaturprüfung und automatische Versionsprüfungen laufen unverändert. Auch nach erfolgreichem Einlesen kann eine Online-Prüfung 1004 melden.
 
 Der DE-Sprachtest 1.4 hat in seiner eigenen Galaxy-Kopie einen Ordner `de_tf` mit `config.xml`, einer `.config`, drei JSON-Dateien, vier Teilen `.lm` bis `.lm3` und einem Unterordner erkannt. Der Test 1.5 erfasste sechs weitere Dateien im Unterordner. Die Prüfung verlangte ein Zeichen vor der Endung `.config`. In 1.6 bestätigte das Galaxy die zwei tatsächlichen Punktdateien `de_tf/.config` und `de_tf/emoji_search/.config`. Alle 15 Dateien bestanden die neue Formatprüfung. Das erklärt den lokalen Exportfehler auf dem Galaxy. Der Code 1004 des Sprachdienstes ist ein getrennter Befund.
+
+Die Modellprüfung von Sprachpakete 2.1 auf dem Galaxy meldete unter `ko` eine `.config`, drei JSON-Dateien, zwei `.lm`, jeweils eine `.lm2`, `.lm3` und `.vf` sowie `config.xml`. Das ergibt 10.197.393 Byte ohne den Unterordner. Die bisherige Prüfung ließ nur flache Basismodelle oder Transformer-Ordner mit der Endung `_tf` zu. Die koreanische Variante erfüllt keines der beiden Formate. Ab dev.10 erkennen Export und Import ihren Aufbau anhand der `.vf` im Hauptordner. Die normalen Varianten bleiben unverändert. Die Kenntnis der Dateitypen identifiziert weder den unbekannten Unterordner noch seine Inhalte.
 
 Auf Geräten ohne Samsung-Feld liefert der Adapter für `SEM_PLATFORM_INT` den Wert 140000. Die Logik in `nj.d` aktiviert die Behandlung von `_tf` bei 160000. Darunter könnte die Sprachsuche das Suffix für eine Region halten. Deshalb ordnet der zweite Aufruf in `o50.u.Y` bei der Sprachsuche die selbst bereitgestellten Transformer-Ordner der jeweiligen Sprachkennung zu. Aus `de_tf` wird `de`, aus `en_us_tf` wird `en_us`. Die Variablen für den Dateipfad bleiben unverändert. `w40.b$k` übergibt den Ordner an `ModelSetDescription.fromFile`. Die Plattformwerte und Prüfungen des Samsung-Dienstes bleiben unverändert.
 

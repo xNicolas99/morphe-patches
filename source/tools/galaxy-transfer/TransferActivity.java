@@ -32,7 +32,8 @@ public final class TransferActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private LinearLayout body;
     private Button save, open, check;
-    private TextView status, details;
+    private TextView status, details, overview, report;
+    private Button toggle;
     private int generation;
     private final LinkedHashSet<String> chosen = new LinkedHashSet<>();
     private ArrayList<String> selected;
@@ -91,7 +92,7 @@ public final class TransferActivity extends Activity {
         scroll.addView(body);
         text("GALAXY    /    HONEYBOARD     " + TransferFactory.VERSION, 12, SKY, 0).setLetterSpacing(.10f);
         text("Sprachpakete", 32, Color.WHITE, 14).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Wähle die Sprachen für dein Xiaomi. Alle ausgewählten Pakete kommen in eine ZIP.", 16, 0xffd5dfeb, 8);
+        text("Hier kannst du geprüfte SwiftKey-Modelle zusammen speichern. Samsung zählt unter Eingabesprachen auch Tastaturlayouts.", 16, 0xffd5dfeb, 8);
         status = text("", 19, SKY, 20);
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -100,12 +101,25 @@ public final class TransferActivity extends Activity {
         save = button("Auswahl speichern", true, v -> choose());
         save.setVisibility(View.GONE);
         check = button("Erneut prüfen", false, v -> scan());
+        overview = text("", 15, 0xffefcf9d, 15);
+        overview.setVisibility(View.GONE);
+        toggle = button("Modellprüfung anzeigen", false, v -> {
+            boolean show = report.getVisibility() != View.VISIBLE;
+            report.setVisibility(show ? View.VISIBLE : View.GONE);
+            toggle.setText(show ? "Modellprüfung ausblenden" : "Modellprüfung anzeigen");
+        });
+        toggle.setVisibility(View.GONE);
+        report = text("", 15, 0xffd5dfeb, 12);
+        report.setTextIsSelectable(true);
+        report.setVisibility(View.GONE);
+        details = text("", 15, SKY, 16);
+        details.setTextIsSelectable(true);
         text("Weitere Sprachen", 18, Color.WHITE, 26).setTypeface(Typeface.DEFAULT_BOLD);
         text("Wähle die Eingabesprache in dieser Kopie. Aktiviere dann die Texterkennung dafür und warte auf einen angebotenen Download.", 15, 0xffbccde1, 8);
         alternate = button("Eingabesprachen öffnen", false, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
         open = button("Texterkennung öffnen", false, v -> launch("smarttyping.predictivetext.PredictiveTextSettings"));
-        details = text("", 15, SKY, 16);
-        details.setTextIsSelectable(true);
+        text("Andere Sprachmodelle", 17, Color.WHITE, 22).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Japanisch verwendet Omron. Auch für Chinesisch gibt es eigene Formate. Diese Modelle können hier nicht exportiert werden. Die Downloads der originalen Tastatur bleiben privat.", 15, 0xffacbed2, 8);
         text("Privat aufbewahren", 17, Color.WHITE, 16).setTypeface(Typeface.DEFAULT_BOLD);
         text("Speichere nur Pakete, die du verwenden darfst. Übertrage die ZIP direkt auf dein Xiaomi. ZIP und gepatchte Tastatur enthalten die ausgewählten Modelldateien.", 15, 0xffacbed2, 8);
         permitted = TransferFactory.COPY.equals(getPackageName()) && "samsung".equalsIgnoreCase(Build.MANUFACTURER);
@@ -148,10 +162,6 @@ public final class TransferActivity extends Activity {
         return getApplicationContext().getDir("SwiftKey", MODE_PRIVATE);
     }
 
-    private static String label(String code) {
-        return Locale.forLanguageTag(code.replace('_', '-')).getDisplayName(Locale.GERMAN);
-    }
-
     private static String size(long bytes) {
         return String.format(Locale.GERMAN, "%.1f MB", bytes / 1000000.0);
     }
@@ -164,6 +174,8 @@ public final class TransferActivity extends Activity {
         summary.setText(!fits ? "Bitte höchstens 16 Pakete und 128 MiB auswählen." :
                 chosen.isEmpty() ? "Wähle mindestens eine Sprache aus." :
                 chosen.size() + " ausgewählt   ·   " + size(bytes) + " vor dem Packen");
+        if (chosen.contains("ko") && fits)
+            summary.append("\nMit Koreanisch brauchst du Morphe-Patches ab dev.10.");
         save.setEnabled(!writing && !chosen.isEmpty() && fits);
     }
 
@@ -175,7 +187,7 @@ public final class TransferActivity extends Activity {
         initial = false;
         int n = packs.choices.size();
         status.setText(n == 0 ? "Kein passendes Paket gefunden" :
-                n == 1 ? "1 Paket verfügbar" : n + " Pakete verfügbar");
+                n == 1 ? "1 Paket exportierbar" : n + " Pakete exportierbar");
         rows.removeAllViews();
         for (String code : packs.choices.keySet()) {
             Factory pack = packs.choices.get(code);
@@ -183,7 +195,7 @@ public final class TransferActivity extends Activity {
             row.setButtonTintList(ColorStateList.valueOf(SKY));
             row.setTextColor(Color.WHITE);
             row.setTextSize(16);
-            row.setText(label(code) + "  ·  " + size(pack.size()) + "\n" +
+            row.setText(LanguagePacks.label(code) + "  ·  " + size(pack.size()) + "\n" +
                     (packs.factory.contains(code) ? "Werksdaten" : "Testkopie") + "  ·  " + pack.count() + " Dateien");
             row.setPadding(dp(9), dp(12), dp(8), dp(12));
             row.setFilterTouchesWhenObscured(true);
@@ -203,12 +215,12 @@ public final class TransferActivity extends Activity {
         update();
         if (n == 0) summary.setText("Nach dem Download hier erneut prüfen.");
         save.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
-        StringBuilder report = new StringBuilder(diagnostic);
-        for (String id : packs.rejected.keySet()) {
-            if (report.length() > 2000) break;
-            report.append("\n\n").append(label(id)).append(" · ").append(packs.rejected.get(id));
-        }
-        details.setText(report.toString().trim());
+        overview.setText(packs.overview());
+        overview.setVisibility(overview.length() == 0 ? View.GONE : View.VISIBLE);
+        report.setText(packs.report());
+        toggle.setVisibility(View.VISIBLE);
+        details.setText(diagnostic);
+        details.setVisibility(diagnostic.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void scan() {
@@ -221,6 +233,10 @@ public final class TransferActivity extends Activity {
         status.setText("Suche verfügbare Pakete …");
         summary.setText("");
         details.setText("");
+        overview.setVisibility(View.GONE);
+        report.setVisibility(View.GONE);
+        toggle.setVisibility(View.GONE);
+        toggle.setText("Modellprüfung anzeigen");
         worker.execute(() -> {
             try {
                 LanguagePacks packs = LanguagePacks.scan(root(), Factory.firmware());
@@ -286,7 +302,7 @@ public final class TransferActivity extends Activity {
                 alternate.setEnabled(true);
                 status.setText(saved ? "ZIP gespeichert" : "Speichern fehlgeschlagen");
                 summary.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
-                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi in Morphe ab dev.9 unter „Import Samsung language packs“ auswählen.");
+                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi in Morphe ab dev.10 unter „Import Samsung language packs“ auswählen.");
             });
         });
     }
