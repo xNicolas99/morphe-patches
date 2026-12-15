@@ -11,11 +11,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 base=extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard
 java -m jdk.compiler/com.sun.tools.javac.Main -cp "$ANDROID_JAR" -d "$tmp" \
-    tools/tests/{kosmic/KosmicChecks,clamp/ClampCheck,weather/WeatherCacheCheck,completion/CompletionChecks,samsung/EndpointChecks}.java \
+    tools/tests/{kosmic/KosmicChecks,kosmic/EnergyChecks,clamp/ClampCheck,weather/WeatherCacheCheck,completion/CompletionChecks,samsung/EndpointChecks}.java \
     extensions/*/src/main/java/org/ungoogled/*/Java21.java \
     extensions/honorweather/src/main/java/org/ungoogled/honorweather/WeatherCache.java \
     extensions/samsungnotes/src/main/java/org/ungoogled/samsungnotes/account/AccountEndpoints.java \
-    patches/src/main/java/org/ungoogled/honeyboardexport/KosmicPalette.java "$base"/{Kosmic,KosmicRuntime,KosmicSettings,CompletionWords,LocalSuggestions,SamsungCandidates,WordWindow,PersonalWords,KeyboardMic,ClipboardImages}.java
+    patches/src/main/java/org/ungoogled/honeyboardexport/KosmicPalette.java "$base"/Kosmic*.java "$base"/{CompletionWords,LocalSuggestions,SamsungCandidates,WordWindow,PersonalWords,KeyboardMic,ClipboardImages}.java
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$tmp" tools/tests/emoji/EmojiFontCheck.java \
     patches/src/main/java/org/ungoogled/honeyboardexport/EmojiFontFile.java
 java -ea -cp "$tmp" EmojiFontCheck "$tmp"
@@ -23,6 +23,7 @@ bash tools/galaxy-emoji/build.sh "$deps" "$tmp/emoji-unsigned.apk"
 bash tools/honeyboard-backup/build.sh "$deps" "$tmp/backup-unsigned.apk"
 if "$deps/aapt2" dump permissions "$tmp/backup-unsigned.apk" | grep -q 'uses-permission'; then exit 1; fi
 java -ea -cp "$tmp" KosmicChecks
+java -ea -cp "$tmp" org.ungoogled.samsungkeyboard.EnergyChecks
 java -ea -cp "$tmp" ClampCheck
 java -ea -cp "$tmp" org.ungoogled.honorweather.WeatherCacheCheck
 java -ea -cp "$tmp" org.ungoogled.samsungnotes.account.EndpointChecks

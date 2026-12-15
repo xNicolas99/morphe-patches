@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.19 (15. Dezember 2026)
+
+- **Kosmic Shimmer** enthält zehn Designs, elf animierte Hintergründe, drei optionale Begleiter, RGB-Farben und neue Tasteneffekte. Der bisherige Schalter und die vier Startoptionen bleiben erhalten.
+- **Theme → Tastendesign → Akku** steuert die Pause und zeigt Laufzeiten. Ein optionaler Vergleich schätzt die Differenz der Geräteentladung zwischen einer statischen und einer bewegten Tastatur. Messwerte bleiben auf dem Gerät.
+- Fehlercodes HB-KS-092 bis HB-KS-097 ergänzen die Diagnose. Es werden keine neuen Berechtigungen angefordert.
+
 ## 2.11.0-dev.18 (15. Dezember 2026)
 
 - **Samsung-Tastatur → Theme → Tastendesign** bietet bei aktivem Kosmic Shimmer drei Designs, drei Leuchtfarben, den Effekt und die Leuchtdauer. Die kleine Tastenreihe zeigt das Ergebnis, ohne Text einzugeben.

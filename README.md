@@ -1,4 +1,4 @@
-# Nicolas Keyboard Patches · 2.11.0-dev.18
+# Nicolas Keyboard Patches · 2.11.0-dev.19
 
 Experimentelle Vorschau mit 41 Schaltern für Samsung Keyboard. Die Quelle enthält weder eine Samsung-APK noch Emoji-Schriften oder Sprachmodelle. Vier Profile wurden mit Build 594075400 gepatcht und signiert. Der Gerätetest der Theme-Auswahl steht aus.
 
@@ -10,15 +10,37 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/p
 
 [Anleitung](source/README.md) · [Testplan für HyperOS](source/TESTING.md) · [Kompatibilität](source/PATCH_COMPATIBILITY.md) · [Einschränkungen](source/KNOWN_LIMITATIONS.md)
 
-[MPP für den lokalen Import](./patches-2.11.0-dev.18.mpp) · [SHA-256](SHA256SUMS) · [Quellcode](source) · [Audit](source/FINDINGS.md)
+[MPP für den lokalen Import](./patches-2.11.0-dev.19.mpp) · [SHA-256](SHA256SUMS) · [Quellcode](source) · [Audit](source/FINDINGS.md)
 
-## Kosmic Shimmer
+## Kosmic Shimmer in dev.19
 
-**Der Android-Dark-Mode kann anbleiben.** Ab dev.17 bleibt das Theme-Menü bei eingeschaltetem Dark Mode verfügbar. Die gepatchte Tastatur als Eingabemethode aktivieren. Dann unter **Theme** eine der beiden dunklen Varianten wählen. Unter den vier Kacheln steht jetzt **Tastendesign**. Dort Design, Leuchtfarbe, Effekt und Dauer ändern und die Vorschautasten ausprobieren. Die Tastatur speichert die Auswahl automatisch. Nach dem Update ist für Designwechsel kein erneutes Patchen nötig.
+**Der Android-Dark-Mode kann anbleiben.** Bei aktivem Kosmic Shimmer ist die Theme-Auswahl auch im Dunkelmodus verfügbar. Dazu muss die gepatchte Tastatur als aktuelle Eingabemethode ausgewählt sein. In den Tastatureinstellungen unter **Theme** die Variante **Dunkel** oder **Ganz dunkel** wählen. Unter den vier Samsung-Kacheln erscheint **Tastendesign**. Dort Design und Leuchteffekt wählen und die Vorschautasten antippen. Die Tastatur speichert die Auswahl automatisch auf dem Gerät. Für weitere Wechsel ist kein erneutes Patchen nötig.
 
-Das unveränderte Original **5.9.40.75, Build 594075400, 134.890.556 Byte** aus dem Speicher wählen. Die funktionierende Konfiguration samt Sprach- und Emoji-Optionen beibehalten. **Pure black theme** und **Frosted glass** abwählen und **Kosmic Shimmer** aktivieren. Als Startwerte stehen am Zahnrad drei Designs, drei Leuchtfarben, die Auswahl zwischen ganzer Taste, Rand oder ausgeschaltetem Effekt und 60 bis 300 ms Leuchtdauer zur Wahl.
+**Kosmic Shimmer** ist optional und standardmäßig aus. Vor dem Update eine Sicherung der funktionierenden Tastatur und der Sprach- und Emoji-Dateien behalten. Die unveränderte Original-APK **5.9.40.75, Build 594075400, 134.890.556 Byte** aus dem Speicher wählen. Die bisherige Patchauswahl für Tastatur, Sprachen und Emojis beibehalten, **Pure black theme** und **Frosted glass** abwählen. **Kosmic Shimmer** einschalten. Das Zahnrad in Morphe legt nur die Startwerte fest.
 
-Paketnamen und Schlüssel beibehalten und als Update installieren. In der Samsung-Tastatur **Dunkel** oder **Ganz dunkel** wählen. Standardmäßig leuchtet die gedrückte Taste eisblau mit dunkler Schrift. Der Rand blendet ab dem Antippen über 140 ms aus. Bei einem Abbruch im Protokoll unter **Technische Details** nach `[HB-` suchen und die [Fehlercodes](source/HONEYBOARD_ERRORS.md) prüfen.
+| Startwert in Morphe | Standard | Alternativen |
+|---|---|---|
+| Design | Kosmic Shimmer mit violettem Farbverlauf | Deep Purple mit matten Tasten oder Klare Nacht mit stärkerem Rand |
+| Leuchtfarbe | Eisblau | Türkis oder Flieder |
+| Leuchteffekt | Ganze Taste | Nur Rand oder Aus |
+| Leuchtdauer des Randes | 140 ms ab Tastendruck | 60 bis 300 ms in Schritten von 20 ms |
+
+Mit demselben Paketnamen und demselben Schlüssel als Update installieren. In der Samsung-Tastatur **Dunkel** oder **Ganz dunkel** wählen. Die Tastenfläche folgt dem Druck. Der Rand blendet ab dem Antippen aus. Mit **Auf Morphe-Startwerte zurücksetzen** lässt sich die ursprüngliche Auswahl wiederherstellen. Die bisherigen Galaxy-Exporte lassen sich wiederverwenden. Bei einem Abbruch unter **Technische Details** nach `[HB-` suchen und den [Fehlercode nachschlagen](source/HONEYBOARD_ERRORS.md).
+
+### Direkt in der Tastatur
+
+- **Design** bietet Kosmic Shimmer, Deep Purple, Klare Nacht, Gothic, Sakura, Tiefsee, Blutmond, Irrlicht, Bonbon und Mokka. Die Vorschau gibt keinen Text ein. Die Einstellungen werden pro Design gespeichert.
+- **Motive** kombiniert elf Hintergründe oder eine ruhige Fläche mit dem gewählten Design. Stärke und Tastendeckkraft sind einstellbar. Für Sonne, Mond, Quallen und Burg gibt es einen Größenregler. Katze, Bär und Fledermaus folgen dem Tastendruck. Bei Bonbon und Mokka lassen sich die Verzierungen ausschalten.
+- **RGB** bietet ein Farbfeld, je einen Regler für Rot, Grün und Blau von 0 bis 255 sowie den Hexwert. Beim Tippen sind Licht, Rand, Funkeln, Welle, Blüten, Blasen oder ein Herz möglich. **Aus** deaktiviert das Tastenlicht.
+- **Akku** zeigt die sichtbare Zeit der Tastatur und die Laufzeit der Hintergrundbewegung für die aktuelle Auswahl. Nach der letzten Berührung pausiert der Hintergrund standardmäßig nach zehn Sekunden. Alternativ sind fünf oder dreißig Sekunden, eine Minute, **Nie** oder **Still** möglich. Ausblenden, Bildschirm aus und Android-Energiesparen haben Vorrang. Für minimale Bewegung **Still**, **RGB → Aus** und **Motive → Ohne** wählen.
+
+### Mehrverbrauch vergleichen
+
+Unter **Akku → Vergleich vormerken** starten. Mit mindestens 15 % Akku, abgezogenem Ladekabel und konstanter Helligkeit die Tastatur in einer Notiz öffnen. Vier Minuten lang ähnlich tippen und das Eingabefeld geöffnet lassen. Die Tastatur schaltet nach zwei Minuten zwischen Standbild und den gewählten Animationen um. Das statische Feedback beim Drücken bleibt erhalten. Unter **Akku** die Werte abrufen. Für weitere Vergleiche erneut vormerken. Der nächste vollständige Durchlauf kehrt die Reihenfolge um.
+
+Der [Android-Ladungszähler](https://developer.android.com/reference/android/os/BatteryManager#BATTERY_PROPERTY_CHARGE_COUNTER) erfasst das ganze Gerät. Der Vergleich schätzt die zusätzliche Entladung durch Bewegung in Prozentpunkten pro Stunde. Display, Funk und andere Apps können den Unterschied überdecken. Das Ergebnis gilt für die getestete Nutzung. Negative Werte belegen keine Ersparnis. Bei einem fehlenden oder zu groben Zähler, einem Abbruch oder einer Änderung der Systemhelligkeit kann die Schätzung fehlen. Unter **Android-App-Info öffnen** ist je nach Gerät der von Android erfasste Verbrauch der gesamten Tastatur einsehbar.
+
+Gespeichert werden lokal nur die Konfiguration, summierte Laufzeiten, Vergleichswerte und der Status der Messung. Die Messung speichert keine Eingaben, Tastenpositionen, besuchten Apps oder zeitlichen Verläufe. Die Werte der aktuellen Auswahl lassen sich auf der Akkuseite löschen.
 
 ## Honeyboard Manager
 

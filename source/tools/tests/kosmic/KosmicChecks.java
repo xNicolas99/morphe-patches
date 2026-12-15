@@ -57,6 +57,17 @@ public final class KosmicChecks {
             for (int l = 1; l <= 3; l++)
                 for (int e = 1; e <= 3; e++)
                     for (int ms = 60; ms <= 300; ms += 20) check(d,l,e,ms);
-        System.out.println("Kosmic palette, key states and contrast passed for all 351 presets.");
+        for (int design=1; design<=10;design++) {
+            for (int rgb=0;rgb<0x1000000;rgb+=8179) {
+                KosmicPalette p = new KosmicPalette(KosmicPalette.encode(design, KosmicPalette.rgbLight(rgb), 1, 140));
+                contrast(p.pressedInk, rgb, 4.5);
+                contrast(p.textKey,p.ink,7);
+                contrast(p.ink,p.functionKey,7);
+                contrast(p.textKey,p.hint,4.5);
+                assert !p.normal(p.textDown);
+                assert p.colors().size()==76;
+            }
+        }
+        System.out.println("Kosmic legacy palettes and RGB ink contrast on all ten themes passed.");
     }
 }

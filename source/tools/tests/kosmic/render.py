@@ -32,7 +32,7 @@ stubs = {
     "content.res.ColorStateList": """
         public record ColorStateList(int getDefaultColor) { public boolean isStateful() { return false; } }""",
     "graphics.Color": "public class Color { public static final int TRANSPARENT=0; }",
-    "graphics.drawable.Drawable": "public class Drawable {}",
+    "graphics.drawable.Drawable": "public class Drawable { public void setAlpha(int alpha) {} }",
     "graphics.drawable.LayerDrawable": """
         public class LayerDrawable extends Drawable {
             Drawable[] items;
@@ -140,6 +140,16 @@ with TemporaryDirectory() as temp:
     assert renderer.read_text().count(original) == 1
     (path / "Kosmic.java").write_text(renderer.read_text().replace(
         original, 'int configuration() { return Integer.getInteger("config"); }'))
+    (path / "KosmicScene.java").write_text("""
+        package org.ungoogled.samsungkeyboard;
+        import android.view.View;
+        import org.ungoogled.honeyboardexport.KosmicPalette;
+        class KosmicProfile { static final int NONE=2; int rgb, scene, strength, opacity, design, feedback; boolean stickers; }
+        class KosmicScene {
+            static KosmicProfile key(View v, KosmicPalette p, boolean down) { return null; }
+            static boolean allowPulse(View v) { return true; }
+            static void forget(View v) {}
+        }""")
     (path / "Render.java").write_text(test)
     subprocess.run(["javac", "--release", "17", "-d", path, palette, *path.glob("*.java")], check=True)
     for config in (0, 0x2a8c, 0x5450, 0x3f2c, 0x6a8c):

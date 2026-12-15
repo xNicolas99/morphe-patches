@@ -1,6 +1,14 @@
-# Tests der Vorschau 2.11.0-dev.18
+# Tests der Vorschau 2.11.0-dev.19
 
 Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signaturen von vier Testprofilen wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Animation und Akku in dev.19
+
+[EnergyChecks](tools/tests/kosmic/EnergyChecks.java) prüft beide Reihenfolgen mit synthetischen Zählerwerten, ungültige Samples, Streuung und Profilwechsel. Die Farbprüfung kontrolliert die Lesbarkeit der primären Schrift auf dem RGB-Druckzustand. Die MPP enthält 19 eigene WebP-Grafiken. Nur eine mit Kosmic Shimmer gepatchte Tastatur erhält diese Dateien.
+
+[UITest](tools/tests/kosmic/UITest.java) mit [lokalem Testskript](tools/tests/kosmic/run-ui.sh) verwendet JUnit 4.13.2 und Robolectric 4.14.1 mit nativen Android-Grafiken, API 33 und 35. Für die isolierte Kopie der Erweiterung ersetzt das Testskript den leeren Rückgabewert in `Kosmic.configuration()` durch den Startwert `0x2a8c`. Mit `-Dapk=/pfad/zur/gepatchten.apk` lädt der Test die Ressourcen einer selbst gepatchten Tastatur. Geprüft werden 174 abgeleitete Stile pro API, die vier Einstellungsseiten, die Vorschau, die Reaktion auf einen Tastendruck und das Stoppen der Animation. Simulierte Akkuwerte prüfen das Umschalten, Wiederholen, Löschen, die Unterbrechung sowie fehlende Daten. Das ist keine Verbrauchsmessung auf einem physischen Gerät.
+
+**Auf dem Xiaomi prüfen**. Bei aktiviertem Dark Mode die Designs Blutmond und Bonbon wählen. Die Tasten mit einer sehr hellen und sehr dunklen Leuchtfarbe testen. Mit **5 s** prüfen, dass der Hintergrund nach dem Tippen anhält. In einer Notiz im Hoch- und Querformat auf Beschriftungen, ruhige Tastaturhöhe und die Reaktion nach dem Ausblenden achten. Bei eingeschaltetem Android-Energiesparen dürfen keine Animationen laufen. Danach bei konstanter Helligkeit den [Akkuvergleich](README.md#mehrverbrauch-vergleichen) mindestens dreimal durchführen.
 
 ## Tastendesign in dev.18
 
@@ -223,11 +231,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797346786
+export SOURCE_DATE_EPOCH=1797373127
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.18.mpp build/check2/patches-2.11.0-dev.18.mpp
+cmp build/portable/patches-2.11.0-dev.19.mpp build/check2/patches-2.11.0-dev.19.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -270,6 +278,8 @@ c5a0f6d46a8e06cf30508497041a1c621e7f6060c6b45339a4268d02a8866ec1  patches-2.11.0
 932e823d9be4416cacea65c5e957ede37000a163069297a45399bf1bd6fa5f2c  patches-2.11.0-dev.17.mpp (signiert)
 2871da55a82406ea36b53b02cc199da392ace9bf707c44cb08b90f4b14bfbbc9  patches-2.11.0-dev.18.mpp (vor der Signatur)
 32685ed78dac4cbba75445d7c43845fbf4f61f8e63c46517164ecb79f6640f9b  patches-2.11.0-dev.18.mpp (signiert)
+5272f491141167e8905d689edd6a8b9af34e53a38ce5e8683977154c8413858b  patches-2.11.0-dev.19.mpp (vor der Signatur)
+99564687bcec55b70c81f8a738d19914da174d28cd5b1721bbdf41ebb32666b5  patches-2.11.0-dev.19.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.

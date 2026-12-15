@@ -17,8 +17,10 @@ public final class KosmicRuntime {
     private static final Map<Object, Integer> providers = new WeakHashMap<>();
     private static boolean loaded;
 
-    private static SharedPreferences prefs(Context context) {
-        // Only a packed color/effect setting. It can be read before the first unlock.
+    static volatile KosmicProfile profile;
+
+    static SharedPreferences prefs(Context context) {
+        // Only appearance settings. It can be read before the first unlock.
         Context storage = context.isDeviceProtectedStorage() ? context : context.createDeviceProtectedStorageContext();
         return storage.getSharedPreferences("honeyboard_kosmic", Context.MODE_PRIVATE);
     }
@@ -28,6 +30,8 @@ public final class KosmicRuntime {
         if (!loaded && fallback != 0) {
             try {
                 Kosmic.COLORS = KosmicPalette.load(prefs(context).getInt(KEY, fallback), fallback);
+                profile = KosmicProfile.read(prefs(context), new KosmicProfile(Kosmic.COLORS));
+                Kosmic.COLORS = profile.palette();
                 loaded = true;
             } catch (ClassCastException | IllegalStateException | SecurityException ignored) {
                 // Keep the installed defaults if preferences are unavailable.
@@ -64,17 +68,31 @@ public final class KosmicRuntime {
     public static void refresh(Object provider, int base, boolean reset) {}
 
     static boolean save(Context context, KosmicPalette palette) {
+        return save(context, new KosmicProfile(palette));
+    }
+
+    static boolean save(Context context, KosmicProfile input) {
+        KosmicProfile snapshot = input.copy();
+        KosmicPalette palette = snapshot.palette();
         Map<Object, Integer> active;
         synchronized (KosmicRuntime.class) {
             if (Kosmic.configuration() == 0) return false;
             try {
-                prefs(context).edit().putInt(KEY, palette.encoded()).apply();
+                prefs(context).edit().putInt(KEY, palette.encoded())
+                        .putString("scene." + snapshot.design, snapshot.pack()).apply();
             } catch (RuntimeException ignored) {
                 return false;
             }
             loaded = true;
+            profile = snapshot;
             Kosmic.COLORS = palette;
             active = new HashMap<>(providers);
+        }
+        try {
+            KosmicMeter.cancelForOtherProfile(context, snapshot);
+            KosmicScene.changed(snapshot);
+        } catch (RuntimeException ignored) {
+            // Device-encrypted theme settings are also usable before first unlock.
         }
         // Reapplying a theme re-enters style(). Never traverse the weak map during that callback.
         for (Map.Entry<Object, Integer> entry : active.entrySet()) {
