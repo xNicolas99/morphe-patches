@@ -1,6 +1,6 @@
 # Deutsches Werksmodell lokal übernehmen
 
-Die Vorschau **2.11.0-dev.11** prüft, ob Honeyboard ein vorhandenes Basismodell als vorinstallierte Sprache einlesen kann. Sie enthält kein Samsung-Modell. Ein erfolgreiches Patchprotokoll belegt den Einbau der Dateien. Ob Samsung das Modell im Flugmodus registriert und deutsche Sätze ergänzt, ist noch offen.
+Die Vorschau **2.11.0-dev.12** prüft, ob Honeyboard ein vorhandenes Basismodell als vorinstallierte Sprache einlesen kann. Sie enthält kein Samsung-Modell. Ein erfolgreiches Patchprotokoll belegt den Einbau der Dateien. Ob Samsung das Modell im Flugmodus registriert und deutsche Sätze ergänzt, ist noch offen.
 
 Verwende nur Dateien, die du von deinem eigenen Gerät für diesen Zweck nutzen darfst. ZIP und gepatchte Tastatur enthalten das Modell im Klartext und gehören weder in Git noch in öffentliche Freigaben. Die eigenständige Export-App benötigt keine Android-Berechtigungen, hat keinen Internetzugriff und installiert keine Tastatur.
 

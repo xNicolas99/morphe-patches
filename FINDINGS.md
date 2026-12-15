@@ -4,6 +4,10 @@
 
 **46 Befunde** ergeben sich aus 14 zu Honeyboard und SBoard, fünf zur Zwischenablage, drei zur Spracheingabe, zehn zu Samsung-Komponenten, sieben zu weiteren Apps und sieben zum Build. 35 sind bestätigt, drei wahrscheinlich und acht unbestätigt. 19 haben hohen, 23 mittleren und vier niedrigen Schweregrad. Der Status beschreibt die Beweislage vor der Änderung. Maßnahme und verbleibende Prüfungen stehen in der letzten Spalte.
 
+## Prüfung der Modellteile in dev.12
+
+Die Auswahl möglicher Sprachen anhand des Katalogs funktionierte. Die anschließende Binärprüfung berücksichtigte bei Paketen mit Metadaten ausschließlich `.lm` im Hauptordner. Die Dateitypen für vier abgelehnte Sprachen zeigen nummerierte Teile. Drei andere Ordner enthielten jeweils einen weiteren Eintrag der Gruppe „Sonstige“. Der genaue Dateiname und ein passender Verweis in der Konfiguration sind offen. [Die Tests](TESTING.md) verwenden künstliche Daten für beide Fälle.
+
 ## Sprachkennungen und Formatregeln in dev.11
 
 Die bisherigen Listen ließen auf beiden Geräten nur 44 Kennungen durch. Außerdem war die Prüfung der Variante mit .vf an `ko` gebunden. Sprachpakete 2.3 und dev.11 leiten zulässige Sprachkennungen aus dem Katalog der jeweiligen APK ab und verwenden eine gemeinsame Formatprüfung. Damit werden Änderungen an der Sprachliste und Änderungen an einem tatsächlichen Modellformat getrennt behandelt.

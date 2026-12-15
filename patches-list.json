@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.11",
+  "version": "2.11.0-dev.12",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -7865,7 +7865,7 @@
     },
     {
       "name": "Import Samsung language packs",
-      "description": "Choose the original 134890556-byte APK, build 594075400. Imports compatible Galaxy packs together using the APK language catalog. No models included. Experimental.",
+      "description": "Choose the original 134890556-byte APK, build 594075400. Imports compatible Galaxy packs including numbered SwiftKey models. No models included. Experimental.",
       "default": false,
       "category": null,
       "dependencies": [
