@@ -36,7 +36,9 @@ public final class TransferChecks {
         rejected(root, "Versionsformat");
         Files.writeString(xml, "<Version>1.2</Version>");
         Files.writeString(model, "secret".repeat(1500));
-        rejected(root, "Keine Binärdatei");
+        rejected(root, "Keine .lm-Datei ab 4096 B im Hauptordner enthält ein Nullbyte");
+        Files.write(model, new byte[4095]);
+        rejected(root, "Größte passende Datei zu klein (4095 B");
         Files.write(model, new byte[16384]);
         rejected(root, "Modellteil fehlt");
         sidecars(de);
@@ -48,12 +50,22 @@ public final class TransferChecks {
         rejected(root, "Unterordner oder Verweis");
         Files.delete(extra);
         extra = Files.writeString(sub.resolve("secret.unknown"), "{}");
-        assert rejected(root, "Unbekannter Dateityp").contains("1 × .unknown · 2 B");
+        assert rejected(root, "Unbekannter Dateityp .unknown in emoji_search").contains("1 × .unknown · 2 B");
         Files.delete(extra);
         Files.writeString(sub.resolve("metadata.json"), "{}");
         rejected(root, "Emoji-Suchmodell unvollständig");
         Files.writeString(sub.resolve(".config"), "{}");
         Files.write(sub.resolve("test.lm"), new byte[2048]);
+        Files.delete(model);
+        Files.write(sub.resolve("test.lm"), new byte[8192]);
+        rejected(root, "Keine .lm-Datei im Hauptordner");
+        Files.write(model, new byte[4096]);
+        Path unusual = Files.writeString(de.resolve("secret file.lm"), "{}");
+        rejected(root, "Dateiname mit .lm im Hauptordner unzulässig");
+        Files.delete(unusual);
+        Path hidden = Files.writeString(de.resolve(".secret"), "{}");
+        rejected(root, "Unbekannter Dateityp oder Name im Hauptordner");
+        Files.delete(hidden);
         var alias = Files.createSymbolicLink(work.resolve("alias"), root.getParent());
         assert Factory.localBase(alias.resolve("SwiftKey").toFile(), "de_tf", new StringBuilder()) != null;
         var other = Files.createDirectory(work.resolve("other"));
@@ -68,7 +80,7 @@ public final class TransferChecks {
             Files.delete(file);
         }
         Files.writeString(de.resolve("secret.abc"), "secret");
-        assert rejected(root, "Unbekannter Dateityp").contains("1 × .abc · 6 B");
+        assert rejected(root, "Unbekannter Dateityp .abc im Hauptordner").contains("1 × .abc · 6 B");
         System.out.println("TF format diagnostics, redaction, app aliases and link rejection verified.");
     }
 
@@ -116,6 +128,8 @@ public final class TransferChecks {
         }
         StartupTrace.use(root.toFile());
         StartupTrace.begin();
+        DownloadStatus.answer("1");
+        assert DownloadStatus.label().equals("Letzte Antwort des Samsung-Sprachdienstes · Code 1");
         DownloadStatus.answer("1004");
         DownloadStatus.failure(-18);
         assert DownloadStatus.label().contains("1004");

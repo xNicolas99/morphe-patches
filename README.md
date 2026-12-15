@@ -1,6 +1,6 @@
-# Nicolas Keyboard Patches · 2.11.0-dev.11
+# Nicolas Keyboard Patches · 2.11.0-dev.12
 
-Experimentelle Vorschau für Morphe Manager mit 38 Patches für Samsung Keyboard. Fünf Patchprofile mit der Original-APK 594075400 geprüft. Der erneute Gerätetest steht aus. Keine Samsung-APK oder proprietären Sprachmodelle enthalten.
+Experimentelle Vorschau für Morphe Manager mit 38 Patches für Samsung Keyboard. Sechs Patchprofile mit der Original-APK 594075400 geprüft. Der erneute Gerätetest steht aus. Keine Samsung-APK oder proprietären Sprachmodelle enthalten.
 
 Unter **Patch-Quellen → Patch-Quelle hinzufügen → Remote** diese vollständige URL eintragen.
 
@@ -10,9 +10,9 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/p
 
 [Anleitung und empfohlene Konfiguration](source/README.md) · [Testplan für HyperOS](source/TESTING.md) · [Kompatibilität](source/PATCH_COMPATIBILITY.md) · [Einschränkungen](source/KNOWN_LIMITATIONS.md)
 
-[MPP für den lokalen Import](./patches-2.11.0-dev.11.mpp) · [SHA-256](SHA256SUMS) · [Zugehöriger Quellcode](source) · [Audit](source/FINDINGS.md)
+[MPP für den lokalen Import](./patches-2.11.0-dev.12.mpp) · [SHA-256](SHA256SUMS) · [Zugehöriger Quellcode](source) · [Audit](source/FINDINGS.md)
 
-**Neu in dev.11** ist die Erkennung über den Sprachkatalog der Samsung-Tastatur. In [Sprachpakete 2.3](source/tools/galaxy-transfer/README.md) die gewünschten vorhandenen SwiftKey-Modelle markieren oder **Alle auswählen** nutzen. Bis zu 16 Pakete und zusammen höchstens 128 MiB vor dem Packen sind möglich. In Morphe das unveränderte Original **5.9.40.75, Build 594075400, 134.890.556 Byte** ausdrücklich aus dem Gerätespeicher auswählen. Der bisherige Patch **Import German Samsung model** heißt jetzt **Import Samsung language packs**. Über das Zahnrad unter **Language pack ZIP** die unveränderte ZIP aus [Sprachpakete](source/tools/galaxy-transfer/README.md) auswählen. Auch `Honeyboard-DE-TF.zip` oder `Honeyboard-DE.zip` funktionieren weiter. Die Sprach-ZIP und die selbst gepatchte APK enthalten die Modelle. Beides privat halten.
+**Neu in dev.12** ist die Prüfung nummerierter SwiftKey-Teile ohne einzelne `.lm`. Eine einzelne Zusatzdatei ohne Endung wird nur bei passender Struktur, passendem Namen in der `.config` und bestandener Binärprüfung übernommen. In [Sprachpakete 2.4](source/tools/galaxy-transfer/README.md) die gewünschten vorhandenen SwiftKey-Modelle markieren oder **Alle auswählen** nutzen. Bis zu 16 Pakete und zusammen höchstens 128 MiB vor dem Packen sind möglich. In Morphe das unveränderte Original **5.9.40.75, Build 594075400, 134.890.556 Byte** ausdrücklich aus dem Gerätespeicher auswählen. Der bisherige Patch **Import German Samsung model** heißt jetzt **Import Samsung language packs**. Über das Zahnrad unter **Language pack ZIP** die unveränderte ZIP aus [Sprachpakete](source/tools/galaxy-transfer/README.md) auswählen. Auch `Honeyboard-DE-TF.zip` oder `Honeyboard-DE.zip` funktionieren weiter. Die Sprach-ZIP und die selbst gepatchte APK enthalten die Modelle. Beides privat halten.
 
 **Für den Offline-Test** eine zweite Tastatur behalten, **Enable non-One UI ROM support** und **Disable telemetry** einschalten. Bei bestehender Installation Paketname und Signierschlüssel beibehalten. Lokale Vorschläge, Autokorrektur und persönliches Wörterbuch für den Test ausschalten. [Test im Flugmodus](source/tools/galaxy-export/README.md#auf-dem-xiaomi). Das Einlesen durch die native Engine auf HyperOS steht noch aus. Der Code 1004 des Samsung-Sprachdienstes kann bei einer Online-Abfrage weiterhin auftreten.
 

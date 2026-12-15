@@ -12,6 +12,36 @@ fun main(args: Array<String>) {
     val catalog = File(root, "language.json").inputStream().use { LanguagePackPolicy.catalog(it) }
     fun pack(source: File, asset: (String) -> File) = packageGermanModel(source, catalog, asset)
     check(pack(File(root, "catalog.zip")) { File(root, "catalog-assets/$it") } == 12)
+    check(pack(File(root, "batch.zip")) { File(root, "batch-assets/$it") } == 16)
+    val sample = ZipFile(File(root, "batch.zip")).use { archive ->
+        archive.entries().toList().filter { it.name.substringBefore('/') in setOf("hi","vi","pl") }
+            .associate { it.name to archive.getInputStream(it).readBytes() }
+    }
+    for ((name, value) in listOf(
+        "hi/mock.lm1" to null, "hi/mock.lm2" to null, "hi/second.lm3" to ByteArray(5000) { 65 },
+        "hi/.config" to null, "vi/mock.lm1" to null, "pl/.config" to "\"table.lm\"".toByteArray(),
+        "pl/.config" to null, "pl/table" to ByteArray(8000) { 65 }, "pl/table" to "dex\n".toByteArray(),
+        "pl/table" to null, "pl/other" to ByteArray(4096), "pl/emoji_search/table" to ByteArray(8192),
+        "pl/dynamic" to ByteArray(8192), "pl/../table" to ByteArray(8192), "pl/.env" to ByteArray(8192)
+    )) {
+        val bad = File(root, "bad-batch.zip")
+        val files = if (value == null) sample - name else sample + (name to value)
+        ZipOutputStream(bad.outputStream()).use { out ->
+            for ((path, bytes) in files) {
+                out.putNextEntry(ZipEntry(path))
+                out.write(bytes)
+            }
+        }
+        val rejected = File(root, "reject-batch")
+        try {
+            pack(bad) { File(rejected, it) }
+            error("Unexpected acceptance of $name")
+        } catch (_: PatchException) {
+            check(!File(rejected, "index").exists())
+            rejected.deleteRecursively()
+        }
+    }
+    println("Complete batch imported. Invalid numbered parts and unconfirmed files rejected")
     val expected = File(root, "assets")
     pack(File(root, "export.zip")) { File(expected, it) }
     for (pack in listOf("factory", "adb", "alias")) {

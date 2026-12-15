@@ -27,6 +27,8 @@ public final class LanguagePackPolicy {
     private static final Pattern EXTRA = Pattern.compile(
             "(?:emoji_search/)?(?:\\.config|[A-Za-z0-9._+-]{1,100}\\.(lm[123]?|config|bin|dat|model|json|zlib))");
     private static final Pattern VF = Pattern.compile("[A-Za-z0-9._+-]{0,100}\\.vf");
+    private static final Pattern PLAIN = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_+-]{0,99}");
+    private static final Pattern NUMBERED = Pattern.compile("[A-Za-z0-9._+-]{1,100}\\.lm[123]");
     private static final String[] PRIVATE = {"dynamic", "learned", "personal", "original.lm", "user",
             "history", "backup", "account", "private"};
 
@@ -70,7 +72,29 @@ public final class LanguagePackPolicy {
 
     public static boolean allowed(String path, boolean rich) {
         if (personal(path) || path.contains("..")) return false;
-        return BASIC.matcher(path).matches() || rich && (EXTRA.matcher(path).matches() || VF.matcher(path).matches());
+        return BASIC.matcher(path).matches() || rich &&
+                (EXTRA.matcher(path).matches() || VF.matcher(path).matches() || companion(path));
+    }
+
+    // A single extensionless file is only a candidate. The layout, exact name in
+    // .config and binary contents are checked independently at both boundaries.
+    public static boolean companion(String path) {
+        return PLAIN.matcher(path).matches() && !personal(path);
+    }
+
+    public static boolean declared(String path, InputStream config) throws IOException {
+        if (!companion(path)) return false;
+        byte[] bytes = config.readNBytes(65537);
+        if (bytes.length > 65536) return false;
+        String text = new String(bytes, StandardCharsets.UTF_8);
+        return Pattern.compile("(?:^|[\\s\"'=,:\\[])" + Pattern.quote(path) + "(?=$|[\\s\"',;\\]}])")
+                .matcher(text).find();
+    }
+
+    public static boolean blockedHeader(byte[] bytes, int length) {
+        if (length < 4) return false;
+        int header = (bytes[0] & 255) << 24 | (bytes[1] & 255) << 16 | (bytes[2] & 255) << 8 | (bytes[3] & 255);
+        return header == 0x7f454c46 || header == 0x6465780a || header == 0x504b0304 || header == 0xcafebabe;
     }
 
     public static boolean needsMainModel(String folder, Collection<String> paths) {
@@ -79,10 +103,50 @@ public final class LanguagePackPolicy {
         return false;
     }
 
+    /** A large emoji dictionary or a sidecar cannot stand in for the main language model. */
+    public static final class BinaryCheck {
+        private final boolean rich, numbered;
+        private boolean found, badCompanion;
+        private long largest;
+
+        public BinaryCheck(String folder, Collection<String> paths) {
+            rich = needsMainModel(folder, paths);
+            boolean main = false, parts = false;
+            for (String path : paths) {
+                if (path.indexOf('/') >= 0) continue;
+                main |= path.endsWith(".lm");
+                parts |= NUMBERED.matcher(path).matches();
+            }
+            numbered = !folder.endsWith("_tf") && !main && parts;
+        }
+
+        public void observe(String path, long size, boolean zero) {
+            if (path.indexOf('/') >= 0 || path.equals("config.xml")) return;
+            boolean binary = size >= 4096 && zero;
+            if (companion(path)) {
+                badCompanion |= !binary;
+                return;
+            }
+            if (rich && !(numbered ? NUMBERED.matcher(path).matches() : path.endsWith(".lm"))) return;
+            largest = Math.max(largest, size);
+            found |= binary;
+        }
+
+        public String problem() {
+            if (badCompanion) return "Zusatzdatei ohne Endung besteht die Binärprüfung nicht.";
+            if (found) return null;
+            if (largest == 0) return "Keine .lm-Datei im Hauptordner.";
+            if (largest < 4096) return "Größte passende Datei zu klein (" + largest + " B, mindestens 4096 B).";
+            if (numbered) return "Kein nummerierter Modellteil ab 4096 B enthält ein Nullbyte.";
+            return rich ? "Keine .lm-Datei ab 4096 B im Hauptordner enthält ein Nullbyte."
+                    : "Keine Binärdatei ab 4096 B enthält ein Nullbyte.";
+        }
+    }
+
     /** A null result means the file set matches a known layout. Check contents and sizes separately. */
     public static String problem(String folder, Collection<String> paths) {
-        int lm = 0, vf = 0;
-        boolean config = false, dot = false, metadata = false, one = false, two = false, three = false;
+        int lm = 0, vf = 0, plain = 0, thirds = 0;
+        boolean config = false, dot = false, metadata = false, one = false, two = false;
         boolean search = false, searchConfig = false, searchModel = false;
         for (String path : paths) {
             if (!allowed(path, true)) return "Unbekannter Dateityp oder unzulässiger Name.";
@@ -97,15 +161,25 @@ public final class LanguagePackPolicy {
             metadata |= path.endsWith(".json");
             if (path.endsWith(".lm")) lm++;
             if (path.endsWith(".vf")) vf++;
+            if (companion(path)) plain++;
+            if (path.endsWith(".lm3")) thirds++;
             one |= path.endsWith(".lm1");
             two |= path.endsWith(".lm2");
-            three |= path.endsWith(".lm3");
         }
+        boolean three = thirds > 0;
         if (!config) return "config.xml fehlt.";
         if (search && !(searchConfig && searchModel)) return "Emoji-Suchmodell unvollständig.";
-        if (vf > 0) {
+        if (plain > 0) {
+            if (folder.endsWith("_tf") || plain != 1 || !dot || !metadata || lm == 0 || !two || !three || vf > 1)
+                return "Unerwartete Zusatzdatei ohne Endung.";
+        } else if (vf > 0) {
             if (folder.endsWith("_tf") || vf != 1 || !dot || lm < 2 || !two || !three || !metadata)
                 return "Modellteil fehlt oder unerwartete .vf-Datei.";
+        } else if (!folder.endsWith("_tf") && lm == 0 && (one || two || three)) {
+            // The observed layout without .lm2 has three .lm3 files. Accepting
+            // two would also admit the standard layout after a lost .lm2 file.
+            if (!dot || !metadata || !one || !three || (!two && thirds < 3))
+                return "Nummerierte Modellteile unvollständig.";
         } else if (folder.endsWith("_tf") || one || two || three) {
             if (!dot || lm < 1 || !one || !two || !three || !metadata) return "Modellteil fehlt.";
         } else if (needsMainModel(folder, paths) && (!dot || lm < 1)) {

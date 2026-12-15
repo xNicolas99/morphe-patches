@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.12 (15. Dezember 2026)
+
+- [Sprachpakete 2.4](tools/galaxy-transfer/README.md) und **Import Samsung language packs** berücksichtigen SwiftKey-Modelle mit nummerierten Teilen ohne separate `.lm`. Die Binärprüfung bezieht sich dabei nur auf die passenden Modellteile im Hauptordner.
+- Eine einzelne Zusatzdatei ohne Endung wird bei passender Paketstruktur geprüft, wenn die zugehörige `.config` sie ausdrücklich nennt. Unbestätigte Dateien bleiben ausgeschlossen.
+- Die Modellprüfung unterscheidet Probleme mit Dateityp, Name, Dateigröße und Inhalt. Die letzte Dienstmeldung wird gesondert angezeigt.
+
 ## 2.11.0-dev.11 (15. Dezember 2026)
 
 - **Import Samsung language packs** und [Sprachpakete 2.3](tools/galaxy-transfer/README.md) verwenden den Sprachkatalog aus der Tastatur. Damit entfallen die beiden festen Listen mit je 44 Kennungen und die Sonderregel für Koreanisch.
