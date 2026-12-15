@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-15T00:27:21",
+  "description": "Honeyboard preview. Steady local suggestion row with first-letter completions. Distinguishes Samsung language downloads from update checks on build 594075400. Device retest pending.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/9df638fcb5c72455105d4236469b38eb31f3b535/patches-2.11.0-dev.6.mpp",
+  "version": "2.11.0-dev.6",
+  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
+  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
+}
