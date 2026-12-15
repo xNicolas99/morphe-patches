@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.7 (15. Dezember 2026)
+
+- **Vorschlagsleiste** bleibt bei Neustarts eines geeigneten Textfelds und kurzen Unterbrechungen der Textverbindung eingehängt. Alte Eingabeaktionen verfallen sofort.
+- **Import German Samsung model** bietet der Samsung-Modellsuche in Build 594075400 einen eigenen Werksdatenexport an. Die Option ist ausgeschaltet. Es wird kein Modell mitgeliefert.
+- [Export-App und ADB-Werkzeug](tools/galaxy-export/README.md) lesen ausschließlich Werksdaten. Die Vorhersage auf einem echten Gerät bleibt zu prüfen.
+
 ## 2.11.0-dev.6 (15. Dezember 2026)
 
 - **Local word completion** behält die Zeilenhöhe beim Tippen, Löschen und bei fehlenden Treffern bei. Häufige Wörter erscheinen ab dem ersten Buchstaben. Satzzeichen lassen sich bei ausbleibenden Wortvorschlägen antippen.
