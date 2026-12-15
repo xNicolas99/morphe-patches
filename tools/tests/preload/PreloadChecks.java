@@ -133,6 +133,15 @@ public class PreloadChecks {
         assert Files.size(many.toPath().resolve("mnimt/meta.json")) == 2;
         assert !Files.exists(many.toPath().resolve("zz"));
         System.out.println("Catalog packs staged without losing region codes or mixing models");
+        var current = GermanPreload.stage(parent, name -> Files.newInputStream(work.resolve("batch-assets").resolve(name)));
+        assert current.list().length == 16;
+        try (var files = Files.walk(work.resolve("current"))) {
+            for (Path original : files.filter(Files::isRegularFile).toList()) {
+                Path copy = current.toPath().resolve(work.resolve("current").relativize(original));
+                assert Files.mismatch(original, copy) == -1 : copy;
+            }
+        }
+        System.out.println("All 16 language folders staged with numbered parts and declared companion files intact");
         System.out.println("Multi-language staging, region lookup and per-language download precedence passed");
         System.out.println("TF model parts and nested metadata preserved. Locale mapping restricted to staged de_tf.");
     }

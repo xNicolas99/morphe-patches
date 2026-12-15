@@ -237,7 +237,7 @@ public final class TransferActivity extends Activity {
         overview.setVisibility(overview.length() == 0 ? View.GONE : View.VISIBLE);
         report.setText(packs.report());
         toggle.setVisibility(View.VISIBLE);
-        details.setText(diagnostic);
+        details.setText(diagnostic.isEmpty() ? "" : "Letzter Aufruf der Samsung-Einstellungen\n" + diagnostic);
         details.setVisibility(diagnostic.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
@@ -325,7 +325,7 @@ public final class TransferActivity extends Activity {
                 alternate.setEnabled(true);
                 status.setText(saved ? "ZIP gespeichert" : "Speichern fehlgeschlagen");
                 summary.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
-                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi mit Morphe-Patches ab dev.11 unter „Import Samsung language packs“ auswählen.");
+                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi mit Morphe-Patches ab dev.12 unter „Import Samsung language packs“ auswählen.");
             });
         });
     }

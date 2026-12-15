@@ -271,9 +271,8 @@ final class Factory {
                 else if (name.equals("config.xml")) type = "config.xml";
                 else if (name.equals(".config")) type = ".config (Punktdatei)";
                 else {
-                    int dot = name.lastIndexOf('.');
-                    String extension = dot < 0 ? "" : name.substring(dot + 1);
-                    type = extension.matches("[a-zA-Z0-9]{1,10}") ? "." + extension : "Sonstige";
+                    String extension = extensionOf(name);
+                    type = extension.isEmpty() ? "Sonstige" : extension;
                 }
                 long[] stats = totals.computeIfAbsent(type, ignored -> new long[2]);
                 stats[0]++;
@@ -294,6 +293,24 @@ final class Factory {
 
     private static boolean personal(String name) {
         return LanguagePackPolicy.personal(name);
+    }
+
+    private static String extensionOf(String name) {
+        int dot = name.lastIndexOf('.');
+        if (dot <= name.lastIndexOf('/') + 1) return "";
+        String extension = name.substring(dot + 1);
+        return extension.matches("[a-zA-Z0-9]{1,10}") ? "." + extension : "";
+    }
+
+    // Show which check failed without revealing basenames, paths or model contents.
+    private static String invalidName(String name, boolean extended) {
+        String extension = extensionOf(name);
+        String location = name.indexOf('/') < 0 ? "im Hauptordner" : "in emoji_search";
+        if (extension.isEmpty()) return "Unbekannter Dateityp oder Name " + location + ".";
+        String sample = (name.indexOf('/') < 0 ? "" : "emoji_search/") + "sample" + extension;
+        if (LanguagePackPolicy.allowed(sample, extended))
+            return "Dateiname mit " + extension + " " + location + " unzulässig.";
+        return "Unbekannter Dateityp " + extension + " " + location + ".";
     }
 
     private static boolean safeFolder(String name) {
@@ -358,9 +375,22 @@ final class Factory {
             }
             if (!files.keySet().stream().anyMatch("config.xml"::equals)) throw rejected(report, "config.xml fehlt.");
             if (files.size() < 2) throw rejected(report, "Nur config.xml vorhanden.");
+            // Validate the name from .config before opening any extensionless file.
+            for (String name : files.keySet()) {
+                if (!LanguagePackPolicy.companion(name)) continue;
+                String issue = LanguagePackPolicy.problem(pack, files.keySet());
+                if (issue != null) throw rejected(report, issue);
+                File manifest = new File(source, ".config");
+                if (packed || !manifest.isFile() || !manifest.getCanonicalFile().equals(manifest))
+                    throw rejected(report, ".config für Zusatzdatei nicht lesbar.");
+                try (InputStream input = new FileInputStream(manifest)) {
+                    if (!LanguagePackPolicy.declared(name, input))
+                        throw rejected(report, "Zusatzdatei ohne Endung nicht in .config bestätigt.");
+                }
+            }
             byte[] buffer = new byte[32768];
             long remaining = LIMIT;
-            boolean binary = false;
+            LanguagePackPolicy.BinaryCheck binary = new LanguagePackPolicy.BinaryCheck(pack, files.keySet());
             boolean extended = LanguagePackPolicy.needsMainModel(pack, files.keySet());
             for (String name : files.keySet()) {
                 File file = new File(source, name);
@@ -371,7 +401,9 @@ final class Factory {
                 int total = 0;
                 boolean zero = false;
                 try (InputStream input = packed ? apk.getInputStream(files.get(name)) : new FileInputStream(file)) {
-                    for (int n; (n = input.read(buffer)) != -1;) {
+                    for (int n; (n = input.readNBytes(buffer, 0, buffer.length)) > 0;) {
+                        if (total == 0 && LanguagePackPolicy.blockedHeader(buffer, n))
+                            throw rejected(report, "Programm oder Archiv im Modellordner.");
                         remaining -= n;
                         total += n;
                         if (remaining < 0) throw rejected(report, "Paket größer als 96 MiB.");
@@ -389,11 +421,11 @@ final class Factory {
                     if (!text.matches("(?s).*<Version>\\s*[0-9]+(\\.[0-9]+)*\\s*</Version>.*"))
                         throw rejected(report, "Abweichendes Versionsformat in config.xml.");
                 }
-                binary |= !config && total >= 4096 && zero && (!extended
-                        || name.endsWith(".lm") && name.indexOf('/') < 0);
+                binary.observe(name, total, zero);
                 if (dest != null) dest.closeEntry();
             }
-            if (!binary) throw rejected(report, "Keine Binärdatei ab 4096 B mit Nullbyte.");
+            String contentProblem = binary.problem();
+            if (contentProblem != null) throw rejected(report, contentProblem);
             String problem = LanguagePackPolicy.problem(pack, files.keySet());
             if (problem != null) throw rejected(report, problem);
             if (extended) {
@@ -412,7 +444,7 @@ final class Factory {
         if (files.size() >= 64) throw rejected(report, "Dateilimit erreicht.");
         if (files.containsKey(name)) throw rejected(report, "Doppelter Dateiname.");
         if (!LanguagePackPolicy.allowed(name, extended))
-            throw rejected(report, "Unbekannter Dateityp oder unzulässiger Name.");
+            throw rejected(report, invalidName(name, extended));
         files.put(name, entry);
     }
 }

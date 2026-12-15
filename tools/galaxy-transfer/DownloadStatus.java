@@ -12,7 +12,7 @@ public final class DownloadStatus {
 
     static String label() {
         int code = StartupTrace.result();
-        if (code > 0) return "Samsung meldet Code " + code + ".";
+        if (code > 0) return "Letzte Antwort des Samsung-Sprachdienstes · Code " + code;
         switch (code) {
             case -10: return "Die Signaturprüfung ist fehlgeschlagen.";
             case -14: return "Samsung hat den Dateipfad abgelehnt.";

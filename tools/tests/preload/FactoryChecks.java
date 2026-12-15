@@ -10,7 +10,8 @@ public class FactoryChecks {
         Path work = Path.of(args[0]);
         // A small synthetic raw/language catalog. Unknown identifiers do not become scan targets.
         var ids = java.util.List.of("de","en_us","es","en_gb","fr","ko","abn","gsw_ch","satoc","mnimt",
-                "lt","sw","hi","uk","is","et","ga","cy","af","gsw_fr","nrf_je","be","az");
+                "lt","sw","hi","uk","is","et","ga","cy","af","gsw_fr","nrf_je","be","az",
+                "bn","vi","nl","ar","tr","pl","ru","fr_fr","pt_br","id","it");
         var pairs = new java.util.ArrayList<String>();
         for (String id : ids) {
             var words = id.split("_");
@@ -230,6 +231,61 @@ public class FactoryChecks {
         assert !batch.fits(java.util.List.of("zz")) && !batch.fits(ids);
         batch.save(new java.util.ArrayList<>(batch.choices.keySet()), Files.newOutputStream(work.resolve("catalog.zip")));
         System.out.println("Catalog batch of 12 packs, including 3/5-letter and regional IDs passed");
+        // The Galaxy reported file types, not filenames. The unclassified file is
+        // represented by a synthetic, explicitly declared extensionless asset.
+        Path current = Files.createDirectory(work.resolve("current"));
+        for (String id : java.util.List.of("hi","bn","nl","vi","ar","pl","tr","ru","fr_fr","pt_br","id","it")) {
+            Path folder = Files.createDirectory(current.resolve(id));
+            Files.writeString(folder.resolve("config.xml"), config);
+            if (java.util.List.of("ru","fr_fr","pt_br","id","it").contains(id)) {
+                Files.write(folder.resolve("mock.lm"), binary);
+                continue;
+            }
+            boolean extra = java.util.List.of("ar","pl","tr").contains(id);
+            Files.writeString(folder.resolve(".config"), extra ? "{\"file\":\"table\"}" : "{}");
+            for (int i = 0; i < 3; i++) Files.writeString(folder.resolve("data" + i + ".json"), "{}");
+            if (extra) {
+                Files.write(folder.resolve("table"), binary);
+                Files.write(folder.resolve("mock.lm"), binary);
+            }
+            if (!extra || id.equals("tr")) Files.write(folder.resolve("mock.lm1"), new byte[2048]);
+            if (!id.equals("vi")) Files.write(folder.resolve("mock.lm2"), new byte[2048]);
+            Files.write(folder.resolve("mock.lm3"), new byte[278]);
+            if (!extra || id.equals("tr")) Files.write(folder.resolve("second.lm3"), binary);
+            if (id.equals("vi")) Files.write(folder.resolve("third.lm3"), new byte[350]);
+            if (id.equals("ar")) {
+                Files.write(folder.resolve("mock.bin"), binary);
+                Files.write(folder.resolve("mock.vf"), binary);
+            }
+            if (!id.equals("nl")) {
+                var emojiDir = Files.createDirectory(folder.resolve("emoji_search"));
+                Files.writeString(emojiDir.resolve(".config"), "{}");
+                Files.write(emojiDir.resolve("mock.lm"), binary);
+            }
+        }
+        var combined = LanguagePacks.scan(catalog, current.toFile(), tf.getParent().toFile(), firmware.toFile());
+        assert combined.choices.size() == 16 : combined.report();
+        combined.save(new java.util.ArrayList<>(combined.choices.keySet()), Files.newOutputStream(work.resolve("batch.zip")));
+        Path declaration = current.resolve("pl/.config");
+        Path companion = current.resolve("pl/table");
+        for (String wrong : new String[]{"{}", "\"table.lm\"", "\"table2\"", "\"dir/table\"",
+                " ".repeat(65536) + "\"table\""}) {
+            Files.writeString(declaration, wrong);
+            var failure = LanguagePacks.scan(catalog, current.toFile());
+            assert failure.rejected.get("pl").contains("nicht in .config bestätigt");
+            assert !failure.report().contains("table");
+        }
+        Files.writeString(declaration, "{\"file\":\"table\"}");
+        Files.writeString(companion, "a".repeat(8192));
+        assert LanguagePacks.scan(catalog, current.toFile()).rejected.get("pl").contains("Binärprüfung");
+        Files.write(companion, "dex\n".getBytes());
+        assert LanguagePacks.scan(catalog, current.toFile()).rejected.get("pl").contains("Programm oder Archiv");
+        Files.write(companion, binary);
+        Path part = current.resolve("hi/second.lm3");
+        Files.writeString(part, "words".repeat(4096));
+        assert LanguagePacks.scan(catalog, current.toFile()).rejected.get("hi").contains("Kein nummerierter Modellteil");
+        Files.write(part, binary);
+        System.out.println("16 packs exported. Numbered-only variants, metadata binding and emoji isolation passed");
         System.out.println("Korean .vf export, nested diagnostics and DE/US/KO selection passed");
         for (var invalid : java.util.List.of(java.util.List.<String>of(), java.util.List.of("de","de"), java.util.List.of("de","fr"))) {
             try {
