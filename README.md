@@ -1,6 +1,6 @@
 # Nicolas Keyboard Patches
 
-Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.5 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
+Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.6 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
 
 ## Patch-Quelle einrichten
 
@@ -10,19 +10,25 @@ Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/m
    https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
    ```
 
-2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.5**, enthält 37 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
-3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.5.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
+2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.6**, enthält 37 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
+3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.6.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
 4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
 5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
 
-## Update auf dev.5
+## Update auf dev.6
 
-Wenn der Manager bei **Emoji 17 picker** mit `No unique Samsung Emoji 17 catalog selector` abgebrochen hat, die bestehende Quelle aktualisieren. Dev.5 prüft, welche Methode die Samsung-Tabellen gemeinsam verwenden. Das [Patchprotokoll](TESTING.md#emoji-17-im-manager) zeigt `Emoji 17 enabled` bei erfolgreicher Aktivierung. Bei `Emoji 17 skipped` bleibt die bisherige Auswahl erhalten und die übrigen Patches können weiterlaufen.
+**Ruhige Vorschlagsleiste.** Mit **Local word completion** bleibt die Zeile in geeigneten Textfeldern auf gleicher Höhe. Sie bietet ab dem ersten Buchstaben Wörter an. Wenn keine Wortaktion passt, erscheinen Komma, Fragezeichen und Ausrufezeichen zum Antippen. Während des Ladens oder einer Textauswahl kann kurz „DE · EN“ erscheinen. Für den ersten Test **Prefer Samsung suggestion bar** ausgeschaltet lassen.
+
+**Samsung-Code 1004.** Die lokale Wortergänzung funktioniert auch bei ausgeschaltetem Samsung-Schalter unter **Texterkennung → Deutsch**. Die Meldung betrifft Samsungs eigenen Sprachdienst. Dev.6 unterscheidet beim getesteten Build zwischen Download und Updateprüfung. Eine abgelehnte Gerätekennung wird nur bei ausdrücklichem Hinweis in der Antwort gemeldet. [Details zum Fehler](HONEYBOARD_ANALYSIS.md#fehler-1004-und-regulärer-download).
+
+**Emoji-Darstellung.** Die Auswahl sendet Unicode-Zeichen. Die Grafik für 🥺 kann in WhatsApp anders aussehen als in der Tastatur. Daneben steht ein eigenes Zeichen 🥹. Die [Testanleitung](TESTING.md#eingabe-und-darstellung) erklärt den Vergleich.
+
+Wenn der Manager bei **Emoji 17 picker** mit `No unique Samsung Emoji 17 catalog selector` abgebrochen hat, die bestehende Quelle aktualisieren. Seit dev.5 prüft der Patch, welche Methode die Samsung-Tabellen gemeinsam verwenden. Das [Patchprotokoll](TESTING.md#emoji-17-im-manager) zeigt `Emoji 17 enabled` bei erfolgreicher Aktivierung. Bei `Emoji 17 skipped` bleibt die bisherige Auswahl erhalten und die übrigen Patches können weiterlaufen.
 
 Dev.3 konnte beim Wechsel von der Tastatur in die Einstellungen abstürzen. Seit dev.4 verwaltet die lokale Wortleiste nur noch ihre eigene Ansicht. Sie berücksichtigt den sichtbaren und antippbaren Bereich, den Honeyboard nach der Android-Berechnung festlegt. Die [Testanleitung](TESTING.md#wechsel-in-die-einstellungen) beschreibt, wie sich beide Änderungen überprüfen lassen.
 
 1. Im Manager die Remote-Quelle aktualisieren und die Versionsnummer prüfen.
-2. Dieselbe unveränderte Samsung-APK neu patchen. Bei einem Update der umbenannten App den bisherigen Paketnamen und Signierschlüssel beibehalten, damit persönliche Einstellungen erhalten bleiben können.
+2. Die unveränderte Samsung-APK mit Buildnummer 594075400 (134.890.556 Byte) aus dem Dateispeicher wählen. Unter 5.9.40.75 kann der Manager auch eine andere Variante gespeichert haben. Bei einem Update der umbenannten App den bisherigen Paketnamen und Signierschlüssel beibehalten, damit persönliche Einstellungen erhalten bleiben können.
 3. Für neue Emojis **Emoji 17 picker** zusätzlich auswählen. Der Patch aktiviert Samsungs vorhandene Emoji-17-Auswahl. Er ändert weder die Systemschrift noch die One-UI-Version. Orca, Posaune und Schatztruhe eignen sich zum Testen. Bei fehlenden Zeichen oder Kästchen die Systemschrift und die empfangende App prüfen.
 4. Die erzeugte APK als Update installieren. Bis zum Gerätetest eine zweite Tastatur aktiviert lassen.
 
@@ -43,7 +49,7 @@ Die lokale Funktion enthält 121.544 deutsche und 115.272 englische Wortformen. 
 
 Beide sind beim ersten Test ausgeschaltet. Für einen zweiten Durchgang in Morphe die Einstellungen des jeweiligen Patches öffnen und die Original-APK neu patchen.
 
-- **Local word completion → Prefer Samsung suggestion bar** zeigt die lokalen Vorschläge in Samsungs eigener Leiste, sofern sie sichtbar, breit genug und frei ist. Wenn Samsung selbst Inhalte anzeigt, weicht die lokale Ergänzung auf die Zusatzleiste aus.
+- **Local word completion → Prefer Samsung suggestion bar** zeigt die lokalen Vorschläge in Samsungs eigener Leiste, sofern sie sichtbar, breit genug und frei ist. Wenn Samsung selbst Inhalte anzeigt, weicht die lokale Ergänzung für den Rest dieser Eingabesitzung auf die Zusatzleiste aus.
 - **On-device keyboard microphone → Use Samsung navigation microphone** öffnet beim Start über das Samsung-Mikrofon der Navigationsleiste den lokalen Diktatdialog. Erst die Wahl einer Sprache startet die Aufnahme. Falls HyperOS die Samsung-Taste ausblendet, bleibt das zusätzliche Mikrofon verfügbar. Der Schalter betrifft weder die Seitentaste noch den langen Druck auf die Leertaste.
 
 Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK den erwarteten Aufbau nicht hat, die betroffene Einstellung deaktivieren.
@@ -64,7 +70,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.5**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;277 patches total
+> **v2.11.0-dev.6**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;277 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -584,7 +590,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Keyboard usable on non-One UI ROMs. |  |
 | [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
 | [Local autocorrect](#local-autocorrect) | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |
-| [Local word completion](#local-word-completion) | Suggests German and English completions, spelling fixes and next words offline. Tap to accept. | • Prefer Samsung suggestion bar |
+| [Local word completion](#local-word-completion) | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
 | [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |
 | [On-device keyboard microphone](#on-device-keyboard-microphone) | Adds a keyboard microphone for offline German or US English dictation with confirmation. Requires a local speech service and microphone access. | • Use Samsung navigation microphone |
 | [Paste clipboard images](#paste-clipboard-images) | Offers the current image clip, including copied screenshots, in compatible editors. Tap to paste. No image history or gallery access. |  |

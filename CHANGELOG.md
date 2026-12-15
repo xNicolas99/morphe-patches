@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.6 (15. Dezember 2026)
+
+- **Local word completion** behält die Zeilenhöhe beim Tippen, Löschen und bei fehlenden Treffern bei. Häufige Wörter erscheinen ab dem ersten Buchstaben. Satzzeichen lassen sich bei ausbleibenden Wortvorschlägen antippen.
+- **Samsung-Sprachdienst** unterscheidet auf 594075400 die Downloadanfrage von den beiden Updateprüfungen. Gleiche 1004-Hinweise werden für zehn Minuten gebündelt. Die Meldung nennt eine abgelehnte Gerätekennung nur bei passendem Antworttext. Die Samsung-Downloadentscheidung bleibt unverändert.
+- **Prüfungen** decken jetzt Eingabewechsel, veraltete Tasten, leere Trefferlisten und die benachbarten Emoji-Einträge 🥺 und 🥹 ab. Der Praxistest auf HyperOS steht aus.
+
 ## 2.11.0-dev.5 (14. Dezember 2026)
 
 - **Emoji 17 picker** folgt den Aufrufen der Samsung-Tabellen. Zusätzliche Versionsnamen und eine abweichende Zahl an Rückgabestellen verhindern die Erkennung nicht mehr.

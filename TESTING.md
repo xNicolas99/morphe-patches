@@ -1,6 +1,18 @@
-# Tests der Vorschau 2.11.0-dev.5
+# Tests der Vorschau 2.11.0-dev.6
 
-Stand 14. Dezember 2026. **Patchen, Wiederaufbau und die Signatur eines Testprofils wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signatur eines Testprofils wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Eingabe und Darstellung
+
+**Prüfung mit dev.6.** Die nachgestellte Auswahl umfasst Always use GIPHY, Change app name, Change package name, Disable telemetry, Emoji 17 picker, Enable non-One UI ROM support, Local autocorrect, Local word completion, No GIF tracking, Paste clipboard images, Personal local dictionary und Stop remote updates. Mit dem Quellstand des Patchers 2.9.1-dev.10 wurden die APK gepatcht, neu aufgebaut und lokal signiert. Die v2-Signatur wurde überprüft. Die APK enthält die INTERNET-Berechtigung.
+
+- Alle acht Profile bestanden ZIP-, Manifest-, Wortlisten-, Bibliotheks- und DEX-Prüfungen. Hinzu kamen das bisherige Dreizehnerprofil mit Mikrofon und Internetentzug, dieses Profil mit beiden Samsung-Optionen, Minimalprofil, Viererprofil, Layout, erweiterte Samsung-Optionen und 36 Patches einschließlich SBoard. Die Kombination aus Inkognito und persönlichem Wörterbuch wurde abgelehnt.
+- [SessionChecks.java](tools/tests/completion/SessionChecks.java) führt die echten Java-Einstiegspunkte und die Wortsuche mit einem simulierten Eingabefeld aus. Die Zeile hielt ihre Höhe bei Präfixen, Leerzeichen, Satzzeichen, Löschen, fehlendem Kontext und markiertem Text. Ein veralteter Tastendruck wurde verworfen. Ein aktueller Druck auf das Fragezeichen fügte es ein. Bei Sitzungsende und in einem Passwortfeld gab es keine Zeile. [Der Oberflächentest](tools/tests/completion/candidates.py) prüfte zusätzlich 1.000 Wechsel zwischen einer belegten Zeile und dem Wartezustand.
+- Der DEX-Test auf 594075400 prüft die beiden benachbarten Zeichen 🥺 und 🥹, neun Kategorien, acht neue Grundzeichen bzw. Sequenzen und die Zuordnung der drei Dienstaufrufe zu einem Download und zwei Updateprüfungen. Simulierte XML-Antworten prüfen Mehrdeutigkeit, die Wiederholungssperre und den Ausschluss von Servertext. Es gab keinen Live-Test gegen den Samsung-Dienst.
+
+**Auf dem Xiaomi wiederholen.** Die Originaldatei mit 134.890.556 Byte ausdrücklich auswählen. Eine weitere Datei mit demselben Versionsnamen und 120.399.015 Byte lieferte auf dem Gerät keinen bestätigten Emoji-17-Treffer. Den Schalter **Prefer Samsung suggestion bar** zunächst auslassen. In einem normalen Feld „T“, „Tasta“, ein Leerzeichen und ein Satzzeichen tippen und wieder löschen. Die Eingabezeile sollte sich dabei nicht verschieben. Die Samsung-Einstellung **Texterkennung → Deutsch** kann für die lokale Wortergänzung ausgeschaltet bleiben.
+
+Zum Emoji-Vergleich 🥺 und 🥹 in der Reihenfolge antippen und die Zeichen aus dem Chatentwurf in eine lokale Notiz kopieren. Das gewünschte Ergebnis ist dieselbe Zeichenfolge. Zeichnungen und Farben dürfen abweichen. Bei 1004 genügt der Wortlaut der kurzen Meldung. Keine privaten Eingaben, Gerätekennungen oder kompletten Serverantworten teilen.
 
 ## Emoji 17 im Manager
 
@@ -59,7 +71,7 @@ Der zusätzliche Negativtest aus Minimalprofil, Always incognito und Personal lo
 
 Alle zwölf Ergebnisse bestanden die Prüfung von ZIP, Paketname, Internetberechtigung, einmaliger Mikrofondeklaration, optionalen Wortlisten und DEX-Hooks. Schon die Original-APK fordert Mikrofonzugriff an. Die 46 nativen Bibliotheken blieben jeweils bytegleich. Beim signierten Viererprofil und beim Original waren alle unkomprimierten Bibliotheken im ZIP auf 16 KiB ausgerichtet. Die ELF-Segmente haben eine Ausrichtung von mindestens 16 KiB. Ein erfolgreicher Start auf einem Gerät mit 16-KiB-Speicherseiten bleibt zu prüfen.
 
-### Wiederholung mit dev.5
+### Wiederholung mit dev.6
 
 Beispiel für die lokale Wiederholung mit einer eigenen APK und einer separat geprüften MPP. Die temporären Testdateien gehören außerhalb des Repositories. Für jede Option `-O` hinter dem zugehörigen Patchnamen angeben.
 
@@ -85,11 +97,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797284100
+export SOURCE_DATE_EPOCH=1797294300
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.5.mpp build/check2/patches-2.11.0-dev.5.mpp
+cmp build/portable/patches-2.11.0-dev.6.mpp build/check2/patches-2.11.0-dev.6.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -113,7 +125,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.692.004 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.692.148 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP umfasst 12.694.115 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.694.259 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 277 öffentliche Patches für 89 Pakete. 37 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 918 Objekten und 833 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Keyboard-Kompilation gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -122,8 +134,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 
 ```text
 090eb14f17b540e8af107da6538fbcbd13ad2bdfd1eb819a93af7619e8b49d29  patches-2.10.4.mpp
-9dcee63295c45d498769f6d48b67a1d378af4c7a27bb8c1d96770738afe787e6  patches-2.11.0-dev.5.mpp (vor der Signatur)
-1512cab1099ce9196154f991d0cf06b0a79ba984d1ede1cc7926c013155ee8de  patches-2.11.0-dev.5.mpp (signiert)
+6a77b1a0848f5b882ae7f3d81d239eb4f7a581fec6c801aa864587aa598fa187  patches-2.11.0-dev.6.mpp (vor der Signatur)
+833667be0930e69ae097f703acf4fb224811691a3f5d95a6fb2870174a598847  patches-2.11.0-dev.6.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
@@ -143,7 +155,7 @@ Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Mor
 | SBoard | Build SBoard, beide Namensänderungen, lokale Ergänzung, alle vier Extras, Diktat und Internetentzug | Bestanden, `org.ungoogled.sboard` hat Vorrang |
 | Nur Non-One-UI | Keine Samsung-SPR-Ressourcen in der Test-APK | Erwarteter Abbruch wegen SPR. Das echte Minimalprofil bestand separat. |
 
-## Manueller Testplan für dev.5 auf dem Xiaomi
+## Manueller Testplan für dev.6 auf dem Xiaomi
 
 Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein Root, entsperrter Bootloader oder Shizuku erforderlich. Nach Möglichkeit dieselben Schritte auf einem zweiten ROM und Android 16 wiederholen.
 
@@ -154,7 +166,7 @@ Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein R
 5. **Reguläre Sprachdaten.** Im Minimalprofil ohne lokale Option und mit INTERNET die Sprachenverwaltung öffnen. DE allein, EN allein und beide aktiv versuchen. Pro Sprache Angebot, Schaltfläche, Beginn, Ende, Fehlermeldung, Zustand nach Neustart und erneuten Versuch protokollieren. Ohne Netz starten, anschließend Netz wieder einschalten und erneut testen. Bei 1004 nur Code und Zeitpunkt festhalten. Ein nutzbares Layout oder eine geschlossene Meldung reicht nie als Erfolgsbeleg.
 6. **Engine.** Intelligente Texteingabe und danach Auto-Ersetzen getrennt aktivieren. In normalen Textfeldern Präfixe, vollständige Wörter, einen Tippfehler vor und nach Leertaste sowie ein erfundenes Benutzerwort nach Neustart prüfen. Android-Rechtschreibmarkierungen separat vermerken. DE/EN per Leertaste wechseln. Ein vorhandenes Modell im Flugmodus erneut testen. Mit einem berechtigten Samsung-Referenzgerät und gleichem Build vergleichen. Ohne direkten Nachweis Dateien, Registrierung oder JNI-Status als unbekannt markieren.
 7. **Schalter isolieren.** Das Alltagsprofil mit dem Minimalprofil vergleichen. Jeweils nur einen weiteren Schalter ändern und Schritte 5–6 wiederholen. Prüfen, wie sich `Stop remote updates`, `Always incognito`, `Hide Galaxy AI`, `No contacts access`, `Use bundled typing layouts` und die Hinweisunterdrückung auswirken. Mit `Remove internet permission` dürfen keine direkten neuen Downloads der App funktionieren. Für ein Profil ohne vorhandene Daten eine eigene Testinstallation verwenden.
-8. **Lokale Wortergänzung.** Separat mit `Local word completion` und ohne INTERNET bauen. Flugmodus aktivieren. Im normalen Feld mit DE-Hinweis „Tasta“ und „schö“, mit EN-Hinweis „hel“ testen. Erwartet werden unter den Kandidaten „Tastatur“, „schön“ und „hello“. Nur der fehlende Teil darf nach Antippen hinzukommen. Ein Buchstabe, markierter Text, Wortmitte, E-Mail, URL, PIN, Passwort und Felder ohne Lernfreigabe dürfen keine lokalen Vorschläge erhalten. Schnell zwischen Feldern wechseln, löschen, rotieren und schließen. Keine veralteten Treffer oder überdeckten Tasten zulassen.
+8. **Lokale Wortergänzung.** Separat mit `Local word completion` und ohne INTERNET bauen. Flugmodus aktivieren. Im normalen Feld mit DE-Hinweis „Tasta“ und „schö“, mit EN-Hinweis „hel“ testen. Erwartet werden unter den Kandidaten „Tastatur“, „schön“ und „hello“. Nur der fehlende Teil darf nach Antippen hinzukommen. Ein einzelnes „T“ darf Vorschläge liefern. Markierter Text, Wortmitte, E-Mail, URL, PIN, Passwort und Felder ohne Lernfreigabe dürfen keine lokalen Wortvorschläge erhalten. Schnell zwischen Feldern wechseln, löschen, rotieren und schließen. Keine veralteten Treffer oder überdeckten Tasten zulassen.
 9. **Diktat.** Mit der optionalen Diktatfunktion einen harmlosen Platzhalter markieren und im Textmenü „Offline dictation“ wählen. Zielpaket prüfen. Mikrofon zuerst verweigern, dann freigeben, Sprache erneut antippen. DE und en-US mit lokalen Paketen im Flugmodus prüfen. Nur die bestätigte Vorschau darf den Platzhalter ersetzen. Abbruch, Fokusverlust, 30 Sekunden Timeout, fehlendes Sprachpaket und fehlender Dienst dürfen keine automatische Online-Anfrage oder Ersetzung auslösen. In einem zweiten Editor und schreibgeschützt prüfen. Samsung- und Google-Eingabe sowie Navigationsleistenpatch getrennt erfassen.
 10. **Clipboard.** IME aktivieren. Text A, HTML mit gleichem Text, markiert sensiblen Test-Clip und erneut A kopieren. Verlauf, Einfügen und Löschung prüfen. Einen Screenshot nur speichern, dann im Bildbetrachter bewusst ein Bild kopieren. Android-Clip, Bild-URI, erreichbaren Empfänger und Honeyboard-Verlauf getrennt bewerten. Bilder in einem bildfähigen Editor und einem Nur-Text-Feld testen. Sensible Clips dürfen nicht im lokalen Verlauf erscheinen. Für Bilder ist keine neue Archivierung implementiert.
 11. **Bedienung.** Helles und dunkles Theme, Größenlimits, Einhandmodus, Floating, Querformat, Gestenleiste, Haptik und mindestens zehn IME-Wechsel prüfen. Emoji und Verlauf durchscrollen. Toolbar, GIF-Suche mit einem neutralen Begriff, Sticker, Übersetzung und Galaxy AI bei erlaubtem und entzogenem Internet gesondert bewerten. Keine echten Chats oder vertraulichen Suchbegriffe verwenden.

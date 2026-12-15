@@ -1,8 +1,8 @@
 # Umsetzung und nächste Prüfschritte
 
-## Stand der fünften Vorschau
+## Stand der sechsten Vorschau
 
-Die Erweiterungen in dev.5 betreffen nur die Tastatur und die Bereitstellung des Bundles. Die lokale Vorhersage berücksichtigt zwei Vorgängerwörter. Autokorrektur, persönliches Wörterbuch, ein direktes Mikrofon und das Einfügen kopierter Bilder sind einzeln wählbar. Die MPP ist signiert. Die [Original-APK 594075400](TESTING.md#original-apk-594075400) wurde gepatcht. Dev.4 beseitigt die rekursive Schließfolge und bietet Emoji 17 separat an. Dev.5 prüft die gemeinsamen Aufrufe der Emoji-Tabellen und meldet das Ergebnis beim Patchen. Die Anbindung von Samsungs Leiste und Navigationsmikrofon ist optional. Die sichtbare Funktion und die selbstständige Übernahme von Screenshots auf HyperOS sind ungeklärt.
+Die Erweiterungen in dev.6 betreffen nur die Tastatur und die Bereitstellung des Bundles. Die lokale Vorhersage berücksichtigt zwei Vorgängerwörter. Autokorrektur, persönliches Wörterbuch, ein direktes Mikrofon und das Einfügen kopierter Bilder sind einzeln wählbar. Die MPP ist signiert. Die [Original-APK 594075400](TESTING.md#original-apk-594075400) wurde gepatcht. Dev.4 beseitigt die rekursive Schließfolge und bietet Emoji 17 separat an. Dev.5 prüft die gemeinsamen Aufrufe der Emoji-Tabellen und meldet das Ergebnis beim Patchen. Dev.6 stabilisiert die lokale Vorschlagszeile und unterscheidet die Anfragen beim Code 1004. Die Anbindung von Samsungs Leiste und Navigationsmikrofon ist optional. Die sichtbare Funktion und die selbstständige Übernahme von Screenshots auf HyperOS sind ungeklärt.
 
 ## Erledigter Entwicklungsumfang
 

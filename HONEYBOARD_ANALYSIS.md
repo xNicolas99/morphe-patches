@@ -1,6 +1,6 @@
 # Samsung Keyboard auf HyperOS
 
-**Stand** 2.11.0-dev.5 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
+**Stand** 2.11.0-dev.6 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
 
 ## Was bisher passierte
 
@@ -40,6 +40,12 @@ Fehlen nachweislich Daten, beginnt die Untersuchung beim Download. Bei vollstän
 
 ## Fehler 1004 und regulärer Download
 
+Die Meldung aus dev.5 bestätigt eine XML-Antwort mit `resultCode=1004`. Der Dialog unter **Texterkennung → Deutsch** zeigt einen ausgeschalteten Schalter. Auf dem Gerät waren Internetzugriff und die lokale Wortergänzung zugelassen. Die Meldung allein kann weder die genaue Anfrage noch den Grund unterscheiden.
+
+In 594075400 erzeugt `kl.e.a` eine Downloadanfrage. `kl.e.h` und `kl.e.i` prüfen Aktualisierungen. Dev.6 erkennt die Aufrufe über die vorhandenen Textkonstanten beim Patchen. Bei unbekannten Varianten bleibt die Meldung allgemein. Für das Feld `deviceId` liest `kl.g.j` im normalen Zweig das Gerätemodell aus `Build.MODEL`. Der Patch verändert weder den Wert noch die Anforderung.
+
+[Downloads.java](extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/Downloads.java) wertet eine eindeutige 1004-Antwort aus. Nur wenn genau ein direkt benachbartes Feld `resultMsg` derselben Wurzel mit „deviceId is invalid“ oder „invalid deviceId“ beginnt, nennt die Meldung eine abgelehnte Gerätekennung. Es gelangt kein Servertext in die Anzeige. Zeiten für die Bündelung bleiben pro Anfrageart und Meldung zehn Minuten im laufenden Prozess wirksam. Die Fehlerbereinigung bleibt bei jeder Wiederholung aktiv.
+
 Die Angabe „deviceId is invalid … registered at Galaxy Store“ stammt aus dem bisherigen Kommentar in `Downloads.java`. Weder 1004 als HTTP-Status noch eine globale Ablehnung jedes Nicht-Samsung-Geräts ist belegt. Auch ein Zusammenhang mit den leeren Seriennummern und Telefonkennungen der Systemzugriffshilfe bleibt offen. Diese IDs bleiben geschützt. Keine Täuschung des Dienstes, kein Entfernen einer Authentifizierungsprüfung und keine Wiederverwendung einer Geräteidentität.
 
 Der neue Standard lässt die originalen Zeilen und Wartelisten unangetastet. `Downloads` unterscheidet eine konkrete XML-Antwort mit genau einem Resultcode 1004 von einem Jobfehler. Es speichert keinen Geräteentscheid und protokolliert weder Antworten noch Eingaben. Ein vorhandenes altes Flag wird ignoriert. Der Fehlerpfad nutzt den zugehörigen Listenbesitzer nur solange er noch derselbe ist. Ein Abbruch mit dem im bisherigen Code als Abbruch definierten Wert −17 wird ausgelassen. Meldungen werden gebündelt. Ohne initialisierten IME-Prozess kann eine Meldung fehlen. Auch ein Hintergrund-Update kann die neutrale 1004-Meldung auslösen.
@@ -72,9 +78,13 @@ Die vorige Erkennung verlangte eine einzige Methode mit einer exakt geordneten L
 
 Dev.5 verwendet den String-Index für `EMOJI_17_0`. In 594075400 enthalten neun Methoden von `Llc0/a;` die Tabellen für 16 und 17. Der Konstruktor und die statischen Initialisierer von `Lkc0/a;` und `Lkc0/e;` verwenden denselben Versionsabruf `Llc0/c;->a()Ljava/lang/String;`. Die Namen dienen nur zur Beschreibung des Referenzbuilds. Der Patch prüft mindestens acht Kategoriemethoden in einer Klasse sowie einen unabhängigen Tabelleninitialisierer. Nur ein gemeinsamer, parameterloser String-Abruf mit beiden Versionsmarken und einem verfügbaren Register darf verändert werden. Bei fehlender oder mehrdeutiger Zuordnung protokolliert der Patch die Zähler und überspringt die Änderung.
 
-Der [optionale Patch](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/EmojiPickerPatch.kt) erkennt die Versionsauswahl und die dazugehörigen Kategorietabellen. Beim untersuchten Build wählt Samsung ab `SEM_PLATFORM_INT = 170500` die Stufe `EMOJI_17_0`. Der Kompatibilitätswert 140000 führte zur Auswahl von Emoji 15.1. Der Patch ändert nur den Rückgabewert der Emoji-Auswahl. Die übrigen Plattformabfragen bleiben intakt. Acht neue Grundzeichen bzw. Sequenzen aus [Unicode Emoji 17.0](https://www.unicode.org/emoji/charts-17.0/emoji-released.html) wurden im erzeugten DEX nachgewiesen. Varianten mit Hauttönen und die Anzeige beim Empfänger müssen auf Geräten geprüft werden.
+Der [optionale Patch](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/EmojiPickerPatch.kt) erkennt die Versionsauswahl und die dazugehörigen Kategorietabellen. Beim untersuchten Build wählt Samsung ab `SEM_PLATFORM_INT = 170500` die Stufe `EMOJI_17_0`. Der Kompatibilitätswert 140000 führte zur Auswahl von Emoji 15.1. Der Patch ändert nur den Rückgabewert der Emoji-Auswahl. Die übrigen Plattformabfragen bleiben intakt. Acht neue Grundzeichen bzw. Sequenzen aus [Unicode Emoji 17.0](https://www.unicode.org/emoji/charts-17.0/emoji-released.html) wurden im erzeugten DEX nachgewiesen. Varianten mit Hauttönen und die Anzeige beim Empfänger müssen auf Geräten geprüft werden. Der markierte Eintrag 🥺 (U+1F97A) liegt in der Liste zwischen 😳 und 🥹 (U+1F979). Der Patch wechselt den Katalog und lässt die Zuordnung dieser Zeichen unverändert. Die Ziel-App rendert die Zeichen mit ihrer eigenen Darstellung.
 
 ### Eingabefelder und Verarbeitung
+
+Der Wechsel zwischen null und mehreren Treffern entfernte die lokale Zeile im bisherigen Stand und änderte dadurch den Abstand zur aktiven App. Leerzeichen, Satzzeichen oder der erste Buchstabe konnten jeweils einen weiteren Wechsel auslösen. Dev.6 reserviert in geeigneten Feldern bei aktivierter Wortergänzung eine 48-dp-Zeile. Die Einträge wechseln innerhalb der Zeile. Nach dem Wechsel zur Zusatzleiste wartet die optionale Samsung-Integration bis zur nächsten Eingabeansicht, bevor sie den Samsung-Platz wieder beansprucht.
+
+Die erste Buchstabensuche nutzt nur die häufigen Wörter der beiden Listen. Die Korrekturregeln für längere Wörter bleiben bestehen. Die Tasten für Komma, Fragezeichen und Ausrufezeichen verwenden dieselbe Sitzungs- und Cursorprüfung wie Wortvorschläge. Bei einer Auswahl oder fehlendem Textzugriff werden keine alten Wörter übernommen. Für gesperrte Feldtypen und nach dem Schließen wird die Zeile entfernt.
 
 Der Start der Eingabeansicht sorgt dafür, dass Mikrofon und Bildeinfügen unabhängig von Worttreffern zur Verfügung stehen. Nach einer Auswahländerung wird 35 ms gewartet. Die Wortfunktion untersucht in zulässigen Textfeldern höchstens 96 UTF-16-Einheiten vor dem Cursor und eine dahinter. Passwort-, PIN-, Adress-, URL- und No-Learning-Felder sind ausgeschlossen. Unzutreffend deklarierte Felder bleiben ein Restrisiko.
 
