@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-15T10:41:55",
+  "description": "Import SwiftKey packs including model files with compound names referenced by their configuration. Build 594075400. No models included.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/c19afbfdffe7236e39b075fcaed5d4dd1b33f083/patches-2.11.0-dev.13.mpp",
+  "version": "2.11.0-dev.13",
+  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
+  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
+}
