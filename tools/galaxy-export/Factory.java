@@ -6,6 +6,13 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Enumeration;
 import java.util.Locale;
 import java.util.TreeMap;
@@ -23,30 +30,105 @@ final class Factory {
 
     private Factory(File path) { source = path; }
 
-    static Factory find(StringBuilder report) {
-        for (String root : ROOTS) {
-            Factory candidate = probe(new File(root, "SwiftKey"), report);
-            if (candidate != null) return candidate;
+    static final class Scan {
+        private int checked, hidden, denied, empty, unknown;
+        private final StringBuilder notes = new StringBuilder();
+        private final StringBuilder paths = new StringBuilder();
+        private String success;
+
+        String summary() {
+            if (success != null) return success;
+            String result = checked + " Suchorte geprüft\n" +
+                    empty + " lesbar, kein passendes DE-Paket\n" +
+                    hidden + " nicht sichtbar oder nicht vorhanden\n" +
+                    denied + " mit verweigertem Zugriff";
+            if (unknown > 0) result += "\n" + unknown + " weitere Lesefehler";
+            if (notes.length() > 0) result += "\n\n" + notes.toString().trim();
+            return result;
+        }
+
+        String details() { return paths.toString().trim(); }
+    }
+
+    // Honeyboard 594075400 builds 2 * roots.length entries in to.b.b("SwiftKey/", "").
+    // The second half contains the bare roots, in the same order as the first.
+    static Factory find(Scan scan) { return find(scan, ROOTS); }
+
+    static Factory find(Scan scan, String... roots) {
+        for (String suffix : new String[]{"/SwiftKey", ""}) {
+            for (String root : roots) {
+                Factory candidate = probe(new File(root + suffix), scan);
+                if (candidate != null) return candidate;
+            }
         }
         return null;
     }
 
-    static Factory probe(File dir, StringBuilder report) {
-        for (String name : new String[]{"de", "de.apklm", "de_tf", "de_tf.apklm"}) {
+    static Factory probe(File dir, Scan scan) {
+        scan.checked++;
+        scan.paths.append(dir.getPath()).append("  ·  ");
+        boolean blocked = false, error = false;
+        // A directory can be searchable even when its listing is denied. Try the known
+        // factory names individually. Never enumerate app data or record unknown names.
+        try (DirectoryStream<Path> ignored = Files.newDirectoryStream(dir.toPath())) {
+            // Only check whether Android allows opening this directory.
+        } catch (NoSuchFileException absent) {
+            scan.hidden++;
+            scan.paths.append("nicht sichtbar\n");
+            return null;
+        } catch (AccessDeniedException | SecurityException denied) {
+            blocked = true;
+        } catch (IOException other) {
+            error = true;
+        }
+        for (String name : new String[]{"de", "de.apklm", "de_tf", "de_tf.apklm", "de_pp", "de_pp.apklm"}) {
             File path = new File(dir, name);
-            if (!path.canRead()) continue;
-            report.append(path.getPath()).append("\n");
-            if (name.startsWith("de_tf")) {
-                report.append("Variante de_tf erkannt. Export noch nicht unterstützt.\n");
-                continue;
-            }
             try {
+                BasicFileAttributes attrs = Files.readAttributes(path.toPath(), BasicFileAttributes.class,
+                        LinkOption.NOFOLLOW_LINKS);
+                if (attrs.isSymbolicLink() || !(name.endsWith(".apklm") ? attrs.isRegularFile() : attrs.isDirectory())) {
+                    scan.notes.append(name).append(" hat einen unerwarteten Dateityp.\n");
+                    continue;
+                }
+                if (name.startsWith("de_")) {
+                    scan.notes.append(name).append(" gefunden. Variante noch nicht unterstützt.\n");
+                    continue;
+                }
+                if (!path.canRead()) {
+                    blocked = true;
+                    continue;
+                }
                 Factory result = new Factory(path);
-                result.process(null, report);
+                StringBuilder info = new StringBuilder();
+                try {
+                    result.process(null, info);
+                } catch (AccessDeniedException | SecurityException denied) {
+                    blocked = true;
+                    continue;
+                } catch (IOException | RuntimeException unsuitable) {
+                    scan.notes.append(name).append(" gefunden. Format oder Inhalt nicht lesbar.\n").append(info);
+                    continue;
+                }
+                scan.success = path.getPath() + "\n" + info.toString().trim();
+                scan.paths.append("Treffer\n");
                 return result;
-            } catch (IOException | RuntimeException error) {
-                report.append("Format oder Zugriff ungeeignet.\n");
+            } catch (NoSuchFileException absent) {
+                // This candidate is absent or not visible to this process.
+            } catch (AccessDeniedException | SecurityException denied) {
+                blocked = true;
+            } catch (IOException other) {
+                error = true;
             }
+        }
+        if (blocked) {
+            scan.denied++;
+            scan.paths.append("Zugriff verweigert\n");
+        } else if (error) {
+            scan.unknown++;
+            scan.paths.append("Lesefehler\n");
+        } else {
+            scan.empty++;
+            scan.paths.append("kein passendes Paket\n");
         }
         return null;
     }

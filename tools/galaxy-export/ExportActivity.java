@@ -45,7 +45,7 @@ public final class ExportActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(24), dp(44), dp(24), dp(50));
         scroll.addView(body);
-        text("HONEYBOARD   /   DE", 13, SKY, 0).setLetterSpacing(.12f);
+        text("HONEYBOARD   /   DE     1.1", 13, SKY, 0).setLetterSpacing(.12f);
         text("Deutsches Sprachmodell", 31, Color.WHITE, 20).setTypeface(Typeface.DEFAULT_BOLD);
         text("Prüfe, ob dein Galaxy ein vorinstalliertes Modell für die Samsung-Tastatur bereitstellt.", 17, 0xffd5dfeb, 12);
         status = text("Suche läuft …", 21, SKY, 32);
@@ -66,11 +66,27 @@ public final class ExportActivity extends Activity {
         action.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_TITLE, "Honeyboard-DE.zip"), 1));
-        text("Nur für deinen privaten Gebrauch", 16, Color.WHITE, 32).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Die App liest nur Werksdateien. Sie braucht kein Internet und öffnet keine persönlichen Wörterbücher. Speichere die ZIP lokal in Downloads und übertrage sie direkt auf dein Xiaomi.", 15, 0xffacbed2, 8);
+        TextView hint = text("", 15, 0xffd5dfeb, 20);
+        Button toggle = new Button(this);
+        toggle.setVisibility(Button.GONE);
+        toggle.setText("Suchorte anzeigen");
+        toggle.setAllCaps(false);
+        toggle.setTextColor(SKY);
+        toggle.setBackgroundColor(Color.TRANSPARENT);
+        body.addView(toggle);
+        TextView paths = text("", 13, 0xffacbed2, 4);
+        paths.setVisibility(TextView.GONE);
+        paths.setTextIsSelectable(true);
+        toggle.setOnClickListener(v -> {
+            boolean open = paths.getVisibility() == TextView.VISIBLE;
+            paths.setVisibility(open ? TextView.GONE : TextView.VISIBLE);
+            toggle.setText(open ? "Suchorte anzeigen" : "Suchorte ausblenden");
+        });
+        text("Nur für deinen privaten Gebrauch", 16, Color.WHITE, 24).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Die App prüft nur Werksdateien. Sie braucht kein Internet und öffnet keine persönlichen Wörterbücher.", 15, 0xffacbed2, 8);
         setContentView(scroll);
         worker.execute(() -> {
-            StringBuilder report = new StringBuilder();
+            Factory.Scan report = new Factory.Scan();
             if (!"samsung".equalsIgnoreCase(Build.MANUFACTURER)) {
                 runOnUiThread(() -> status.setText("Bitte auf dem Galaxy starten."));
                 return;
@@ -79,9 +95,12 @@ public final class ExportActivity extends Activity {
             runOnUiThread(() -> {
                 found = result;
                 status.setText(result == null ? "Kein exportierbares Modell" : "Werksdateien gefunden");
-                details.setText(report.length() == 0 ?
-                        "In den sechs Systemordnern war kein deutsches Modell lesbar. Ein nachträglicher Download kann im geschützten App-Speicher liegen." :
-                        report.toString().trim());
+                details.setText(report.summary());
+                paths.setText(report.details());
+                toggle.setVisibility(Button.VISIBLE);
+                hint.setText(result == null ?
+                        "Deutsch kann auf dem Galaxy trotzdem funktionieren. Ein nachgeladenes Modell kann im geschützten App-Speicher liegen." :
+                        "Speichere die ZIP lokal in Downloads und übertrage sie direkt auf dein Xiaomi.");
                 if (result != null) action.setVisibility(Button.VISIBLE);
             });
         });
