@@ -3,6 +3,7 @@ package org.ungoogled.galaxytransfer
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.patch.*
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -14,6 +15,8 @@ private const val TRACE = "Lorg/ungoogled/honeyboardexport/StartupTrace;"
 private const val APPLICATION = "com.samsung.android.honeyboard.app.HoneyBoardApplication"
 private const val ACTIVITY = "org.ungoogled.honeyboardexport.TransferActivity"
 private const val SEARCH_PROVIDER = "com.samsung.android.honeyboard.settings.search.provider.HoneyIndexableSearchProvider"
+private const val PREDICTION = "com.samsung.android.honeyboard.settings.smarttyping.predictivetext.PredictiveTextSettings"
+private const val DOWNLOADS = "Lcom/samsung/android/honeyboard/base/languagedownload/lmdownload/LanguageDownloadManager;"
 
 private val monitor = bytecodePatch(description = "Show numeric language download results in the private Galaxy test copy.") {
     extendWith("extensions/transfer.mpe")
@@ -35,6 +38,26 @@ private val monitor = bytecodePatch(description = "Show numeric language downloa
         val page = mutableClassDefBy("Lcom/samsung/android/honeyboard/settings/common/CommonSettingsActivity;")
         page.methods.single { it.name == "onCreate" && it.parameterTypes.size == 1 }
             .addInstruction(0, "invoke-static {}, $TRACE->settings()V")
+
+        val prediction = "L${PREDICTION.replace('.', '/')}"
+        val fragment = mutableClassDefBy("${prediction}Fragment;")
+        fragment.methods.single { it.name == "onCreate" && it.parameterTypes.size == 1 }
+            .addInstruction(0, "invoke-static {}, $TRACE->predictionPage()V")
+        // The switch's original getId and availability check are consecutive. Observe
+        // the two results before Samsung branches. Leave every register untouched.
+        val toggle = fragment.methods.single { it.name == "y1" && it.returnType == "Z" }
+        val switch = toggle.implementation!!.instructions
+        val id = (switch[12] as? ReferenceInstruction)?.reference as? MethodReference
+        val check = (switch[14] as? ReferenceInstruction)?.reference as? MethodReference
+        if (id?.name != "getId" || id.returnType != "I" ||
+            id.definingClass != "Lcom/samsung/android/honeyboard/base/languagepack/language/Language;" ||
+            switch[13].opcode != Opcode.MOVE_RESULT || (switch[13] as OneRegisterInstruction).registerA != 2 ||
+            check?.definingClass != DOWNLOADS || check.name != "isPreloadedOrDownloadedLanguage" ||
+            check.returnType != "Z" || (switch[14] as? FiveRegisterInstruction)?.registerD != 2 ||
+            switch[15].opcode != Opcode.MOVE_RESULT || (switch[15] as OneRegisterInstruction).registerA != 1 ||
+            switch[16].opcode != Opcode.IF_NEZ || (switch[16] as OneRegisterInstruction).registerA != 1)
+            throw PatchException("Unexpected Samsung prediction switch")
+        toggle.addInstruction(16, "invoke-static {v2, v1}, $TRACE->prediction(IZ)V")
 
         val owner = mutableClassDefBy("Lo50/c;")
         val result = owner.methods.single { it.name == "r" && it.parameterTypes.isEmpty() && it.returnType == "Z" }
@@ -67,6 +90,9 @@ val transferPatch = resourcePatch(
                 app.getAttribute("android:appComponentFactory") != "androidx.core.app.CoreComponentFactory")
                 throw PatchException("Unexpected test package or application")
             app.setAttribute("android:appComponentFactory", "org.ungoogled.honeyboardexport.TransferFactory")
+            val pages = app.getElementsByTagName("activity")
+            if ((0 until pages.length).count { (pages.item(it) as Element).getAttribute("android:name") == PREDICTION } != 1)
+                throw PatchException("Expected one Samsung predictive text page")
             // Samsung's search indexer requires exported=true in attachInfo. The private
             // copy has no system search integration, so omit only that registration.
             val providers = app.getElementsByTagName("provider")

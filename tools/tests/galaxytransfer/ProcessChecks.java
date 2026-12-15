@@ -28,6 +28,20 @@ public class ProcessChecks {
             });
             var failure = new RuntimeException("private outer", cause);
             assert StartupTrace.summarize(failure).startsWith("HoneyBoard-Start");
+            StartupTrace.predictionPage();
+            var denied = new SecurityException("content://private-data");
+            var ipc = new StackTraceElement[14];
+            java.util.Arrays.fill(ipc, new StackTraceElement("android.os.Parcel", "readException", "hidden", 7));
+            ipc[13] = new StackTraceElement("com.samsung.android.honeyboard.test.Source", "lookup", "hidden", 22);
+            denied.setStackTrace(ipc);
+            String trace = StartupTrace.summarize(denied);
+            assert trace.startsWith("Texterkennung") && trace.contains("HB.test.Source.lookup +22");
+            assert !trace.contains("content://") && !trace.contains("hidden") && trace.lines().count() == 4;
+            StartupTrace.prediction(0x00100038, true);
+            assert StartupTrace.predictionLabel().isEmpty();
+            StartupTrace.prediction(0x00100000, true);
+            assert StartupTrace.predictionLabel().contains("vorhanden");
+            StartupTrace.prediction(0x00100000, false);
             StartupTrace.settings();
             DownloadStatus.answer("1004");
             DownloadStatus.failure(-18);
@@ -55,12 +69,14 @@ public class ProcessChecks {
         String report = StartupTrace.diagnosis(app);
         assert report.equals("Einstellungen · java.lang.IllegalStateException\nHB.test.Languages.load +37\n?.?") : report;
         assert DownloadStatus.label().contains("1004");
+        assert StartupTrace.predictionLabel().contains("fehlt");
         for (File file : new File(root, "galaxy-test-v11").listFiles()) {
             String content = Files.readString(file.toPath());
             assert !content.contains("private") && !content.contains("secret") && !content.contains("https");
         }
         StartupTrace.begin();
         assert StartupTrace.diagnosis(app).isEmpty();
+        assert StartupTrace.predictionLabel().isEmpty();
         assert DownloadStatus.label().isEmpty();
         DownloadStatus.answer("1004");
         Files.writeString(root.toPath().resolve("galaxy-test-v11/attempt"), TransferFactory.VERSION + "/1");

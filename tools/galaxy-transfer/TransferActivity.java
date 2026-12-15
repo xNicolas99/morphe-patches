@@ -75,8 +75,8 @@ public final class TransferActivity extends Activity {
         scroll.addView(body);
         text("GALAXY    /    TEST " + TransferFactory.VERSION, 13, SKY, 0).setLetterSpacing(.10f);
         text("DE-Sprachtest", 32, Color.WHITE, 16).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Öffne die Eingabesprachen dieser Kopie. Lade Deutsch über Samsung und kehre dann hierher zurück.", 17, 0xffd5dfeb, 12);
-        open = button("Sprachen öffnen", true, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
+        text("Öffne die Texterkennung und schalte Deutsch ein, falls es aus ist. Warte auf den Download und kehre dann hierher zurück.", 17, 0xffd5dfeb, 12);
+        open = button("Texterkennung öffnen", true, v -> launch("smarttyping.predictivetext.PredictiveTextSettings"));
         check = button("Erneut prüfen", false, v -> scan());
         status = text("", 20, SKY, 26);
         details = text("", 15, 0xffd5dfeb, 10);
@@ -85,7 +85,7 @@ public final class TransferActivity extends Activity {
         save.setVisibility(View.GONE);
         text("Nur für deinen privaten Gebrauch", 16, Color.WHITE, 24).setTypeface(Typeface.DEFAULT_BOLD);
         text("Die Samsung-Tastatur bleibt getrennt. Die Diagnose speichert nur technische Fehlerdaten des letzten Versuchs auf diesem Gerät. Sie wird beim nächsten Öffnen der Sprachseite ersetzt.", 15, 0xffacbed2, 8);
-        Button alternate = button("Einstellungen der Kopie", false, v -> launch("common.HoneyBoardSettingsActivity"));
+        Button alternate = button("Eingabesprachen öffnen", false, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
         permitted = TransferFactory.COPY.equals(getPackageName()) && "samsung".equalsIgnoreCase(Build.MANUFACTURER);
         if (permitted) StartupTrace.use(getNoBackupFilesDir());
         if (!permitted) {
@@ -109,12 +109,14 @@ public final class TransferActivity extends Activity {
 
     private void launch(String page) {
         if (!permitted || writing || selected != null) return;
+        generation++;
+        check.setEnabled(true);
         StartupTrace.begin();
         try {
             startActivity(new Intent().setClassName(this, SETTINGS + page));
         } catch (RuntimeException unavailable) {
             status.setText("Sprachseite nicht erreichbar");
-            details.setText("Probiere unten die Einstellungen der Kopie.");
+            details.setText("Die gewählte Seite lässt sich in dieser Kopie nicht starten.");
         }
     }
 
@@ -151,6 +153,7 @@ public final class TransferActivity extends Activity {
                 result.append("Speicher der Test-App nicht lesbar.");
             }
             String label = DownloadStatus.label();
+            String prediction = StartupTrace.predictionLabel();
             String diagnosis = StartupTrace.diagnosis(this);
             String found = variant;
             runOnUiThread(() -> {
@@ -168,8 +171,9 @@ public final class TransferActivity extends Activity {
                     details.setText(diagnosis + (label.isEmpty() ? "" : "\n" + label));
                 } else {
                     status.setText(label.isEmpty() ? "Kein exportierbares Modell" : label);
-                    details.setText(result.length() > 0 ? result.toString().trim() :
-                            "Bisher ist hier kein vollständiges deutsches Paket angekommen. Prüfe nach Ende des Downloads erneut.");
+                    String hint = result.length() > 0 ? result.toString().trim() : prediction;
+                    details.setText(hint.isEmpty() ?
+                            "Deutsch als Eingabesprache reicht allein nicht aus. Prüfe oben die Texterkennung für Deutsch." : hint);
                 }
             });
         });

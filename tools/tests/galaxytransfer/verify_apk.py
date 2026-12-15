@@ -26,7 +26,7 @@ def check(xml):
     imes = [p for p in parts if "android.permission.BIND_INPUT_METHOD" in p]
     if len(imes) != 2 or not all(re.search(r":enabled\(.*?\)=false", p) for p in imes):
         raise ValueError("The copy must have two disabled input services")
-    for activity in ("languagesandtypes.ui.LanguagesAndTypesActivity", "common.HoneyBoardSettingsActivity"):
+    for activity in ("languagesandtypes.ui.LanguagesAndTypesActivity", "smarttyping.predictivetext.PredictiveTextSettings"):
         if not any(p.startswith("          E: activity ") and (".settings." + activity + '"') in p for p in parts):
             raise ValueError("Missing settings activity " + activity)
 

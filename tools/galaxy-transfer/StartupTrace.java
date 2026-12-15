@@ -17,6 +17,7 @@ public final class StartupTrace {
     private static volatile File directory;
     private static volatile String stage = "Initialisierung";
     private static final String START = "attempt", CRASH = "crash", CODE = "result";
+    private static final String PREDICTION = "prediction";
     private static final String PREFIX = TransferFactory.VERSION + "/";
     private static final int LIMIT = 2048;
 
@@ -48,6 +49,7 @@ public final class StartupTrace {
 
     public static void creating() { stage = "HoneyBoard-Start"; }
     public static void settings() { stage = "Einstellungen"; }
+    public static void predictionPage() { stage = "Texterkennung"; }
 
     static String summarize(Throwable error) {
         Throwable cause = error;
@@ -59,7 +61,13 @@ public final class StartupTrace {
         StringBuilder text = new StringBuilder(stage).append(" · ").append(symbol(cause.getClass().getName()));
         int count = 0;
         for (StackTraceElement frame : cause.getStackTrace()) {
-            if (count++ == 7) break;
+            if (count == 7) break;
+            // IPC errors often start with ten or more Android plumbing frames.
+            // Reserve room for the first actual caller in HoneyBoard.
+            String owner = frame.getClassName();
+            if (count >= 2 && (owner.startsWith("android.") || owner.startsWith("androidx.") ||
+                    owner.startsWith("java.") || owner.startsWith("com.android."))) continue;
+            count++;
             String name = symbol(frame.getClassName()).replace("com.samsung.android.honeyboard.", "HB.");
             text.append('\n').append(name).append('.').append(symbol(frame.getMethodName()));
             if (frame.getLineNumber() > 0) text.append(" +").append(frame.getLineNumber());
@@ -74,7 +82,23 @@ public final class StartupTrace {
     static void begin() {
         write(CRASH, "");
         write(CODE, "");
+        write(PREDICTION, "");
         write(START, PREFIX + System.currentTimeMillis());
+    }
+
+    // Observe the existing check made when enabling German, without changing its result.
+    public static void prediction(int language, boolean available) {
+        if (language != 0x00100000 || started() == 0) return;
+        write(PREDICTION, available ? "1" : "0");
+    }
+
+    static String predictionLabel() {
+        if (started() == 0) return "";
+        switch (read(PREDICTION)) {
+            case "1": return "Samsung meldet Deutsch als vorhanden. In der Testkopie ist kein vollständiges Basismodell lesbar.";
+            case "0": return "Samsung meldet, dass das Modell fehlt. Nach dem Download erneut prüfen.";
+            default: return "";
+        }
     }
 
     private static long started() {
