@@ -9,7 +9,7 @@ fun main(args: Array<String>) {
     val root = File(args.single())
     val expected = File(root, "assets")
     packageGermanModel(File(root, "export.zip")) { File(expected, it) }
-    for (pack in listOf("factory", "adb")) {
+    for (pack in listOf("factory", "adb", "alias")) {
         packageGermanModel(File(root, "$pack.zip")) { File(root, "$pack/$it") }
         for (file in expected.listFiles()!!) check(file.readBytes().contentEquals(File(root, "$pack/${file.name}").readBytes()))
     }
@@ -35,5 +35,5 @@ fun main(args: Array<String>) {
             File(root, "rejected").deleteRecursively()
         }
     }
-    println("Three export paths agree. Invalid ZIP structures, learned data and disguised text rejected")
+    println("Four export paths agree. Invalid ZIP structures, learned data and disguised text rejected")
 }

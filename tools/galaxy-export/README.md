@@ -6,12 +6,18 @@ Verwende nur Dateien, die du von deinem eigenen Gerät für diesen Zweck nutzen 
 
 ## Auf dem Galaxy
 
-1. **Deutsch für Honeyboard** (Version 1.1, Dateiname `Honeyboard-DE-Export-1.1.apk`, Paket `org.ungoogled.honeyboardexport`) öffnen. Ein vorhandenes deutsches Layout allein genügt nicht.
+1. **Deutsch für Honeyboard** (Version 1.2, Dateiname `Honeyboard-DE-Export-1.2.apk`, Paket `org.ungoogled.honeyboardexport`) öffnen. Ein vorhandenes deutsches Layout allein genügt nicht.
 2. Bei **Werksdateien gefunden** auf **ZIP speichern** tippen und **Downloads** auf dem Gerät wählen. Die Datei heißt `Honeyboard-DE.zip`. Über USB oder eine direkte lokale Übertragung auf das Xiaomi kopieren. Die Export-App kann danach wieder entfernt werden.
-3. Bei **Kein exportierbares Modell** auf **Suchorte anzeigen** tippen. Version 1.1 prüft zuerst die sechs `SwiftKey`-Unterordner und anschließend die sechs übergeordneten Systemordner. Version 1.0 ließ die zweite Gruppe aus. Exportiert werden nur passende Werksdateien `de` und `de.apklm`. Varianten `de_tf` und `de_pp` werden separat gemeldet.
+3. Bei **Kein exportierbares Modell** die angezeigte Liste der Werksdateien prüfen. Die App zeigt bis zu 96 einfache Namen je lesbarem Systemordner an. Sie liest dafür nur die erste Ebene. Die Zahl der Einträge schließt ausgeblendete Namen ein. Persönliche App-Ordner werden nicht durchsucht. Unter **Suchorte anzeigen** stehen die Einzelbefunde. Die App prüft wie die Original-APK zuerst die sechs `SwiftKey`-Unterordner und anschließend die sechs übergeordneten Systemordner.
 4. **Zugriff verweigert** bedeutet, dass mindestens eine Prüfung am jeweiligen Ort blockiert wurde. Bei **nicht sichtbar** kann Android einen Ordner verbergen oder der Ordner kann fehlen. Auch wenn der Export erfolglos bleibt, kann die Tastatur ein nachgeladenes Modell in ihrem geschützten Speicher verwenden. Das Diagnoseresultat enthält keine Eingaben. ZIP und Modell privat behalten.
 
-Falls die Systemordner für Apps gesperrt sind, kann die [ADB-Variante](../export_german_model.py) mit Python 3 und [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) dieselben Werksdateien prüfen. Das Galaxy per USB mit dem eigenen PC verbinden, USB-Debugging vorübergehend aktivieren und nur diesen PC bestätigen. Im Ordner mit `adb.exe` und dem Skript unter Windows `py export_german_model.py --adb .\\adb.exe` ausführen. Anschließend USB-Debugging wieder ausschalten. Es wird kein Root-Zugriff angefordert.
+Seit Version 1.2 erkennt die App auch Schreibweisen wie `DE`, `de-DE`, `de_DE` oder `com.sec.android.lm.swiftkey.de` mit und ohne `.apklm`. Sie prüft weiterhin Struktur, Version und Binärdaten. Die Zuordnung nach dem Dateinamen ist eine Annahme. Der Export an sich belegt weder Sprache noch Verwendbarkeit. Varianten wie `de_CH`, `de_tf` und `de_pp` werden nicht als normales deutsches Basismodell exportiert.
+
+Die App fragt über Android genau die Tastatur `com.samsung.android.honeyboard` und die zwei Paketnamen `com.sec.android.lm.swiftkey.de` und `com.sec.android.lm.swiftkey.de_tf` ab. Ob das Galaxy Sprachpakete separat installiert, ist unbekannt. Die App prüft zusätzlich die öffentlichen Assets eines separaten deutschen Systempakets, wenn es im Werkszustand auf einer unterstützten Systempartition liegt. Nachträgliche Downloads im geschützten Speicher bleiben unzugänglich.
+
+Ist ADB schon eingerichtet, genügt bei lesbaren PRISM-Ordnern auch `adb shell ls -1 /prism/sipdb/SwiftKey /prism/sipdb` zur Anzeige der Dateinamen.
+
+Falls die Systemordner für Apps gesperrt sind, kann die [ADB-Variante](../export_german_model.py) mit Python 3 und [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) die Standardnamen `de` und `de.apklm` überprüfen. Das Galaxy per USB mit dem eigenen PC verbinden, USB-Debugging vorübergehend aktivieren und nur diesen PC bestätigen. Im Ordner mit `adb.exe` und dem Skript unter Windows `py export_german_model.py --adb .\\adb.exe` ausführen. Anschließend USB-Debugging wieder ausschalten. Es wird kein Root-Zugriff angefordert.
 
 ## Auf dem Xiaomi
 

@@ -8,12 +8,17 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryStream;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Arrays;
 import java.util.Enumeration;
+import java.util.LinkedHashSet;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.Locale;
 import java.util.TreeMap;
 import java.util.zip.ZipEntry;
@@ -26,15 +31,34 @@ final class Factory {
             "/odm/omc/sipdb", "/system/omc/sipdb", "/system/T9DB"};
     private static final long LIMIT = 96L * 1024 * 1024;
     private static final String BAD = "Das Werksmodell hat ein anderes Format.";
+    private static final Pattern BASE_NAME = Pattern.compile(
+            "(?i)(?:com\\.sec\\.android\\.lm\\.swiftkey\\.)?de(?:[-_]de)?(?:\\.apklm)?");
+    private static final Pattern ALT_NAME = Pattern.compile("(?i)de_(?:tf|pp)(?:\\.apklm)?");
+    private static final Pattern DISPLAY_NAME = Pattern.compile("[a-zA-Z0-9_][a-zA-Z0-9._+-]{0,80}");
     private final File source;
+    private final boolean packed;
 
-    private Factory(File path) { source = path; }
+    private Factory(File path, boolean packed) {
+        this.source = path;
+        this.packed = packed;
+    }
 
     static final class Scan {
         private int checked, hidden, denied, empty, unknown;
         private final StringBuilder notes = new StringBuilder();
         private final StringBuilder paths = new StringBuilder();
+        private final StringBuilder inventory = new StringBuilder();
         private String success;
+
+        // Only immediate entries from the fixed firmware directories. No user storage, no file contents.
+        private void record(File dir, TreeSet<String> names, int count) {
+            inventory.append(dir.getPath()).append("  ·  ").append(count).append(count == 1 ? " Eintrag" : " Einträge").append("\n");
+            if (!names.isEmpty()) inventory.append(String.join(", ", names)).append("\n");
+            if (count > names.size()) inventory.append("Weitere Einträge ausgeblendet.\n");
+            inventory.append("\n");
+        }
+
+        String inventory() { return inventory.toString().trim(); }
 
         String summary() {
             if (success != null) return success;
@@ -68,29 +92,46 @@ final class Factory {
         scan.checked++;
         scan.paths.append(dir.getPath()).append("  ·  ");
         boolean blocked = false, error = false;
-        // A directory can be searchable even when its listing is denied. Try the known
-        // factory names individually. Never enumerate app data or record unknown names.
-        try (DirectoryStream<Path> ignored = Files.newDirectoryStream(dir.toPath())) {
-            // Only check whether Android allows opening this directory.
+        // A directory may permit a known path even if its listing is denied. Retain the
+        // original lookups and only add exact, supported aliases from visible entries.
+        LinkedHashSet<String> candidates = new LinkedHashSet<>(Arrays.asList(
+                "de", "de.apklm", "de_tf", "de_tf.apklm", "de_pp", "de_pp.apklm"));
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(dir.toPath())) {
+            TreeSet<String> visible = new TreeSet<>();
+            int count = 0;
+            for (Path entry : entries) {
+                String name = entry.getFileName().toString();
+                count++;
+                if (BASE_NAME.matcher(name).matches() || ALT_NAME.matcher(name).matches()) {
+                    if (candidates.size() < 32) candidates.add(name);
+                }
+                if (!DISPLAY_NAME.matcher(name).matches() || name.contains("..")) continue;
+                String lower = name.toLowerCase(Locale.ROOT);
+                if (lower.contains("dynamic") || lower.contains("learned") || lower.contains("personal")) continue;
+                visible.add(name);
+                if (visible.size() > 96) visible.pollLast();
+            }
+            scan.record(dir, visible, count);
         } catch (NoSuchFileException absent) {
             scan.hidden++;
             scan.paths.append("nicht sichtbar\n");
             return null;
         } catch (AccessDeniedException | SecurityException denied) {
             blocked = true;
-        } catch (IOException other) {
+        } catch (DirectoryIteratorException | IOException other) {
             error = true;
         }
-        for (String name : new String[]{"de", "de.apklm", "de_tf", "de_tf.apklm", "de_pp", "de_pp.apklm"}) {
+        for (String name : candidates) {
             File path = new File(dir, name);
+            boolean archive = name.toLowerCase(Locale.ROOT).endsWith(".apklm");
             try {
                 BasicFileAttributes attrs = Files.readAttributes(path.toPath(), BasicFileAttributes.class,
                         LinkOption.NOFOLLOW_LINKS);
-                if (attrs.isSymbolicLink() || !(name.endsWith(".apklm") ? attrs.isRegularFile() : attrs.isDirectory())) {
+                if (attrs.isSymbolicLink() || !(archive ? attrs.isRegularFile() : attrs.isDirectory())) {
                     scan.notes.append(name).append(" hat einen unerwarteten Dateityp.\n");
                     continue;
                 }
-                if (name.startsWith("de_")) {
+                if (ALT_NAME.matcher(name).matches()) {
                     scan.notes.append(name).append(" gefunden. Variante noch nicht unterstützt.\n");
                     continue;
                 }
@@ -98,7 +139,7 @@ final class Factory {
                     blocked = true;
                     continue;
                 }
-                Factory result = new Factory(path);
+                Factory result = new Factory(path, archive);
                 StringBuilder info = new StringBuilder();
                 try {
                     result.process(null, info);
@@ -133,6 +174,22 @@ final class Factory {
         return null;
     }
 
+    /** Called only for a separately installed, read-only German factory package. */
+    static Factory systemGerman(File apk, Scan scan) {
+        try {
+            String canonical = apk.getCanonicalPath();
+            if (!canonical.matches("/(system|system_ext|product|odm|vendor)/(priv-app|app)/.+[.]apk")) return null;
+            Factory result = new Factory(new File(canonical), true);
+            StringBuilder info = new StringBuilder();
+            result.process(null, info);
+            scan.success = "Separates deutsches Werkspaket\n" + info.toString().trim();
+            return result;
+        } catch (IOException | RuntimeException e) {
+            scan.notes.append("Separates Werkspaket gefunden. Format oder Inhalt nicht lesbar.\n");
+            return null;
+        }
+    }
+
     void export(OutputStream dest) throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(dest)) {
             process(zip, new StringBuilder());
@@ -142,7 +199,6 @@ final class Factory {
     private void process(ZipOutputStream dest, StringBuilder report) throws IOException {
         if (!source.getCanonicalFile().equals(source)) throw new IOException(BAD);
         TreeMap<String, ZipEntry> files = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        boolean packed = source.getName().equals("de.apklm");
         if (packed && (source.length() > LIMIT || !source.isFile())) throw new IOException(BAD);
         try (ZipFile apk = packed ? new ZipFile(source) : null) {
             if (packed) {
