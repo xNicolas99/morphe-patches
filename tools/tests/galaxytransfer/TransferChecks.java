@@ -64,7 +64,7 @@ public final class TransferChecks {
         rejected(root, "Dateiname mit .lm im Hauptordner unzulässig");
         Files.delete(unusual);
         Path hidden = Files.writeString(de.resolve(".secret"), "{}");
-        rejected(root, "Unbekannter Dateityp oder Name im Hauptordner");
+        rejected(root, "Unbekannter Dateityp im Hauptordner · Versteckte Datei");
         Files.delete(hidden);
         var alias = Files.createSymbolicLink(work.resolve("alias"), root.getParent());
         assert Factory.localBase(alias.resolve("SwiftKey").toFile(), "de_tf", new StringBuilder()) != null;

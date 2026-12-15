@@ -93,7 +93,7 @@ private val germanPreloadHook = bytecodePatch(description = "Offers private lang
 @Suppress("unused")
 val germanPreloadPatch = resourcePatch(
     name = "Import Samsung language packs",
-    description = "Choose the original 134890556-byte APK, build 594075400. Imports compatible Galaxy packs including numbered SwiftKey models. No models included. Experimental.",
+    description = "Choose the original 134890556-byte APK, build 594075400. Imports Galaxy SwiftKey packs with numbered parts and configuration-based filename checks. No models included. Experimental.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)

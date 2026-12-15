@@ -28,6 +28,13 @@ public final class LanguagePackPolicy {
             "(?:emoji_search/)?(?:\\.config|[A-Za-z0-9._+-]{1,100}\\.(lm[123]?|config|bin|dat|model|json|zlib))");
     private static final Pattern VF = Pattern.compile("[A-Za-z0-9._+-]{0,100}\\.vf");
     private static final Pattern PLAIN = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_+-]{0,99}");
+    // The Galaxy inventory groups both long extensions and compound suffixes
+    // under "Sonstige". Such a name must be an explicit file reference.
+    private static final Pattern LEAF = Pattern.compile("[\\p{L}\\p{M}\\p{Nd}._+():@=, -]{1,160}");
+    private static final Pattern SIMPLE_SUFFIX = Pattern.compile("[A-Za-z0-9]{1,10}");
+    private static final Pattern FILE_REFERENCE = Pattern.compile(
+            "\"(?:path|vocab-filter|bloom-filter|modelFilename|filename|file)\"\\s*:\\s*\"([^\"\\r\\n]{1,960})\"");
+    private static final Pattern ESCAPE = Pattern.compile("\\\\u([0-9a-fA-F]{4})");
     private static final Pattern NUMBERED = Pattern.compile("[A-Za-z0-9._+-]{1,100}\\.lm[123]");
     private static final String[] PRIVATE = {"dynamic", "learned", "personal", "original.lm", "user",
             "history", "backup", "account", "private"};
@@ -76,10 +83,16 @@ public final class LanguagePackPolicy {
                 (EXTRA.matcher(path).matches() || VF.matcher(path).matches() || companion(path));
     }
 
-    // A single extensionless file is only a candidate. The layout, exact name in
-    // .config and binary contents are checked independently at both boundaries.
+    // This only classifies an entry already present in the model directory. Never
+    // construct filesystem paths from a value supplied by the configuration.
     public static boolean companion(String path) {
-        return PLAIN.matcher(path).matches() && !personal(path);
+        if (personal(path) || path.contains("..") || !LEAF.matcher(path).matches()
+                || path.startsWith(" ") || path.endsWith(" ") || path.endsWith(".")
+                || path.getBytes(StandardCharsets.UTF_8).length > 240) return false;
+        int dot = path.lastIndexOf('.');
+        // A short extension belongs to a known type or remains unsupported. A
+        // config reference must never turn .so, .apk, .db, etc. into model files.
+        return dot < 0 || !SIMPLE_SUFFIX.matcher(path.substring(dot + 1)).matches();
     }
 
     public static boolean declared(String path, InputStream config) throws IOException {
@@ -87,8 +100,23 @@ public final class LanguagePackPolicy {
         byte[] bytes = config.readNBytes(65537);
         if (bytes.length > 65536) return false;
         String text = new String(bytes, StandardCharsets.UTF_8);
-        return Pattern.compile("(?:^|[\\s\"'=,:\\[])" + Pattern.quote(path) + "(?=$|[\\s\"',;\\]}])")
-                .matcher(text).find();
+        Matcher references = FILE_REFERENCE.matcher(text);
+        while (references.find()) {
+            String value = references.group(1);
+            if (value.indexOf('\\') >= 0) {
+                Matcher escapes = ESCAPE.matcher(value);
+                StringBuffer decoded = new StringBuffer();
+                while (escapes.find()) {
+                    char c = (char) Integer.parseInt(escapes.group(1), 16);
+                    escapes.appendReplacement(decoded, Matcher.quoteReplacement(String.valueOf(c)));
+                }
+                value = escapes.appendTail(decoded).toString();
+            }
+            if (path.equals(value)) return true;
+        }
+        // Retain the legacy bare-token format for simple extensionless names only.
+        return PLAIN.matcher(path).matches() && Pattern.compile(
+                "(?:^|[\\s\"'=,:\\[])" + Pattern.quote(path) + "(?=$|[\\s\"',;\\]}])").matcher(text).find();
     }
 
     public static boolean blockedHeader(byte[] bytes, int length) {
@@ -133,7 +161,7 @@ public final class LanguagePackPolicy {
         }
 
         public String problem() {
-            if (badCompanion) return "Zusatzdatei ohne Endung besteht die Binärprüfung nicht.";
+            if (badCompanion) return "Bestätigte Zusatzdatei besteht die Binärprüfung nicht.";
             if (found) return null;
             if (largest == 0) return "Keine .lm-Datei im Hauptordner.";
             if (largest < 4096) return "Größte passende Datei zu klein (" + largest + " B, mindestens 4096 B).";
@@ -171,7 +199,7 @@ public final class LanguagePackPolicy {
         if (search && !(searchConfig && searchModel)) return "Emoji-Suchmodell unvollständig.";
         if (plain > 0) {
             if (folder.endsWith("_tf") || plain != 1 || !dot || !metadata || lm == 0 || !two || !three || vf > 1)
-                return "Unerwartete Zusatzdatei ohne Endung.";
+                return "Paketaufbau passt nicht zur Zusatzdatei.";
         } else if (vf > 0) {
             if (folder.endsWith("_tf") || vf != 1 || !dot || lm < 2 || !two || !three || !metadata)
                 return "Modellteil fehlt oder unerwartete .vf-Datei.";

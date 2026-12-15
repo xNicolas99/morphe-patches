@@ -121,12 +121,15 @@ public final class GermanPreload {
         ArrayList<Integer> numbers = new ArrayList<>();
         HashSet<String> names = new HashSet<>();
         HashSet<String> folders = new HashSet<>(), locales = new HashSet<>(), skip = new HashSet<>();
-        try (BufferedReader input = new BufferedReader(new InputStreamReader(assets.open("index"), StandardCharsets.US_ASCII))) {
+        try (BufferedReader input = new BufferedReader(new InputStreamReader(assets.open("index"), StandardCharsets.UTF_8))) {
             if (!"#packs-v1".equals(input.readLine())) throw new IOException();
             int number = 0;
             for (String line; (line = input.readLine()) != null; number++) {
-                if (number >= 1024 || !line.matches("[0-9a-f]{64} [a-z]{2,5}(_[a-z]{2})?(_tf)?/(emoji_search/)?[A-Za-z0-9._+-]{1,108}")
-                        || line.contains("..") || line.endsWith("/.") || !names.add(line.substring(65).toLowerCase(Locale.ROOT))) {
+                if (number >= 1024 || !line.matches("[0-9a-f]{64} [a-z]{2,5}(_[a-z]{2})?(_tf)?/"
+                        + "(?:emoji_search/[A-Za-z0-9._+-]{1,108}|[\\p{L}\\p{M}\\p{Nd}._+():@=, -]{1,160})")
+                        || line.contains("..") || line.contains("/ ") || line.endsWith(" ") || line.endsWith(".")
+                        || line.substring(line.lastIndexOf('/') + 1).getBytes(StandardCharsets.UTF_8).length > 240
+                        || !names.add(line.substring(65).toLowerCase(Locale.ROOT))) {
                     throw new IOException();
                 }
                 String folder = line.substring(65, line.indexOf('/', 65));
@@ -139,7 +142,7 @@ public final class GermanPreload {
                 if (skip.contains(folder)) continue;
                 numbers.add(number);
                 index.add(line);
-                sha.update((line + "\n").getBytes(StandardCharsets.US_ASCII));
+                sha.update((line + "\n").getBytes(StandardCharsets.UTF_8));
             }
         }
         if (folders.isEmpty()) throw new IOException();
