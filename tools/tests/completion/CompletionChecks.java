@@ -18,7 +18,12 @@ public final class CompletionChecks {
             assert words.suggest("KEYB", false).contains("KEYBOARD");
             assert words.suggest("keybo", true).contains("keyboard");
             assert words.suggest("schö", false).contains("schön");
-            assert words.suggest("w", false).isEmpty();
+            assert words.suggest("w", false).size() == 3;
+            assert words.suggest("T", true).stream().anyMatch(w ->
+                    w.startsWith("T") && !w.equals(w.toUpperCase(java.util.Locale.ROOT)));
+            assert words.suggest("", true).isEmpty();
+            assert words.suggest("Ж", true).isEmpty();
+            assert words.correction("T", true, true) == null;
             assert words.suggest("xxxxxxxx", true).isEmpty();
             assert words.suggest("ha", true).size() == 3;
             assert words.german("gehe heute", "", false);
@@ -49,6 +54,8 @@ public final class CompletionChecks {
             throw new AssertionError("accepted missing dictionaries");
         } catch (IOException expected) {}
         assert CompletionWords.prefix("eine Tas", 8, 8).equals("Tas");
+        assert CompletionWords.prefix("eine T", 6, 6).equals("T");
+        assert CompletionWords.prefix("@T", 2, 2).isEmpty();
         assert CompletionWords.prefix("text", 2, 2).isEmpty();
         assert CompletionWords.prefix("text", 0, 4).isEmpty();
         assert CompletionWords.prefix("me@here", 7, 7).isEmpty();

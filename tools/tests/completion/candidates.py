@@ -1,5 +1,6 @@
 """JVM-only candidate host test. The actual APK resource ID is checked by Build594075400.java."""
 from pathlib import Path
+import os
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -26,7 +27,15 @@ stubs = {
             public static ColorStateList valueOf(int color) { return new ColorStateList(); }
         }""",
     "android.widget.TextView": """
-        class TextView extends android.view.View { public void setTextColor(int color) {} }""",
+        class TextView extends android.view.View {
+            public TextView() {}
+            public TextView(Object service) {}
+            public String text;
+            public void setTextColor(int color) {}
+            public void setText(String s) { text=s; }
+            public void setTextSize(float size) {}
+            public void setGravity(int v) {}
+        }""",
     "android.widget.ImageButton": """
         class ImageButton extends android.view.View {
             public void setImageTintList(android.content.res.ColorStateList color) {}
@@ -88,7 +97,9 @@ stubs = {
             public static class LayoutParams extends android.view.ViewGroup.LayoutParams {
                 public LayoutParams(int w,int h) {}
             }
-            public LinearLayout(Object context) {}
+            private final Object context;
+            public LinearLayout(Object context) {this.context=context;}
+            public Object getContext() {return context;}
             public void setGravity(int v) {}
         }""",
     "android.widget.FrameLayout": """
@@ -155,6 +166,9 @@ stubs = {
                 assert row.parent==frame;
                 host.width=320;
                 row.showRow();
+                assert row.parent==frame;
+                row.hideRow();
+                row.showIdle();
                 row.showRow();
                 assert frame.getChildCount()==0 && host.getChildCount()==3 && row.parent==host;
                 original.addView(new android.view.View(),null);
@@ -165,6 +179,9 @@ stubs = {
                 assert host.getChildCount()==2 && original.getChildCount()==1;
                 original.setVisibility(8);
                 row.showRow();
+                assert row.parent==frame && host.getChildCount()==2;
+                row.hideRow();
+                row.showIdle();
                 assert row.parent==host;
                 host.setVisibility(8);
                 host.observer.listener.onGlobalLayout();
@@ -172,6 +189,19 @@ stubs = {
                 service.posted.run();
                 assert frame.getChildCount()==0 && host.getChildCount()==2 && host.observer.listener==null;
                 assert original.getChildCount()==1 && original.getVisibility()==8;
+                row.showIdle();
+                for (int i=0;i<1000;i++) {
+                    if (i%2==0) {
+                        row.removeAllViews();
+                        row.addTool(new android.widget.TextView());
+                        row.showRow();
+                    } else row.showIdle();
+                    out=new android.inputmethodservice.InputMethodService.Insets();
+                    row.position(out);
+                    assert row.isShown() && row.parent==frame && frame.getChildCount()==1;
+                    assert out.contentTopInsets==452 && out.visibleTopInsets==452 && row.translation==432;
+                }
+                row.hideRow();
                 for (int i=0;i<1000;i++) {
                     row.addTool(new android.widget.TextView());
                     row.showRow();
@@ -198,3 +228,98 @@ with TemporaryDirectory() as work:
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", work, row, *files], check=True)
     subprocess.run(["java", "-ea", "-cp", work, pkg + ".LocalSuggestions"], check=True)
     print("Candidate fallback, visibility, content preservation and teardown passed")
+
+
+def session_test(work, sdk):
+    """Run the actual IME callbacks against a controllable editor with real local dictionaries."""
+    app = dict(stubs)
+    del app[pkg + ".LocalSuggestions"]
+    app["android.inputmethodservice.InputMethodService"] = app["android.inputmethodservice.InputMethodService"].replace(
+        "public Runnable posted;", """
+            public Runnable posted;
+            public final android.view.inputmethod.EditorInfo info = new android.view.inputmethod.EditorInfo();
+            public final android.view.inputmethod.InputConnection editor = new android.view.inputmethod.InputConnection();
+            public android.view.inputmethod.EditorInfo getCurrentInputEditorInfo() { return info; }
+            public android.view.inputmethod.InputConnection getCurrentInputConnection() { return editor; }
+            public android.content.res.AssetManager getAssets() { return new android.content.res.AssetManager(); }
+            public java.io.File getNoBackupFilesDir() { throw new AssertionError(); }
+        """)
+    app["android.widget.LinearLayout"] = app["android.widget.LinearLayout"].replace(
+        "public LayoutParams(int w,int h) {}", "public LayoutParams(int w,int h) {} public LayoutParams(int w,int h,float f) {}")
+    app.update({
+        "android.view.inputmethod.EditorInfo": """class EditorInfo {
+            public int inputType=1, imeOptions;
+            public static final int IME_FLAG_NO_PERSONALIZED_LEARNING=0x1000000;
+            public android.os.LocaleList hintLocales;
+        }""",
+        "android.view.inputmethod.SurroundingText": """record SurroundingText(String getText) {
+            public int getSelectionStart() { return getText.length(); }
+            public int getSelectionEnd() { return getSelectionStart(); }
+            public int getOffset() { return 0; }
+        }""",
+        "android.view.inputmethod.InputConnection": """class InputConnection {
+            public String text="";
+            public SurroundingText getSurroundingText(int l,int r,int flags) {
+                return text==null ? null : new SurroundingText(text);
+            }
+            public boolean finishComposingText() { return true; }
+            public boolean commitText(String s,int pos) { text+=s; return true; }
+            public boolean replaceText(int i,int j,String s,int pos,Object attr) { throw new AssertionError(); }
+        }""",
+        "android.content.res.AssetManager": """class AssetManager {
+            public java.io.InputStream open(String path) throws java.io.IOException {
+                return java.nio.file.Files.newInputStream(java.nio.file.Path.of(
+                    "patches/src/main/resources/samsungkeyboard/words", path.substring(12)));
+            }
+        }""",
+        "android.os.Handler": """class Handler {
+            private static final java.util.Queue<Runnable> tasks=new java.util.concurrent.ConcurrentLinkedQueue<>();
+            public Handler(Looper loop) {}
+            public void post(Runnable r) { tasks.add(r); }
+            public void postDelayed(Runnable r,int delay) { post(r); }
+            public static void drain() { for(Runnable r; (r=tasks.poll())!=null;) r.run(); }
+        }""",
+        "android.os.Looper": """class Looper {
+            public static Looper getMainLooper() {return null;} public static Looper myLooper() {return null;}
+        }""",
+        "android.text.TextUtils": "class TextUtils {public enum TruncateAt {END}}",
+        "android.widget.Button": """class Button extends TextView {
+            public Button(Object o) {}
+            public java.util.function.Consumer<android.view.View> click;
+            public void setOnClickListener(java.util.function.Consumer<android.view.View> f) {click=f;}
+            public void setAllCaps(boolean v) {} public void setSingleLine() {}
+            public void setMinWidth(int i) {} public void setMinimumWidth(int i) {}
+            public void setPadding(int a,int b,int c,int d) {}
+            public void setEllipsize(Object o) {} public void setFilterTouchesWhenObscured(boolean v) {}
+        }""",
+        "android.widget.Toast": """class Toast {
+            public static final int LENGTH_LONG=1, LENGTH_SHORT=0;
+            public static Toast makeText(Object s,String t,int l) { throw new AssertionError(t); }
+            public void show() {}
+        }""",
+        pkg + ".KeyboardMic": """class KeyboardMic {
+            static void open(Object s,Object v) { throw new AssertionError(); }
+            static void stop(Object s) { throw new AssertionError(); }
+            static android.view.View create(Object s) { throw new AssertionError(); }
+        }""",
+        pkg + ".ClipboardImages": """class ClipboardImages {
+            static void watch(Object s,java.util.function.Consumer<android.inputmethodservice.InputMethodService> f) {throw new AssertionError();}
+            static void stop(Object s) { throw new AssertionError(); }
+            static android.view.View create(Object s) { throw new AssertionError(); }
+        }""",
+    })
+    files = [extension / (name + ".java") for name in ("SamsungCandidates", "CompletionWords", "PersonalWords", "WordWindow")]
+    for name, body in app.items():
+        package, _, cls = name.rpartition(".")
+        file = Path(work, cls + ".java")
+        file.write_text(f"package {package}; public {body}")
+        files.append(file)
+    local = Path(work, "LocalSuggestions.java")
+    local.write_text((extension / local.name).read_text().replace("useWords() { return false;", "useWords() { return true;"))
+    subprocess.run(["javac", "-classpath", sdk, "-d", work, local, Path(__file__).with_name("SessionChecks.java"), *files], check=True)
+    subprocess.run(["java", "-ea", "-cp", os.pathsep.join([work, sdk]), pkg + ".SessionChecks"], check=True)
+
+
+if "ANDROID_JAR" in os.environ:
+    with TemporaryDirectory() as work:
+        session_test(work, os.environ["ANDROID_JAR"])

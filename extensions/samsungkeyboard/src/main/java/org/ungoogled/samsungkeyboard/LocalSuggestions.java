@@ -114,6 +114,28 @@ public final class LocalSuggestions {
         }
     }
 
+    private static SamsungCandidates barFor(InputMethodService service) {
+        SamsungCandidates bar = row.get();
+        if (bar == null || bar.getContext() != service) {
+            bar = new SamsungCandidates(service);
+            row = new WeakReference<>(bar);
+        }
+        return bar;
+    }
+
+    // Drop all old text and click handlers, keeping the height only in an eligible word session.
+    private static void idle(InputMethodService service) {
+        try {
+            if (useWords() && !unavailable && eligible(service, service.getCurrentInputConnection())) {
+                barFor(service).showIdle();
+                return;
+            }
+        } catch (RuntimeException ignored) {
+            // The input view may already be closing.
+        }
+        hide(service);
+    }
+
     public static void changed(InputMethodService service, int oldStart, int oldEnd, int start, int end) {
         if (owner.get() != service) return;
         if (useMic()) KeyboardMic.stop(service);
@@ -121,7 +143,7 @@ public final class LocalSuggestions {
             generation++;
             last = null;
             undo = null;
-            hide(service);
+            idle(service);
             return;
         }
         schedule(service, oldStart, oldEnd, start);
@@ -146,6 +168,9 @@ public final class LocalSuggestions {
                     display(service, connection, ticket, null, Collections.emptyList(), Collections.emptyList());
                     return;
                 }
+                // Reserve the same row while the dictionaries load as after the first result.
+                SamsungCandidates bar = barFor(service);
+                if (bar.getParent() == null) bar.showIdle();
                 LocaleList hints = service.getCurrentInputEditorInfo().hintLocales;
                 Locale locale = hints != null && !hints.isEmpty() ? hints.get(0) : Locale.getDefault();
                 WordWindow previous = last;
@@ -219,7 +244,7 @@ public final class LocalSuggestions {
                 Toast.makeText(service, german ? "Wortlisten fehlen." : "Word lists unavailable.", Toast.LENGTH_LONG).show();
             });
         } catch (RuntimeException ignored) {
-            MAIN.post(() -> { if (ticket == generation) hide(service); });
+            MAIN.post(() -> { if (ticket == generation) idle(service); });
         }
     }
 
@@ -284,11 +309,7 @@ public final class LocalSuggestions {
 
     private static void display(InputMethodService service, InputConnection connection,
                                 long ticket, WordWindow value, List<String> results, List<String> saved) {
-        SamsungCandidates bar = row.get();
-        if (bar == null || bar.getContext() != service) {
-            bar = new SamsungCandidates(service);
-            row = new WeakReference<>(bar);
-        }
+        SamsungCandidates bar = barFor(service);
         bar.removeAllViews();
         View image = useImages() ? ClipboardImages.create(service) : null;
         View mic = useMic() ? KeyboardMic.create(service) : null;
@@ -319,10 +340,19 @@ public final class LocalSuggestions {
             });
             remaining--;
         }
+        // Never keep a stale completion after a space, punctuation or a word with no match.
+        // These keys only insert on an explicit tap, with the same editor checks as a word.
+        if (bar.getChildCount() == 0 && value != null && useWords() && !unavailable) {
+            for (String mark : new String[]{",", "?", "!"}) {
+                action(bar, mark, service, connection, ticket, value, () -> {
+                    if (connection.finishComposingText()) connection.commitText(mark, 1);
+                });
+            }
+        }
         if (image != null) bar.addTool(image);
         if (mic != null) bar.addTool(mic);
         if (bar.getChildCount() == 0) {
-            hide(service);
+            idle(service);
             return;
         }
         bar.showRow();

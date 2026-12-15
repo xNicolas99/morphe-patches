@@ -1,0 +1,83 @@
+package org.ungoogled.samsungkeyboard;
+
+import android.inputmethodservice.InputMethodService;
+import android.os.Handler;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/** Drive the real session callbacks including the worker queue and the click-time editor guards. */
+public class SessionChecks {
+    private static final InputMethodService service = new InputMethodService();
+    private static final FrameLayout frame = new FrameLayout();
+    private static ExecutorService worker;
+
+    private static void settle() throws Exception {
+        Handler.drain();
+        worker.submit(() -> {}).get(20, TimeUnit.SECONDS);
+        Handler.drain();
+    }
+
+    private static void checkRow(SamsungCandidates row) {
+        var out = new InputMethodService.Insets();
+        LocalSuggestions.insets(out);
+        assert frame.getChildCount() == 1 && row.getParent() == frame && row.isShown();
+        assert row.getChildCount() > 0 && out.contentTopInsets == 452 && out.visibleTopInsets == 452;
+    }
+
+    public static void main(String[] args) throws Exception {
+        Locale.setDefault(Locale.GERMAN);
+        var executor = LocalSuggestions.class.getDeclaredField("WORKER");
+        executor.setAccessible(true);
+        worker = (ExecutorService) executor.get(null);
+        try {
+            frame.height = 1000;
+            service.decor.content = frame;
+            LocalSuggestions.start(service);
+            settle();
+            SamsungCandidates row = (SamsungCandidates) frame.getChildAt(0);
+            checkRow(row);
+            Button comma = (Button) row.getChildAt(0);
+            assert comma.text.equals(",");
+            for (String text : new String[]{"T", "Ta", "Tasta", "Tastatur ", "Tastatur !", "", "zzzzzzzz", null, "Tasta"}) {
+                service.editor.text = text;
+                int cursor = text == null ? 0 : text.length();
+                LocalSuggestions.changed(service, 0, 0, cursor, cursor);
+                settle();
+                checkRow(row);
+                if ("Tasta".equals(text)) {
+                    boolean found = false;
+                    for (int i = 0; i < row.getChildCount(); i++)
+                        found |= ((TextView) row.getChildAt(i)).text.equals("Tastatur");
+                    assert found;
+                }
+                if (text == null) assert !(row.getChildAt(0) instanceof Button);
+            }
+            comma.click.accept(comma);
+            assert service.editor.text.equals("Tasta");
+            LocalSuggestions.changed(service, 5, 5, 0, 5);
+            checkRow(row);
+            assert !(row.getChildAt(0) instanceof Button);
+            service.editor.text = "";
+            LocalSuggestions.changed(service, 0, 5, 0, 0);
+            settle();
+            Button question = (Button) row.getChildAt(1);
+            question.click.accept(question);
+            assert service.editor.text.equals("?");
+            LocalSuggestions.clear(service);
+            settle();
+            assert frame.getChildCount() == 0;
+            service.info.inputType = 0x81; // text password
+            LocalSuggestions.start(service);
+            settle();
+            assert frame.getChildCount() == 0;
+            System.out.println("Stable word, punctuation, selection, stale tap, shutdown and password checks passed");
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+}
