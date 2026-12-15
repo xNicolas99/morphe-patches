@@ -1,6 +1,7 @@
 package org.ungoogled.patches.samsungkeyboard.misc
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
@@ -79,10 +80,79 @@ private fun BytecodePatchContext.allowNightThemePicker() {
         7, 1, 1, Opcode.IF_EQZ, "Lcom/samsung/android/honeyboard/settings/common/CommonSettingsActivity;->finish()V")
 }
 
+private const val FRAGMENT = "Lcom/samsung/android/honeyboard/settings/styleandlayout/theme/KeyboardThemesFragment;"
+private const val PROVIDER = "Lfg/f;"
+private const val RUNTIME = "Lorg/ungoogled/samsungkeyboard/KosmicRuntime;"
+private const val STYLE = "$RUNTIME->style(Ljava/lang/Object;Landroid/content/Context;I)I"
+private const val SETTINGS = "Lorg/ungoogled/samsungkeyboard/KosmicSettings;"
+private const val ATTACH = "$SETTINGS->attach(Landroid/view/View;)V"
+private const val REFRESH = "$PROVIDER->access\$updateThemeContext(Lfg/f;IZ)V"
+
+private fun BytecodePatchContext.enableDesignControls() {
+    fun method(id: String) = classDefByOrNull(id.substringBefore("->"))?.methods?.singleOrNull { it.key() == id }
+    checked("080", "Erweiterung für die Designauswahl fehlt") {
+        if (method(ATTACH)?.isStatic != true || method(STYLE)?.isStatic != true)
+            fail("080", "Design-Erweiterung fehlt. Quelle aktualisieren.")
+    }
+    checked("081", "Designliste nicht lesbar") {
+        val page = method("$FRAGMENT->onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;")
+            ?: fail("081", "Theme-Seite fehlt. $ORIGINAL")
+        val code = page.instructions()
+        val list = code.getOrNull(21) as? TwoRegisterInstruction
+        if (page.implementation?.registerCount != 5 || code.size != 44 ||
+            code[21].opcode != Opcode.IGET_OBJECT || list?.registerA != 2 || list.registerB != 2 ||
+            (list as? ReferenceInstruction)?.reference.toString() !=
+                "Lcom/samsung/android/honeyboard/settings/databinding/SettingsKeyboardThemesLayoutBinding;->androidList:Landroidx/recyclerview/widget/RecyclerView;" ||
+            code[22].opcode != Opcode.IPUT_OBJECT || code[23].call() != "Landroidx/fragment/app/Fragment;->getContext()Landroid/content/Context;")
+            fail("081", "Die Liste in der Theme-Seite weicht ab. $ORIGINAL")
+        val edit = mutable(page)
+        edit.addInstructions(23, "invoke-static {v2}, $ATTACH")
+        if (edit.instructions()[23].call() != ATTACH) fail("082", "Einfügen der Designliste fehlgeschlagen.")
+    }
+    checked("083", "Start der Tastaturfarben weicht ab") {
+        val make = method("$PROVIDER->f()Landroid/content/Context;") ?: fail("083", "Theme-Kontext fehlt. $ORIGINAL")
+        val code = make.instructions()
+        if (make.implementation?.registerCount != 3 || code.size != 12 || code[4].call() != "$PROVIDER->d(I)I" ||
+            (code[6] as? ReferenceInstruction)?.reference.toString() != "$PROVIDER->currentThemeStyle:I" ||
+            (code[8] as? ReferenceInstruction)?.reference.toString() != "$PROVIDER->appContext:Landroid/content/Context;" ||
+            (code[9] as? ReferenceInstruction)?.reference.toString() != "$PROVIDER->currentThemeStyle:I" ||
+            code[10].argumentRegisters() != listOf(0, 1, 2) ||
+            code[10].call() != "Lfg/b;-><init>(Landroid/content/Context;I)V")
+            fail("083", "Aufbau des Theme-Kontexts weicht ab. $ORIGINAL")
+        // Keep the Samsung base ID on the provider. Only pass the derived style to the wrapper.
+        val edit = mutable(make)
+        edit.removeInstructions(8, 2)
+        edit.addInstructions(7, """
+            iget-object v1, v2, $PROVIDER->appContext:Landroid/content/Context;
+            invoke-static {v2, v1, v0}, $STYLE
+            move-result v2
+        """.trimIndent())
+    }
+    checked("084", "Aktualisierung der Tastaturfarben weicht ab") {
+        val apply = method("$PROVIDER->h(Landroid/content/Context;I)V") ?: fail("084", "Theme-Wechsel fehlt. $ORIGINAL")
+        val code = apply.instructions()
+        if (apply.isStatic || apply.implementation?.registerCount != 4 || code.size != 10 ||
+            code[0].call() != "Landroid/content/Context;->getTheme()Landroid/content/res/Resources\$Theme;" ||
+            code[7].call() != "Landroid/content/res/Resources\$Theme;->applyStyle(IZ)V" ||
+            code[7].argumentRegisters() != listOf(2, 3, 0))
+            fail("084", "Theme-Wechsel weicht ab. $ORIGINAL")
+        mutable(apply).addInstructions(0, "invoke-static {v1, v2, v3}, $STYLE\nmove-result v3")
+    }
+    checked("085", "Aktualisierung der offenen Tastatur fehlt") {
+        val callback = method(REFRESH)
+        val bridge = mutableClassDefBy(RUNTIME).methods.singleOrNull { it.key() == "$RUNTIME->refresh(Ljava/lang/Object;IZ)V" }
+        if (bridge == null || !bridge.isStatic || callback?.isStatic != true || callback.accessFlags and 1 == 0 ||
+            callback.instructions().firstOrNull()?.call() != "$PROVIDER->i(IZ)V")
+            fail("085", "Theme-Benachrichtigung weicht ab. $ORIGINAL")
+        bridge.addInstructions(0, "check-cast p0, $PROVIDER\ninvoke-static {p0, p1, p2}, $REFRESH")
+        if (bridge.instructions().count { it.call() == REFRESH } != 1) fail("086", "Theme-Benachrichtigung konnte nicht bestätigt werden.")
+    }
+}
+
 @Suppress("unused")
 val kosmicShimmerPatch = bytecodePatch(
     name = "Kosmic Shimmer",
-    description = "Purple keys with individual press feedback in Dark and Solid dark. Choose themes with Android Dark mode on. Build 594075400 only.",
+    description = "Change design, glow and duration directly under Samsung Keyboard → Theme. Morphe sets the initial values. Build 594075400 only.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
@@ -90,7 +160,7 @@ val kosmicShimmerPatch = bytecodePatch(
 
     val design = intOption(
         key = "kosmicDesign", title = "Design", default = 1, required = true,
-        description = "Dark Mode kann anbleiben. Unter „Theme“ die Variante „Dunkel“ oder „Ganz dunkel“ wählen.",
+        description = "Startwert. Später in der Tastatur unter Theme → Tastendesign ändern. Dark Mode kann anbleiben.",
         values = mapOf("Kosmic Shimmer" to 1, "Deep Purple" to 2, "Klare Nacht" to 3),
     )
     val light = intOption(
@@ -144,6 +214,53 @@ val kosmicShimmerPatch = bytecodePatch(
                     }
                 }
             }
+            // Inherit the two original dark styles. Only override their key palette.
+            // Keep real color references because Samsung uses TypedValue.resourceId.
+            checked("070", "Farbvarianten konnten nicht angelegt werden") {
+                val choices = (1..3).flatMap { d -> (1..3).flatMap { l -> (1..3).map { e ->
+                    KosmicPalette(KosmicPalette.encode(d, l, e, 140))
+                } } }
+                val palettes = choices.associateWith { it.colors() }
+                val tones = palettes.values.flatMap { it.values }.distinct().associateWith {
+                    "kosmic_tone_" + Integer.toHexString(it)
+                }
+                document("res/values/colors.xml").use { xml ->
+                    for ((argb, name) in tones) {
+                        xml.documentElement.appendChild(xml.createElement("color").apply {
+                            setAttribute("name", name)
+                            textContent = String.format(Locale.ROOT, "#%08x", argb)
+                        })
+                    }
+                }
+                document("res/values/styles.xml").use { xml ->
+                    val nodes = xml.getElementsByTagName("style")
+                    val styles = (0 until nodes.length).map { nodes.item(it) as Element }
+                    for (base in listOf("keyboard_dark_theme", "keyboard_dark_solid_theme")) {
+                        val original = styles.singleOrNull { it.getAttribute("name") == base }
+                            ?: fail("071", "Basisdesign $base fehlt oder ist doppelt. $ORIGINAL")
+                        val items = original.getElementsByTagName("item")
+                        val refs = (0 until items.length).map { items.item(it) as Element }.associate {
+                            it.getAttribute("name") to it.textContent.trim().removePrefix("@color/")
+                        }.filterValues { it in palette }
+                        if (refs.size < 30 || !refs.keys.containsAll(listOf("keyboard_background", "text_key_background",
+                                "text_key_background_pressed", "text_key_main_label", "text_key_main_label_pressed")))
+                            fail("072", "$base hat nur " + refs.size + " passende Farbverweise. $ORIGINAL")
+                        for ((choice, colors) in palettes) {
+                            val layer = xml.createElement("style").apply {
+                                setAttribute("name", choice.styleName(base))
+                                setAttribute("parent", "@style/$base")
+                            }
+                            for ((attr, color) in refs) {
+                                layer.appendChild(xml.createElement("item").apply {
+                                    setAttribute("name", attr)
+                                    textContent = "@color/" + tones.getValue(colors.getValue(color))
+                                })
+                            }
+                            xml.documentElement.appendChild(layer)
+                        }
+                    }
+                }
+            }
         }
     })
     execute {
@@ -167,6 +284,7 @@ val kosmicShimmerPatch = bytecodePatch(
             method
         }
         allowNightThemePicker()
+        enableDesignControls()
         checked("040", "Erweiterung nicht lesbar") {
             val helper = mutableClassDefBy(KOSMIC)
             if (helper.methods.none { it.key() == APPLY && it.isStatic })
@@ -182,6 +300,6 @@ val kosmicShimmerPatch = bytecodePatch(
             if (method.instructions().getOrNull(40)?.call() != APPLY)
                 fail("051", "Prüfung der geänderten Tastenzeichnung fehlgeschlagen. $ORIGINAL")
         }
-        Logger.getLogger("SamsungKeyboard").info("Kosmic Shimmer: dark-mode theme picker enabled, design=${design.value}, light=${light.value}, mode=${mode.value}, rim=${duration.value} ms")
+        Logger.getLogger("SamsungKeyboard").info("Kosmic Shimmer: in-keyboard theme controls enabled, design=${design.value}, light=${light.value}, mode=${mode.value}, rim=${duration.value} ms")
     }
 }

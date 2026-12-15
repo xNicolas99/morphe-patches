@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.18 (15. Dezember 2026)
+
+- **Samsung-Tastatur → Theme → Tastendesign** bietet bei aktivem Kosmic Shimmer drei Designs, drei Leuchtfarben, den Effekt und die Leuchtdauer. Die kleine Tastenreihe zeigt das Ergebnis, ohne Text einzugeben.
+- Die Tastatur speichert die Auswahl lokal. Nach dem einmaligen Update lassen sich die Farben jederzeit ändern. Die Optionen in Morphe dienen als Startwerte und können auf der Theme-Seite wiederhergestellt werden.
+- Die neuen [Fehlercodes](HONEYBOARD_ERRORS.md) unterscheiden Probleme bei den Farbvarianten, dem Einfügen der Bedienelemente und dem Aktualisieren der Tastatur.
+
 ## 2.11.0-dev.17 (15. Dezember 2026)
 
 - Mit **Kosmic Shimmer** lässt sich das Tastatur-Theme bei eingeschaltetem Android-Dark-Mode auswählen. Der Hinweis zum Ausschalten des Dark Mode entfällt. Die Seite schließt sich beim Fokuswechsel nicht mehr wegen des Dark Mode.
