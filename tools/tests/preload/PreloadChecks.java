@@ -107,6 +107,21 @@ public class PreloadChecks {
         Files.writeString(downloaded.resolve("es/config.xml"), "existing");
         Files.writeString(Files.createDirectory(downloaded.resolve("en_us_tf")).resolve("other"), "existing");
         assert GermanPreload.stage(parent, multi, downloaded.toFile()) == null;
+        var trio = GermanPreload.stage(parent, name -> Files.newInputStream(work.resolve("trio-assets").resolve(name)));
+        assert trio.list().length == 3;
+        String pathTrio = GermanPreload.supply(trio);
+        assert GermanPreload.locale(pathTrio, "ko", "ko").equals("ko");
+        assert GermanPreload.locale(pathTrio, "en_us_tf", "en_us_tf").equals("en_us");
+        assert GermanPreload.locale(pathTrio, "de_tf", "de_tf").equals("de");
+        for (String folder : new String[]{"ko", "de_tf", "en_us_tf"}) {
+            Path original = work.resolve(folder.equals("de_tf") ? "copy" : "firmware").resolve(folder);
+            try (var files = Files.walk(original)) {
+                for (Path file : files.filter(Files::isRegularFile).toList()) {
+                    assert Files.mismatch(file, trio.toPath().resolve(folder).resolve(original.relativize(file))) == -1;
+                }
+            }
+        }
+        System.out.println("Korean, German and US English models staged byte for byte");
         System.out.println("Multi-language staging, region lookup and per-language download precedence passed");
         System.out.println("TF model parts and nested metadata preserved. Locale mapping restricted to staged de_tf.");
     }

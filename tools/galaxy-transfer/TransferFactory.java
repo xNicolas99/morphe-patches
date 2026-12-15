@@ -7,7 +7,7 @@ import android.app.Application;
  * application in its original processes, but never initialize it in the launcher. */
 public final class TransferFactory extends AppComponentFactory {
     static final String COPY = "org.ungoogled.galaxytest";
-    static final String VERSION = "2.1";
+    static final String VERSION = "2.2";
 
     static boolean reportOnly(String process) {
         return (COPY + ":report").equals(process);

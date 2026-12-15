@@ -174,6 +174,8 @@ public final class TransferActivity extends Activity {
         summary.setText(!fits ? "Bitte höchstens 16 Pakete und 128 MiB auswählen." :
                 chosen.isEmpty() ? "Wähle mindestens eine Sprache aus." :
                 chosen.size() + " ausgewählt   ·   " + size(bytes) + " vor dem Packen");
+        if (chosen.contains("ko") && fits)
+            summary.append("\nMit Koreanisch brauchst du Morphe-Patches ab dev.10.");
         save.setEnabled(!writing && !chosen.isEmpty() && fits);
     }
 
@@ -300,7 +302,7 @@ public final class TransferActivity extends Activity {
                 alternate.setEnabled(true);
                 status.setText(saved ? "ZIP gespeichert" : "Speichern fehlgeschlagen");
                 summary.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
-                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi in Morphe ab dev.9 unter „Import Samsung language packs“ auswählen.");
+                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi in Morphe ab dev.10 unter „Import Samsung language packs“ auswählen.");
             });
         });
     }
