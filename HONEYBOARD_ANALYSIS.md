@@ -1,6 +1,6 @@
 # Samsung Keyboard auf HyperOS
 
-**Stand** 2.11.0-dev.10 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
+**Stand** 2.11.0-dev.11 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
 
 ## Was bisher passierte
 
@@ -38,7 +38,11 @@ Codepfade beziehen sich auf die [Keyboard-Patches](patches/src/main/kotlin/org/u
 
 Fehlen nachweislich Daten, beginnt die Untersuchung beim Download. Bei vollständigen Daten ohne passenden Katalogeintrag ist die Registrierung zu prüfen. Sind Katalog und Daten vorhanden, bleiben Initialisierung, JNI und Sprachwahl. Wenn die Engine nachweisbar Kandidaten liefert und sie fehlen, ist die Anzeige gesondert zu prüfen. In der vorliegenden Umgebung lässt sich keine dieser Zustandsdiagnosen dem Xiaomi zuordnen.
 
-## Experimenteller lokaler Import in dev.10
+## Experimenteller lokaler Import in dev.11
+
+Die [gemeinsame Prüfung](patches/src/main/java/org/ungoogled/honeyboardexport/LanguagePackPolicy.java) liest die benachbarten Felder `languageCode` und `countryCode` aus `raw/language` des Eingabepakets. Für Build 594075400 enthält diese Ressource 751 eindeutige Kennungen. Diese Anzahl beschreibt den Katalog. Verfügbarkeit eines Downloads, Modellformat und Unterstützung durch die native Engine sind getrennte Fragen. Die Galaxy-Testkopie prüft nur passende Ordner in ihrem eigenen SwiftKey-Verzeichnis und den sechs Werksorten. Die ZIP liefert keine zusätzlichen Suchorte. Der Morphe-Import ermittelt den Katalog unabhängig aus der gewählten Original-APK.
+
+Die Strukturprüfung erkennt bisher unterstützte flache Pakete, Modelle mit Punktdatei und Metadaten, nummerierte Modellteile und die Variante mit einer .vf-Datei anhand der vorhandenen Dateien. Eine .vf-Datei allein genügt nicht. Der Import verlangt die übrigen Modellteile einschließlich zweier .lm-Dateien und vollständiger Konfiguration. Die Ordnerstruktur der Emoji-Suche und die Begrenzung auf eine weitere Ebene bleiben unverändert. Ein Paket mit neuem Kürzel und bekanntem Aufbau braucht keine eigene Regel.
 
 Die geprüfte APK ruft in `o50.u.update()` zuerst den Werksdaten-Scan `S()` und dann die Downloadsuche `Q()` auf. In `S()` wird die Wurzel von `to.b.g()` vor dem Aufbau von `File` gelesen. An dieser Stelle übergibt [GermanPreloadPatch](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/GermanPreloadPatch.kt) das lokale Verzeichnis. Die Verzeichnisnamen und die Versionsangabe aus `config.xml` verarbeitet weiter Samsung über `U`, `Y` und `o50.p.c`. Die Kennzeichnung als verfügbar und die Initialisierung von Fluency bleiben beim Original. Store-Anfragen, deren Signaturprüfung und automatische Versionsprüfungen laufen unverändert. Auch nach erfolgreichem Einlesen kann eine Online-Prüfung 1004 melden.
 

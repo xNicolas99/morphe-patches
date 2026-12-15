@@ -4,6 +4,10 @@
 
 **46 Befunde** ergeben sich aus 14 zu Honeyboard und SBoard, fünf zur Zwischenablage, drei zur Spracheingabe, zehn zu Samsung-Komponenten, sieben zu weiteren Apps und sieben zum Build. 35 sind bestätigt, drei wahrscheinlich und acht unbestätigt. 19 haben hohen, 23 mittleren und vier niedrigen Schweregrad. Der Status beschreibt die Beweislage vor der Änderung. Maßnahme und verbleibende Prüfungen stehen in der letzten Spalte.
 
+## Sprachkennungen und Formatregeln in dev.11
+
+Die bisherigen Listen ließen auf beiden Geräten nur 44 Kennungen durch. Außerdem war die Prüfung der Variante mit .vf an `ko` gebunden. Sprachpakete 2.3 und dev.11 leiten zulässige Sprachkennungen aus dem Katalog der jeweiligen APK ab und verwenden eine gemeinsame Formatprüfung. Damit werden Änderungen an der Sprachliste und Änderungen an einem tatsächlichen Modellformat getrennt behandelt.
+
 ## Koreanischer Werksordner in Sprachpakete 2.1
 
 Die Fehlermeldung im Galaxy-Exporter ließ sich mit der beobachteten Verteilung von Dateitypen und Größen reproduzieren. Je nach Sortierung löst entweder die erste unzulässige Datei oder der Unterordner die Ablehnung aus. Die [Formatprüfung](tools/galaxy-export/Factory.java) und der [Importer](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/GermanModelFiles.kt) erlauben die zusätzliche `.vf` ausschließlich unmittelbar in `ko`. Unterordner mit unbekannter Funktion bleiben gesperrt.
@@ -14,7 +18,7 @@ Der gemeldete Abbruch in `GermanPreloadPatch.kt:30` in dev.8 liegt in der Prüfu
 
 ## Nachtrag zum Sprachmodell vom 15. Dezember 2026
 
-Ein Galaxy mit der separaten Testkopie der APK 594075400 bestätigte im DE-Sprachtest 1.6 die Struktur von `de_tf`. Die zwei Punktdateien wurden zuvor durch die Namensprüfung abgelehnt. Die [Analyse des Imports](HONEYBOARD_ANALYSIS.md#experimenteller-lokaler-import-in-dev10) trennt diesen lokalen Fehler von der ungeklärten Samsung-Antwort 1004. Die native deutsche Vorhersage auf dem Zielgerät bleibt offen.
+Ein Galaxy mit der separaten Testkopie der APK 594075400 bestätigte im DE-Sprachtest 1.6 die Struktur von `de_tf`. Die zwei Punktdateien wurden zuvor durch die Namensprüfung abgelehnt. Die [Analyse des Imports](HONEYBOARD_ANALYSIS.md#experimenteller-lokaler-import-in-dev11) trennt diesen lokalen Fehler von der ungeklärten Samsung-Antwort 1004. Die native deutsche Vorhersage auf dem Zielgerät bleibt offen.
 
 ## Gerätediagnose zu dev.3
 

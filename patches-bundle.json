@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T09:25:54",
-  "description": "Galaxy language pack import for Samsung Keyboard 5.9.40.75, build 594075400 (134890556 bytes). Experimental support for Korean .vf packs. No models included.",
-  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.10/patches-2.11.0-dev.10.mpp",
-  "version": "2.11.0-dev.10",
+  "created_at": "2026-12-15T09:38:33",
+  "description": "Batch import of private SwiftKey packs using the language catalog in Samsung Keyboard 5.9.40.75, build 594075400. No models included.",
+  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.11/patches-2.11.0-dev.11.mpp",
+  "version": "2.11.0-dev.11",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY="
 }
