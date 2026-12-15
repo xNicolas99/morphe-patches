@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.6",
+  "version": "2.11.0-dev.7",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -7833,6 +7833,94 @@
         }
       ],
       "options": []
+    },
+    {
+      "name": "Import German Samsung model",
+      "description": "Experimental, build 594075400 only. Embeds your own Galaxy factory model in the private APK. No model included. Samsung engine support unverified.",
+      "default": false,
+      "category": null,
+      "dependencies": [
+        "BytecodePatch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.samsung.android.honeyboard",
+          "name": "Samsung Keyboard",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#3E91FF",
+          "signatures": null,
+          "targets": [
+            {
+              "version": "5.9.40.75",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 33,
+              "description": null
+            },
+            {
+              "version": "5.9.40.48",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.12",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.11",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.6",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.97",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.95",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.90",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "germanModel",
+          "title": "German factory model ZIP",
+          "description": "Choose the private Honeyboard-DE.zip exported from your own Galaxy. Never share the output APK.",
+          "required": true,
+          "type": "kotlin.String",
+          "default": null,
+          "values": null
+        }
+      ]
     },
     {
       "name": "Import MIUI backup",

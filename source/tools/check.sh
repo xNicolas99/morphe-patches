@@ -24,6 +24,7 @@ for group in clipboard languages samsung voice; do
     python3 -B -m unittest discover -s "tools/tests/$group" -v
 done
 tools/tests/sboard/run.sh
+bash tools/tests/preload/run.sh
 java -cp "${lib[0]}/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-reflect -no-stdlib -jvm-target 17 \
     -classpath "$MORPHE_JAR" -d "$tmp" patches/src/main/kotlin/org/ungoogled/patches/shared/Png.kt tools/tests/png/PngChecks.kt
 java -cp "$tmp:$MORPHE_JAR" org.ungoogled.patches.shared.PngChecksKt

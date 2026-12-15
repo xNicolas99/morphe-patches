@@ -106,7 +106,8 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
         }
     }
     val clear = "invoke-static/range { p0 .. p0 }, $LOCAL->clear($IME)V"
-    hook("onStartInput", listOf("Landroid/view/inputmethod/EditorInfo;", "Z"), clear)
+    hook("onStartInput", listOf("Landroid/view/inputmethod/EditorInfo;", "Z"),
+        "invoke-static/range { p0 .. p2 }, $LOCAL->begin(${IME}Landroid/view/inputmethod/EditorInfo;Z)V")
     hook("onStartInputView", listOf("Landroid/view/inputmethod/EditorInfo;", "Z"),
         "invoke-static/range { p0 .. p0 }, $LOCAL->start($IME)V")
     hook("onFinishInputView", listOf("Z"), clear)

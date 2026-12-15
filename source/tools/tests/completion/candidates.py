@@ -86,10 +86,11 @@ stubs = {
         class ViewGroup extends View {
             final java.util.List<View> children=new java.util.ArrayList<>();
             public static class LayoutParams { public static final int MATCH_PARENT=-1, WRAP_CONTENT=-2; }
+            public int removals;
             public int getChildCount() { return children.size(); }
             public View getChildAt(int i) { return children.get(i); }
             public void addView(View v, Object params) { assert v.parent==null; children.add(v); v.parent=this; }
-            public void removeView(View v) { assert children.remove(v); v.parent=null; }
+            public void removeView(View v) { assert children.remove(v); removals++; v.parent=null; }
             public void removeAllViews() { while (!children.isEmpty()) removeView(children.get(0)); }
         }""",
     "android.widget.LinearLayout": """
@@ -240,7 +241,8 @@ def session_test(work, sdk):
             public final android.view.inputmethod.EditorInfo info = new android.view.inputmethod.EditorInfo();
             public final android.view.inputmethod.InputConnection editor = new android.view.inputmethod.InputConnection();
             public android.view.inputmethod.EditorInfo getCurrentInputEditorInfo() { return info; }
-            public android.view.inputmethod.InputConnection getCurrentInputConnection() { return editor; }
+            public boolean disconnected;
+            public android.view.inputmethod.InputConnection getCurrentInputConnection() { return disconnected ? null : editor; }
             public android.content.res.AssetManager getAssets() { return new android.content.res.AssetManager(); }
             public java.io.File getNoBackupFilesDir() { throw new AssertionError(); }
         """)
@@ -277,6 +279,7 @@ def session_test(work, sdk):
             public Handler(Looper loop) {}
             public void post(Runnable r) { tasks.add(r); }
             public void postDelayed(Runnable r,int delay) { post(r); }
+            public static void drainOne() { tasks.remove().run(); }
             public static void drain() { for(Runnable r; (r=tasks.poll())!=null;) r.run(); }
         }""",
         "android.os.Looper": """class Looper {

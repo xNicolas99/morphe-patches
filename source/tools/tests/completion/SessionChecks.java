@@ -38,6 +38,9 @@ public class SessionChecks {
             frame.height = 1000;
             service.decor.content = frame;
             LocalSuggestions.start(service);
+            LocalSuggestions.changed(service, 0, 0, 0, 0);
+            Handler.drainOne();
+            assert frame.getChildCount() == 1;
             settle();
             SamsungCandidates row = (SamsungCandidates) frame.getChildAt(0);
             checkRow(row);
@@ -68,6 +71,29 @@ public class SessionChecks {
             Button question = (Button) row.getChildAt(1);
             question.click.accept(question);
             assert service.editor.text.equals("?");
+            // Exercise the intermediate layout between callbacks, including a temporarily missing editor.
+            for (int i = 0; i < 80; i++) {
+                service.editor.text = i % 2 == 0 ? "Tasta" : "Tastatur ";
+                LocalSuggestions.changed(service, 0, 0, 5, 5);
+                LocalSuggestions.begin(service, service.info, true);
+                checkRow(row);
+                assert !(row.getChildAt(0) instanceof Button);
+                LocalSuggestions.start(service);
+                checkRow(row);
+                service.disconnected = i % 3 == 0;
+                settle();
+                checkRow(row);
+                assert frame.removals == 0;
+                if (service.disconnected) assert !(row.getChildAt(0) instanceof Button);
+                service.disconnected = false;
+            }
+            LocalSuggestions.begin(service, service.info, true);
+            service.info.inputType = 0x81;
+            LocalSuggestions.begin(service, service.info, true);
+            assert frame.getChildCount() == 0;
+            service.info.inputType = 1;
+            LocalSuggestions.start(service);
+            settle();
             LocalSuggestions.clear(service);
             settle();
             assert frame.getChildCount() == 0;
@@ -75,7 +101,7 @@ public class SessionChecks {
             LocalSuggestions.start(service);
             settle();
             assert frame.getChildCount() == 0;
-            System.out.println("Stable word, punctuation, selection, stale tap, shutdown and password checks passed");
+            System.out.println("Stable words, 80 restart cycles, null connections, stale taps, shutdown and password checks passed");
         } finally {
             worker.shutdownNow();
         }

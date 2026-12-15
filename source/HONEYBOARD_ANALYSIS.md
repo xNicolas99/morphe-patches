@@ -1,6 +1,6 @@
 # Samsung Keyboard auf HyperOS
 
-**Stand** 2.11.0-dev.6 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
+**Stand** 2.11.0-dev.7 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
 
 ## Was bisher passierte
 
@@ -37,6 +37,12 @@ Codepfade beziehen sich auf die [Keyboard-Patches](patches/src/main/kotlin/org/u
 | 10. Lernen | `Always incognito` verändert den Inkognitotest. `No contacts access` kann Namensvorschläge beeinflussen. Nur die persönliche Zusatzliste speichert bewusst ausgewählte Wörter. | Nur mit einem künstlichen Wort testen. Wiederholungen, Neustart und Inkognito getrennt vergleichen. |
 
 Fehlen nachweislich Daten, beginnt die Untersuchung beim Download. Bei vollständigen Daten ohne passenden Katalogeintrag ist die Registrierung zu prüfen. Sind Katalog und Daten vorhanden, bleiben Initialisierung, JNI und Sprachwahl. Wenn die Engine nachweisbar Kandidaten liefert und sie fehlen, ist die Anzeige gesondert zu prüfen. In der vorliegenden Umgebung lässt sich keine dieser Zustandsdiagnosen dem Xiaomi zuordnen.
+
+## Experimenteller lokaler Import in dev.7
+
+Die geprüfte APK ruft in `o50.u.update()` zuerst den Werksdaten-Scan `S()` und dann die Downloadsuche `Q()` auf. In `S()` wird die Wurzel von `to.b.g()` vor dem Aufbau von `File` gelesen. Nur hier setzt [GermanPreloadPatch](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/GermanPreloadPatch.kt) an. Die Verzeichnisnamen und die Versionsangabe aus `config.xml` verarbeitet weiter Samsung über `U`, `Y` und `o50.p.c`. Die Kennzeichnung als verfügbar und die Initialisierung von Fluency bleiben beim Original. Store-Anfragen, deren Signaturprüfung und automatische Versionsprüfungen laufen unverändert. Auch nach erfolgreichem Einlesen kann eine Online-Prüfung 1004 melden.
+
+Die Option erfordert eine lokal ausgewählte ZIP mit einem flachen Ordner `de` aus den vorinstallierten Sprachdaten. Die Werksdaten müssen vom eigenen vertrauenswürdigen Gerät stammen. Der Strukturtest authentifiziert weder den Urheber noch die Sprache. Er kann die Annahme durch Fluency nicht vorhersagen. Der Import prüft Pfade, Größe, Dateitypen, Konfiguration und CRC. Die einzelnen Dateien werden unter nummerierten Namen und mit SHA-256 im privaten APK-Build abgelegt. Die Tastatur legt sie unter `noBackupFilesDir` ab und übergibt das Verzeichnis nach dem vollständigen Schreiben. Vorhandene Systemverzeichnisse und private DE-Downloads haben Vorrang. Ein älterer vorbereiteter Bestand kann bei einem Modellwechsel bis zur Deinstallation Speicher belegen. Ohne aktivierten Patch gibt es keinen Aufruf dieser Erweiterung.
 
 ## Fehler 1004 und regulärer Download
 

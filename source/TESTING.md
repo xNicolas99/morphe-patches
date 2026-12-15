@@ -1,6 +1,14 @@
-# Tests der Vorschau 2.11.0-dev.6
+# Tests der Vorschau 2.11.0-dev.7
 
 Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signatur eines Testprofils wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Restart und deutsches Werksmodell in dev.7
+
+**Erneutes Starten der Texteingabe.** [SessionChecks](tools/tests/completion/SessionChecks.java) simuliert mit echten Wortlisten, dass eine Textauswahl bereits vor der ersten Wortabfrage gemeldet wird. Bei 80 aufeinanderfolgenden Neustarts mit zeitweise fehlender Textverbindung bleibt die Zeile im selben Container und die obere Grenze bei 452 statt 500 Testpixeln. Die Prüfung umfasst die Zwischenzustände vor und nach dem Start der Eingabeansicht. Ein Passwortfeld oder das Schließen der Tastatur entfernt die Zeile. Die Android-Ansichten sind simuliert. Auf HyperOS in einem leeren Chatentwurf schnell „Tasta“, Leerzeichen, Korrektur und Zurücklöschen wiederholen. Auf die Höhe des Chatverlaufs und die Zeile über den Symbolen achten. **Prefer Samsung suggestion bar** zunächst ausschalten.
+
+**Werksmodell.** [Tests des Imports](tools/tests/preload/run.sh) verwenden ausschließlich künstliche Binärdaten. Verzeichnis, Werksarchiv und ADB-Werkzeug lieferten denselben Inhalt. Falsche Sprache im Ordnernamen, Pfadwechsel, nutzerbezogene Daten, reine Wortlisten, doppelte Namen, zu kleine oder beschädigte Dateien und ungültige Konfigurationen wurden verworfen. Die vorbereitete Kopie wurde nach korrekter SHA-256-Prüfung erneut verwendet. Die eigenständige Android-App ließ sich mit API 36 kompilieren und mit APK-Signaturschema v2 und v3 verifizieren. Das Manifest fordert keine Berechtigungen an.
+
+**Originaldatei 594075400.** Mit Patcher 2.9.1-dev.10 wurden drei Profile geprüft. Das Zwölferprofil aus dev.6 wurde erneut gepatcht und lokal signiert. Bei den zwei weiteren Profilen war der Import aktiv, einmal zusätzlich zu diesen zwölf Patches und einmal nur mit Paketumbenennung, Datenschutz, Nicht-One-UI-Unterstützung und entfernter Internetberechtigung. Die extrahierten Testdateien stimmten bytegenau mit dem Export überein. Ohne ausgewählten Import fehlten diese Assets. Ein fehlender Wert für `germanModel` und die versehentliche Auswahl der vollständigen Tastatur-APK führten erwartungsgemäß zum Abbruch. Die DEX-Prüfung kontrolliert die Register des Eingabeneustarts und des optionalen Aufrufs in der Sprachsuche. [Anleitung für den noch ausstehenden Gerätetest](tools/galaxy-export/README.md). Kein echtes deutsches Samsung-Modell, keine Ausführung der nativen Engine.
 
 ## Eingabe und Darstellung
 
@@ -71,7 +79,7 @@ Der zusätzliche Negativtest aus Minimalprofil, Always incognito und Personal lo
 
 Alle zwölf Ergebnisse bestanden die Prüfung von ZIP, Paketname, Internetberechtigung, einmaliger Mikrofondeklaration, optionalen Wortlisten und DEX-Hooks. Schon die Original-APK fordert Mikrofonzugriff an. Die 46 nativen Bibliotheken blieben jeweils bytegleich. Beim signierten Viererprofil und beim Original waren alle unkomprimierten Bibliotheken im ZIP auf 16 KiB ausgerichtet. Die ELF-Segmente haben eine Ausrichtung von mindestens 16 KiB. Ein erfolgreicher Start auf einem Gerät mit 16-KiB-Speicherseiten bleibt zu prüfen.
 
-### Wiederholung mit dev.6
+### Wiederholung mit dev.7
 
 Beispiel für die lokale Wiederholung mit einer eigenen APK und einer separat geprüften MPP. Die temporären Testdateien gehören außerhalb des Repositories. Für jede Option `-O` hinter dem zugehörigen Patchnamen angeben.
 
@@ -88,7 +96,7 @@ java -cp "$work:build/deps/desktop119.jar" Build594075400 "$work/test.apk" priva
 java -cp "$work:build/deps/desktop119.jar" KeyboardHooks "$work/test.apk" useWords useImages useMic usePersonal useAuto
 ```
 
-[Build594075400.java](tools/tests/completion/Build594075400.java) ist speziell für diesen Build. Für die Layout-Option zusätzlich `layout` übergeben und bei aktiviertem Emoji-17-Patch `emoji` ergänzen. [Der JVM-Test](tools/tests/completion/candidates.py) simuliert freie und belegte Ansichten, einen zu schmalen Bereich und das Schließen während des Wechsels.
+[Build594075400.java](tools/tests/completion/Build594075400.java) ist speziell für diesen Build. Für die Layout-Option zusätzlich `layout` übergeben und für den privaten DE-Import zusätzlich `preload` und bei aktiviertem Emoji-17-Patch `emoji` ergänzen. [Der JVM-Test](tools/tests/completion/candidates.py) simuliert freie und belegte Ansichten, einen zu schmalen Bereich und das Schließen während des Wechsels.
 
 ## Reproduzierbarer Build
 
@@ -97,11 +105,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797294300
+export SOURCE_DATE_EPOCH=1797312600
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.6.mpp build/check2/patches-2.11.0-dev.6.mpp
+cmp build/portable/patches-2.11.0-dev.7.mpp build/check2/patches-2.11.0-dev.7.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -125,8 +133,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.694.115 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.694.259 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
-| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 277 öffentliche Patches für 89 Pakete. 37 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 918 Objekten und 833 Kanten ohne Zyklen. |
+| Vorschau | Die unsignierte MPP umfasst 12.716.566 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.716.710 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 278 öffentliche Patches für 89 Pakete. 38 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 920 Objekten und 834 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Keyboard-Kompilation gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
 | Zwischenablage | Simulierte Zugriffe inklusive erneuter Registrierung, Providerfehler, MIME-Typ, HTML, UID und vertraulicher Clips bestanden. Testdoubles für Bildfreigabe, fehlende Rechte, manipulierte MIME-Angaben, Clipwechsel, falsche Zielverbindung und abgelehntes Einfügen. Keine echte Screenshot- oder URI-Freigabe. |
@@ -134,8 +142,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 
 ```text
 090eb14f17b540e8af107da6538fbcbd13ad2bdfd1eb819a93af7619e8b49d29  patches-2.10.4.mpp
-6a77b1a0848f5b882ae7f3d81d239eb4f7a581fec6c801aa864587aa598fa187  patches-2.11.0-dev.6.mpp (vor der Signatur)
-833667be0930e69ae097f703acf4fb224811691a3f5d95a6fb2870174a598847  patches-2.11.0-dev.6.mpp (signiert)
+6bc3bc43882e962de77bf762262f9e2e76c7e92aed60ccea5010783b721f0868  patches-2.11.0-dev.7.mpp (vor der Signatur)
+ab1770be52a8c5743ba0067ae534a31464969a90785477e432702daf444b9886  patches-2.11.0-dev.7.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
@@ -155,12 +163,12 @@ Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Mor
 | SBoard | Build SBoard, beide Namensänderungen, lokale Ergänzung, alle vier Extras, Diktat und Internetentzug | Bestanden, `org.ungoogled.sboard` hat Vorrang |
 | Nur Non-One-UI | Keine Samsung-SPR-Ressourcen in der Test-APK | Erwarteter Abbruch wegen SPR. Das echte Minimalprofil bestand separat. |
 
-## Manueller Testplan für dev.6 auf dem Xiaomi
+## Manueller Testplan für dev.7 auf dem Xiaomi
 
 Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein Root, entsperrter Bootloader oder Shizuku erforderlich. Nach Möglichkeit dieselben Schritte auf einem zweiten ROM und Android 16 wiederholen.
 
 1. **Vorbereitung.** Eine zweite funktionierende IME aktiviert lassen. Manager-Version, ROM-Build, Android-Sicherheitsstand, APK-Version 5.9.40.75, vollständigen versionCode, SHA-256, ABI und Bundle-Version festhalten. Nur unveränderte, rechtmäßig bezogene vollständige APKs verwenden. Nie die bereits gepatchte Ausgabe erneut als Eingabe wählen. Mehrere verfügbare versionCodes getrennt dokumentieren.
-2. **Quelle.** [Vorschau](README.md#patch-quelle-einrichten) als Remote-Quelle eintragen. Erwartet sind die Version oben und 37 Patchnamen für Honeyboard. Für diese App nacheinander nur Fork, nur Upstream, beide und wieder nur Fork aktivieren. Quelle und Paket je Karte festhalten. Keinen parallelen lokalen Import aktiv lassen. Bei einer Warnung über einen geänderten Schlüssel oder eine gesperrte Quelle abbrechen und die Herkunft klären.
+2. **Quelle.** [Vorschau](README.md#patch-quelle-einrichten) als Remote-Quelle eintragen. Erwartet sind die Version oben und 38 Patchnamen für Honeyboard. Für diese App nacheinander nur Fork, nur Upstream, beide und wieder nur Fork aktivieren. Quelle und Paket je Karte festhalten. Keinen parallelen lokalen Import aktiv lassen. Bei einer Warnung über einen geänderten Schlüssel oder eine gesperrte Quelle abbrechen und die Herkunft klären.
 3. **Minimalprofil.** Vorauswahl vollständig abwählen. Nur `Enable non-One UI ROM support` anwenden. Patchfehler mit Patchname und bereinigter Fehlerklasse festhalten. Nur bei freiem Paketnamen und freien Authorities installieren. Tastatur aktivieren, auswählen, in zwei Offline-Editoren tippen, IME wechseln, Gerät neu starten, Einstellungen und Toolbar prüfen. Ein nicht erreichbarer Editor oder ein Absturz ist ein Fehler.
 4. **Varianten.** Mit derselben Original-APK das [Zweitpaket und SBoard](PATCH_COMPATIBILITY.md) einzeln bauen. Paketname, Label, Icon, Provider und unabhängige Einstellungen prüfen. Erst danach die absichtliche Kombination SBoard plus beide Namensoptionen testen. SBoard muss Vorrang haben. Signaturkonflikte im Originalpaket durch eine getrennte Variante vermeiden. Keine bestehende App ungefragt deinstallieren.
 5. **Reguläre Sprachdaten.** Im Minimalprofil ohne lokale Option und mit INTERNET die Sprachenverwaltung öffnen. DE allein, EN allein und beide aktiv versuchen. Pro Sprache Angebot, Schaltfläche, Beginn, Ende, Fehlermeldung, Zustand nach Neustart und erneuten Versuch protokollieren. Ohne Netz starten, anschließend Netz wieder einschalten und erneut testen. Bei 1004 nur Code und Zeitpunkt festhalten. Ein nutzbares Layout oder eine geschlossene Meldung reicht nie als Erfolgsbeleg.

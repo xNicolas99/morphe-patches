@@ -34,6 +34,7 @@ public final class LocalSuggestions {
     private static WeakReference<InputMethodService> owner = new WeakReference<>(null);
     private static volatile long generation;
     private static boolean unavailable;
+    private static boolean restarting;
     private static WordWindow last;
     private static Undo undo;
 
@@ -48,17 +49,43 @@ public final class LocalSuggestions {
 
     private static boolean eligible(InputMethodService service, InputConnection connection) {
         EditorInfo info = service.getCurrentInputEditorInfo();
-        return owner.get() == service && info != null && CompletionWords.allowed(info.inputType, info.imeOptions)
+        return !restarting && owner.get() == service && info != null && CompletionWords.allowed(info.inputType, info.imeOptions)
                 && service.isInputViewShown() && connection != null && connection == service.getCurrentInputConnection();
+    }
+
+    /** A restart can happen on every correction. Invalidate actions immediately, keep only the row's footprint. */
+    public static void begin(InputMethodService service, EditorInfo next, boolean restart) {
+        if (owner.get() != service) return;
+        if (!restart || !useWords() || unavailable || next == null ||
+                !CompletionWords.allowed(next.inputType, next.imeOptions) || !service.isInputViewShown()) {
+            clear(service);
+            return;
+        }
+        restarting = true;
+        invalidate(service);
+        SamsungCandidates bar = row.get();
+        if (bar != null && bar.getContext() == service && bar.getParent() != null) {
+            try {
+                bar.showIdle();
+            } catch (RuntimeException ignored) {
+                hide(service);
+            }
+        }
     }
 
     /** Called before the original onStartInputView. The IME may only become visible after it returns. */
     public static void start(InputMethodService service) {
-        clear(service);
-        owner = new WeakReference<>(service);
+        if (owner.get() == service && !restarting) begin(service, service.getCurrentInputEditorInfo(), true);
+        restarting = false;
+        WeakReference<InputMethodService> session = new WeakReference<>(service);
+        owner = session;
         long ticket = generation;
         MAIN.post(() -> {
-            if (owner.get() != service) return;
+            if (owner != session || owner.get() != service || restarting) return;
+            // Allocate once at the first visible frame, even if a selection event already
+            // superseded the initial query and its debounce timer keeps being postponed.
+            SamsungCandidates bar = row.get();
+            if (useWords() && !unavailable && (bar == null || bar.getParent() == null)) idle(service);
             if (useImages()) ClipboardImages.watch(service, LocalSuggestions::refresh);
             if (ticket == generation) refresh(service);
         });
@@ -82,12 +109,17 @@ public final class LocalSuggestions {
         // End callbacks can be nested. Invalidate the session before disposing any controls.
         if (owner.get() != service) return;
         owner.clear();
+        restarting = false;
+        invalidate(service);
+        hide(service);
+    }
+
+    private static void invalidate(InputMethodService service) {
         generation++;
         last = null;
         undo = null;
         if (useImages()) ClipboardImages.stop(service);
         if (useMic()) KeyboardMic.stop(service);
-        hide(service);
     }
 
     /** Called after Samsung has populated its own IME insets. Never call into the editor during layout. */
@@ -126,7 +158,14 @@ public final class LocalSuggestions {
     // Drop all old text and click handlers, keeping the height only in an eligible word session.
     private static void idle(InputMethodService service) {
         try {
-            if (useWords() && !unavailable && eligible(service, service.getCurrentInputConnection())) {
+            EditorInfo info = service.getCurrentInputEditorInfo();
+            SamsungCandidates bar = row.get();
+            // A transiently missing connection is not a request to shrink the chat. Never add a
+            // new row without a connection, and never keep actions or text from a previous editor.
+            boolean attached = bar != null && bar.getContext() == service && bar.getParent() != null;
+            if (owner.get() == service && useWords() && !unavailable && service.isInputViewShown() &&
+                    info != null && CompletionWords.allowed(info.inputType, info.imeOptions) &&
+                    (attached || service.getCurrentInputConnection() != null)) {
                 barFor(service).showIdle();
                 return;
             }
@@ -137,7 +176,7 @@ public final class LocalSuggestions {
     }
 
     public static void changed(InputMethodService service, int oldStart, int oldEnd, int start, int end) {
-        if (owner.get() != service) return;
+        if (owner.get() != service || restarting) return;
         if (useMic()) KeyboardMic.stop(service);
         if (start != end || start < 0) {
             generation++;
@@ -154,14 +193,14 @@ public final class LocalSuggestions {
     }
 
     private static void schedule(InputMethodService service, int oldStart, int oldEnd, int start) {
-        if (owner.get() != service) return;
+        if (owner.get() != service || restarting) return;
         final long ticket = ++generation;
         MAIN.postDelayed(() -> {
             if (ticket != generation) return;
             try {
                 InputConnection connection = service.getCurrentInputConnection();
                 if (!eligible(service, connection)) {
-                    hide(service);
+                    idle(service);
                     return;
                 }
                 if (!useWords() || unavailable) {
@@ -177,7 +216,7 @@ public final class LocalSuggestions {
                 WORKER.execute(() -> query(service, connection, ticket, "de".equals(locale.getLanguage()),
                         previous, oldStart, oldEnd, start));
             } catch (RuntimeException ignored) {
-                hide(service);
+                idle(service);
             }
         }, start < 0 ? 0 : 35);
     }
@@ -217,7 +256,7 @@ public final class LocalSuggestions {
                 if (ticket != generation) return;
                 try {
                     if (!eligible(service, connection)) {
-                        hide(service);
+                        idle(service);
                         return;
                     }
                     last = value;
@@ -233,7 +272,7 @@ public final class LocalSuggestions {
                     }
                     display(service, connection, ticket, value, results, saved);
                 } catch (RuntimeException ignored) {
-                    hide(service);
+                    idle(service);
                 }
             });
         } catch (IOException failure) {
