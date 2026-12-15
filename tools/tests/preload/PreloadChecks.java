@@ -122,6 +122,17 @@ public class PreloadChecks {
             }
         }
         System.out.println("Korean, German and US English models staged byte for byte");
+        var many = GermanPreload.stage(parent, name -> Files.newInputStream(work.resolve("catalog-assets").resolve(name)));
+        assert many.list().length == 12;
+        String batchPath = GermanPreload.supply(many);
+        assert GermanPreload.locale(batchPath, "abn_tf", "abn_tf").equals("abn");
+        assert GermanPreload.locale(batchPath, "satoc_tf", "satoc_tf").equals("satoc");
+        assert GermanPreload.locale(batchPath, "gsw_ch", "gsw_ch").equals("gsw_ch");
+        assert GermanPreload.locale("/prism/", "abn_tf", "abn_tf").equals("abn_tf");
+        assert Files.size(many.toPath().resolve("gsw_ch/sample.vf")) == 1932871;
+        assert Files.size(many.toPath().resolve("mnimt/meta.json")) == 2;
+        assert !Files.exists(many.toPath().resolve("zz"));
+        System.out.println("Catalog packs staged without losing region codes or mixing models");
         System.out.println("Multi-language staging, region lookup and per-language download precedence passed");
         System.out.println("TF model parts and nested metadata preserved. Locale mapping restricted to staged de_tf.");
     }

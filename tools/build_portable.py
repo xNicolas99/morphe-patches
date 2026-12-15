@@ -137,10 +137,14 @@ def manifest(root, version, epoch):
 def compile_patches(root, work, deps, gradle_lib):
     classes = work / "classes"
     libraries = [deps / "gson.jar", deps / "desktop119.jar"]
+    sources = sorted((root / "patches/src/main/java").rglob("*.java"))
+    if sources:
+        run(*JAVAC, "-source", "11", "-target", "11", "-Xlint:-options", "-encoding", "UTF-8", "-proc:none",
+            "-classpath", os.pathsep.join(map(str, libraries)), "-d", classes, *sources)
     print("Compiling Kotlin patches", flush=True)
     run("java", "-Xmx4g", "-cp", gradle_lib / "*", "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
         "-no-stdlib", "-no-reflect", "-jvm-target", "11",
-        "-classpath", os.pathsep.join(map(str, libraries)), "-d", classes, root / "patches/src/main/kotlin")
+        "-classpath", os.pathsep.join(map(str, [*libraries, classes])), "-d", classes, root / "patches/src/main/kotlin")
     program = work / "classes.jar"
     jar_classes(classes, program)
     print("Compiling classes.dex", flush=True)

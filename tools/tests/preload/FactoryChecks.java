@@ -8,6 +8,27 @@ import java.util.zip.ZipOutputStream;
 public class FactoryChecks {
     public static void main(String[] args) throws Exception {
         Path work = Path.of(args[0]);
+        // A small synthetic raw/language catalog. Unknown identifiers do not become scan targets.
+        var ids = java.util.List.of("de","en_us","es","en_gb","fr","ko","abn","gsw_ch","satoc","mnimt",
+                "lt","sw","hi","uk","is","et","ga","cy","af","gsw_fr","nrf_je","be","az");
+        var pairs = new java.util.ArrayList<String>();
+        for (String id : ids) {
+            var words = id.split("_");
+            String region = words.length > 1 ? words[1].toUpperCase(java.util.Locale.ROOT) : "";
+            pairs.add("{\"languageCode\":\"" + words[0] + "\", \"countryCode\":\"" + region + "\"}");
+        }
+        Path raw = Files.writeString(work.resolve("language.json"), "{\"language\":[" + String.join(",", pairs) + "]}");
+        java.util.Set<String> catalog;
+        try (var input = Files.newInputStream(raw)) { catalog = LanguagePackPolicy.catalog(input); }
+        assert catalog.equals(new java.util.LinkedHashSet<>(ids));
+        for (String invalid : java.util.List.of("zz", "de_tf_tf", "../de", "de_pp", "user", "de/..", "de_CH", "en_US"))
+            assert !LanguagePackPolicy.supported(invalid, catalog);
+        for (String invalid : java.util.List.of("{}", "{\"language\":[{\"languageCode\":\"../x\",\"countryCode\":\"\"}]}")) {
+            try {
+                LanguagePackPolicy.catalog(new java.io.ByteArrayInputStream(invalid.getBytes()));
+                throw new AssertionError("Invalid catalog accepted");
+            } catch (java.io.IOException expected) {}
+        }
         Path dir = Files.createDirectories(work.resolve("dir/de"));
         byte[] binary = new byte[16384];
         binary[0] = 5;
@@ -120,7 +141,7 @@ public class FactoryChecks {
         Path es = Files.createDirectory(firmware.resolve("es"));
         Files.writeString(es.resolve("config.xml"), config);
         Files.write(es.resolve("spanish.lm"), binary);
-        LanguagePacks bundle = LanguagePacks.scan(tf.getParent().toFile(), firmware.toFile());
+        LanguagePacks bundle = LanguagePacks.scan(catalog, tf.getParent().toFile(), firmware.toFile());
         assert bundle.choices.keySet().equals(java.util.Set.of("de","en_us","es"));
         assert bundle.factory.equals(java.util.Set.of("en_us","es"));
         assert bundle.rejected.containsKey("en_gb") && bundle.rejected.containsKey("fr");
@@ -134,14 +155,16 @@ public class FactoryChecks {
         Files.createDirectory(engine.resolve("bg_tf"));
         Files.createDirectory(engine.resolve("private_words"));
         Files.createSymbolicLink(engine.resolve("lt_tf"), us);
+        Files.createSymbolicLink(engine.resolve("pt_tf"), us);
         Files.writeString(engine.resolve("de_pp"), "private");
-        LanguagePacks diagnostic = LanguagePacks.scan(tf.getParent().toFile(), engine.toFile());
+        LanguagePacks diagnostic = LanguagePacks.scan(catalog, tf.getParent().toFile(), engine.toFile());
         assert diagnostic.choices.keySet().equals(java.util.Set.of("de"));
         assert diagnostic.overview().contains("Koreanisch · Ordner ist leer.");
         assert diagnostic.overview().contains("Japanisch · Omron");
         assert diagnostic.overview().contains("SOGOUDB") && diagnostic.overview().contains("Xt9");
         assert diagnostic.report().contains("Bulgarisch");
-        assert !diagnostic.report().contains("Litauisch") && !diagnostic.report().contains("private");
+        assert diagnostic.rejected.get("lt").contains("Verknüpfter Sprachordner.");
+        assert !diagnostic.report().contains("Portugiesisch") && !diagnostic.report().contains("private");
         assert !diagnostic.report().contains(engine.toString());
         assert !diagnostic.overview().contains("private_words");
         System.out.println("Firmware, alternate engines and rejected languages reported without personal filenames");
@@ -157,7 +180,7 @@ public class FactoryChecks {
         Files.write(ko.resolve("sample.lm2"), new byte[272781]);
         Files.write(ko.resolve("sample.lm3"), new byte[285]);
         Files.write(ko.resolve("sample.vf"), new byte[1932871]);
-        Factory korean = Factory.language(firmware.toFile(), "ko", new StringBuilder());
+        Factory korean = Factory.language(firmware.toFile(), "ko", catalog, new StringBuilder());
         assert korean.count() == 10 && korean.size() == 10197393;
         Path search = Files.createDirectory(ko.resolve("emoji_search"));
         Files.writeString(search.resolve(".config"), "{}");
@@ -166,7 +189,7 @@ public class FactoryChecks {
             Path file = Files.write(ko.resolve(extra), binary);
             StringBuilder why = new StringBuilder();
             try {
-                Factory.language(firmware.toFile(), "ko", why);
+                Factory.language(firmware.toFile(), "ko", catalog, why);
                 throw new AssertionError("Unexpected Korean file " + extra);
             } catch (java.io.IOException expected) {
                 assert why.toString().contains("In emoji_search") && !why.toString().contains(extra);
@@ -174,16 +197,39 @@ public class FactoryChecks {
             Files.delete(file);
         }
         Path unknown = Files.move(search, ko.resolve("unknown_folder"));
-        var rejected = LanguagePacks.scan(tf.getParent().toFile(), firmware.toFile());
+        var rejected = LanguagePacks.scan(catalog, tf.getParent().toFile(), firmware.toFile());
         assert rejected.rejected.get("ko").contains("Im Unterordner") && !rejected.report().contains("unknown_folder");
         assert !rejected.choices.containsKey("ko") && rejected.choices.containsKey("de");
         Files.move(unknown, search);
         for (String name : new String[]{"extra.dat", "emoji_intercept.bin", "emoji_coefficients.zlib", "lex.lm"})
             Files.write(us.resolve(name), new byte[200000]);
-        var trio = LanguagePacks.scan(tf.getParent().toFile(), firmware.toFile());
+        var trio = LanguagePacks.scan(catalog, tf.getParent().toFile(), firmware.toFile());
         assert trio.choices.get("ko").count() == 12 && trio.choices.get("en_us").count() == 19;
         trio.save(java.util.List.of("ko"), Files.newOutputStream(work.resolve("korean.zip")));
         trio.save(java.util.List.of("de","en_us","ko"), Files.newOutputStream(work.resolve("trio.zip")));
+        Path many = Files.createDirectory(work.resolve("many"));
+        for (String id : java.util.List.of("abn_tf","gsw_ch","satoc_tf","mnimt","lt","sw","hi","uk","is","et","ga","cy","zz")) {
+            if (id.endsWith("_tf") || id.equals("gsw_ch")) {
+                Path template = id.endsWith("_tf") ? tf : ko;
+                try (var files = Files.walk(template)) {
+                    for (var entry : files.toList()) Files.copy(entry, many.resolve(id).resolve(template.relativize(entry)));
+                }
+            } else {
+                Path language = Files.createDirectory(many.resolve(id));
+                Files.writeString(language.resolve("config.xml"), config);
+                Files.write(language.resolve("sample.lm"), binary);
+                if (id.equals("mnimt")) {
+                    Files.writeString(language.resolve(".config"), "{}");
+                    Files.writeString(language.resolve("meta.json"), "{}");
+                }
+            }
+        }
+        var batch = LanguagePacks.scan(catalog, many.toFile());
+        assert batch.choices.size() == 12 && !batch.choices.containsKey("zz");
+        assert !batch.fits(java.util.List.of()) && batch.fits(batch.choices.keySet());
+        assert !batch.fits(java.util.List.of("zz")) && !batch.fits(ids);
+        batch.save(new java.util.ArrayList<>(batch.choices.keySet()), Files.newOutputStream(work.resolve("catalog.zip")));
+        System.out.println("Catalog batch of 12 packs, including 3/5-letter and regional IDs passed");
         System.out.println("Korean .vf export, nested diagnostics and DE/US/KO selection passed");
         for (var invalid : java.util.List.of(java.util.List.<String>of(), java.util.List.of("de","de"), java.util.List.of("de","fr"))) {
             try {

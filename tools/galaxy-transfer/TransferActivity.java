@@ -31,7 +31,7 @@ public final class TransferActivity extends Activity {
     private static final int SAVE = 41;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private LinearLayout body;
-    private Button save, open, check;
+    private Button save, open, check, all;
     private TextView status, details, overview, report;
     private Button toggle;
     private int generation;
@@ -92,8 +92,15 @@ public final class TransferActivity extends Activity {
         scroll.addView(body);
         text("GALAXY    /    HONEYBOARD     " + TransferFactory.VERSION, 12, SKY, 0).setLetterSpacing(.10f);
         text("Sprachpakete", 32, Color.WHITE, 14).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Hier kannst du geprüfte SwiftKey-Modelle zusammen speichern. Samsung zählt unter Eingabesprachen auch Tastaturlayouts.", 16, 0xffd5dfeb, 8);
+        text("Wähle die Sprachmodelle für dein Xiaomi. Alle markierten Pakete kommen in eine ZIP.", 16, 0xffd5dfeb, 8);
         status = text("", 19, SKY, 20);
+        all = button("Alle auswählen", false, v -> {
+            if (ready == null || selected != null || writing) return;
+            boolean select = chosen.size() != ready.choices.size();
+            for (int i = 0; i < rows.getChildCount(); i++)
+                ((CheckBox) rows.getChildAt(i)).setChecked(select);
+        });
+        all.setVisibility(View.GONE);
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         body.addView(rows);
@@ -115,7 +122,7 @@ public final class TransferActivity extends Activity {
         details = text("", 15, SKY, 16);
         details.setTextIsSelectable(true);
         text("Weitere Sprachen", 18, Color.WHITE, 26).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Wähle die Eingabesprache in dieser Kopie. Aktiviere dann die Texterkennung dafür und warte auf einen angebotenen Download.", 15, 0xffbccde1, 8);
+        text("Fehlende Modelle kannst du über die Texterkennung dieser Kopie laden, wenn Samsung sie anbietet. Ein installiertes Layout allein reicht nicht aus.", 15, 0xffbccde1, 8);
         alternate = button("Eingabesprachen öffnen", false, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
         open = button("Texterkennung öffnen", false, v -> launch("smarttyping.predictivetext.PredictiveTextSettings"));
         text("Andere Sprachmodelle", 17, Color.WHITE, 22).setTypeface(Typeface.DEFAULT_BOLD);
@@ -162,6 +169,16 @@ public final class TransferActivity extends Activity {
         return getApplicationContext().getDir("SwiftKey", MODE_PRIVATE);
     }
 
+    private LanguagePacks available() throws IOException {
+        // The helper is built exclusively from 594075400. Its manifest and raw resource ID
+        // are verified after patching. Never take a catalog or a source path from an Intent.
+        int resource = 0x7f12004c;
+        if (!"language".equals(getResources().getResourceEntryName(resource))) throw new IOException();
+        try (java.io.InputStream input = getResources().openRawResource(resource)) {
+            return LanguagePacks.scan(LanguagePackPolicy.catalog(input), root(), Factory.firmware());
+        }
+    }
+
     private static String size(long bytes) {
         return String.format(Locale.GERMAN, "%.1f MB", bytes / 1000000.0);
     }
@@ -170,13 +187,13 @@ public final class TransferActivity extends Activity {
         if (ready == null) return;
         long bytes = 0;
         for (String id : chosen) bytes += ready.choices.get(id).size();
-        boolean fits = chosen.size() <= LanguagePacks.MAX_PACKS && bytes <= LanguagePacks.MAX_BYTES;
-        summary.setText(!fits ? "Bitte höchstens 16 Pakete und 128 MiB auswählen." :
-                chosen.isEmpty() ? "Wähle mindestens eine Sprache aus." :
+        boolean fits = ready.fits(chosen);
+        all.setText(chosen.size() == ready.choices.size() ? "Auswahl aufheben" : "Alle auswählen");
+        summary.setText(chosen.isEmpty() ? "Wähle mindestens eine Sprache aus." :
                 chosen.size() + " ausgewählt   ·   " + size(bytes) + " vor dem Packen");
-        if (chosen.contains("ko") && fits)
-            summary.append("\nMit Koreanisch brauchst du Morphe-Patches ab dev.10.");
-        save.setEnabled(!writing && !chosen.isEmpty() && fits);
+        if (!chosen.isEmpty() && !fits)
+            summary.append("\nBitte auf höchstens 16 Pakete und 128 MiB reduzieren.");
+        save.setEnabled(!writing && fits);
     }
 
     private void show(LanguagePacks packs, String diagnostic) {
@@ -186,6 +203,7 @@ public final class TransferActivity extends Activity {
         if (initial && packs.choices.containsKey("de")) chosen.add("de");
         initial = false;
         int n = packs.choices.size();
+        all.setVisibility(n > 1 ? View.VISIBLE : View.GONE);
         status.setText(n == 0 ? "Kein passendes Paket gefunden" :
                 n == 1 ? "1 Paket exportierbar" : n + " Pakete exportierbar");
         rows.removeAllViews();
@@ -227,6 +245,7 @@ public final class TransferActivity extends Activity {
         if (!permitted || writing || selected != null) return;
         final int request = ++generation;
         ready = null;
+        all.setVisibility(View.GONE);
         rows.removeAllViews();
         save.setVisibility(View.GONE);
         check.setEnabled(false);
@@ -239,14 +258,17 @@ public final class TransferActivity extends Activity {
         toggle.setText("Modellprüfung anzeigen");
         worker.execute(() -> {
             try {
-                LanguagePacks packs = LanguagePacks.scan(root(), Factory.firmware());
+                LanguagePacks packs = available();
                 String diagnostic = (DownloadStatus.label() + "\n" + StartupTrace.diagnosis(this)).trim();
                 runOnUiThread(() -> {
                     if (!isDestroyed() && request == generation) show(packs, diagnostic);
                 });
-            } catch (RuntimeException unavailable) {
+            } catch (IOException | RuntimeException unavailable) {
                 runOnUiThread(() -> {
-                    if (!isDestroyed() && request == generation) show(new LanguagePacks(), "Speicher nicht lesbar.");
+                    if (isDestroyed() || request != generation) return;
+                    check.setEnabled(true);
+                    status.setText("Sprachkatalog oder Speicher nicht lesbar");
+                    summary.setText("Bitte die vollständige Galaxy-Testkopie verwenden und erneut prüfen.");
                 });
             }
         });
@@ -272,6 +294,7 @@ public final class TransferActivity extends Activity {
         if (result != RESULT_OK || data == null || data.getData() == null || codes == null) return;
         if (!"content".equals(data.getData().getScheme())) return;
         writing = true;
+        all.setVisibility(View.GONE);
         generation++;
         status.setText("Speichere ZIP …");
         save.setVisibility(View.GONE);
@@ -284,7 +307,7 @@ public final class TransferActivity extends Activity {
         worker.execute(() -> {
             boolean ok = false;
             try {
-                LanguagePacks packs = snapshot == null ? LanguagePacks.scan(root(), Factory.firmware()) : snapshot;
+                LanguagePacks packs = snapshot == null ? available() : snapshot;
                 try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
                     if (out == null) throw new IOException();
                     packs.save(codes, out);
@@ -302,7 +325,7 @@ public final class TransferActivity extends Activity {
                 alternate.setEnabled(true);
                 status.setText(saved ? "ZIP gespeichert" : "Speichern fehlgeschlagen");
                 summary.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
-                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi in Morphe ab dev.10 unter „Import Samsung language packs“ auswählen.");
+                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi mit Morphe-Patches ab dev.11 unter „Import Samsung language packs“ auswählen.");
             });
         });
     }

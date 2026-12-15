@@ -29,7 +29,7 @@ import java.util.zip.ZipOutputStream;
 final class Factory {
     private static final String[] ROOTS = {"/prism/sipdb", "/product/sipdb", "/odm/sipdb",
             "/odm/omc/sipdb", "/system/omc/sipdb", "/system/T9DB"};
-    private static final long LIMIT = 96L * 1024 * 1024;
+    private static final long LIMIT = LanguagePackPolicy.MAX_MODEL;
     private static final String BAD = "Das Werksmodell hat ein anderes Format.";
     private static final Pattern BASE_NAME = Pattern.compile(
             "(?i)(?:com\\.sec\\.android\\.lm\\.swiftkey\\.)?de(?:[-_]de)?(?:\\.apklm)?");
@@ -37,23 +37,13 @@ final class Factory {
     private static final Pattern DISPLAY_NAME = Pattern.compile("[a-zA-Z0-9_][a-zA-Z0-9._+-]{0,80}");
     private final File source;
     private final boolean packed;
-    // Language and region pairs present in Honeyboard 594075400. Match the importer.
-    static final String LANGUAGES = "de de_ch en_us en_gb en_au en_ca en_in es es_es es_us es_la es_mx fr fr_ca fr_fr fr_be fr_ch it it_ch nl nl_be pt pt_pt pt_br pl tr ro cs hr hu da nb fi sk sv el uk ru id vi he ar th ko";
+    private boolean catalogPack;
     private long size;
     private int count;
     private String pack = "de";
     long size() { return size; }
     int count() { return count; }
     String pack() { return pack; }
-
-    static String base(String folder) {
-        return folder.endsWith("_tf") ? folder.substring(0, folder.length() - 3) : folder;
-    }
-
-    static boolean supports(String folder) {
-        return folder.matches("[a-z]{2}(_[a-z]{2})?(_tf)?") &&
-                (" " + LANGUAGES + " ").contains(" " + base(folder) + " ");
-    }
 
     static File[] firmware() {
         File[] dirs = new File[ROOTS.length];
@@ -216,11 +206,11 @@ final class Factory {
     // Only the separate Galaxy test build calls this with its own Context.getDir("SwiftKey", 0).
     static Factory localBase(File root, String name, StringBuilder info) throws IOException {
         if (!"de".equals(name) && !"de_tf".equals(name)) throw new IOException(BAD);
-        return language(root, name, info);
+        return language(root, name, java.util.Collections.singleton("de"), info);
     }
 
-    static Factory language(File root, String name, StringBuilder info) throws IOException {
-        if (!supports(name)) throw new IOException(BAD);
+    static Factory language(File root, String name, java.util.Set<String> catalog, StringBuilder info) throws IOException {
+        if (!LanguagePackPolicy.supported(name, catalog)) throw new IOException(BAD);
         // Android may alias an ancestor of the private app directory. Resolve that
         // ancestor only, never follow a link at the SwiftKey or language boundary.
         if (Files.isSymbolicLink(root.toPath())) throw rejected(info, "Verknüpfter Stammordner.");
@@ -232,6 +222,7 @@ final class Factory {
         }
         Factory result = new Factory(file, false);
         result.pack = name;
+        result.catalogPack = true;
         try {
             result.process(null, info);
         } catch (IOException failure) {
@@ -253,7 +244,7 @@ final class Factory {
 
     // No contents, paths or basenames in the diagnostic. Count at most one level of metadata.
     private static void inventory(File dir, StringBuilder report) throws IOException {
-        inventory(dir, report, dir.getName().endsWith("_tf") || dir.getName().equals("ko"));
+        inventory(dir, report, true);
     }
 
     private static void inventory(File dir, StringBuilder report, boolean nested) throws IOException {
@@ -302,17 +293,14 @@ final class Factory {
     }
 
     private static boolean personal(String name) {
-        String lower = name.toLowerCase(Locale.ROOT);
-        return lower.contains("dynamic") || lower.contains("learned") || lower.contains("personal")
-                || lower.contains("user") || lower.contains("history") || lower.contains("backup")
-                || lower.contains("original.lm") || lower.contains("account") || lower.contains("private");
+        return LanguagePackPolicy.personal(name);
     }
 
     private static boolean safeFolder(String name) {
         return name.matches("[A-Za-z0-9_-][A-Za-z0-9._+-]{0,63}") && !name.contains("..") && !personal(name);
     }
 
-    private static void collect(TreeMap<String, ZipEntry> files, File dir, boolean extended, boolean korean, String prefix,
+    private static void collect(TreeMap<String, ZipEntry> files, File dir, boolean extended, String prefix,
                                 StringBuilder report) throws IOException {
         if (!dir.getCanonicalFile().equals(dir)) throw rejected(report, "Unerwarteter Ordnerpfad.");
         String[] names = dir.list();
@@ -328,13 +316,13 @@ final class Factory {
             if (attr.isDirectory() && extended && prefix.isEmpty() && safeFolder(name)) {
                 if (!name.equals("emoji_search")) throw rejected(report, "Unbekannter Modellunterordner.");
                 if (++folders > 1) throw rejected(report, "Mehrere Modellunterordner.");
-                collect(files, child, true, false, name + "/", report);
+                collect(files, child, true, name + "/", report);
                 continue;
             }
             if (!attr.isRegularFile()) throw rejected(report, "Unterordner oder Verweis im Paket.");
             if (extended && name.endsWith(".json") && attr.size() > 65536)
                 throw rejected(report, "JSON-Metadaten größer als 64 KiB.");
-            add(files, prefix + name, null, report, extended, korean);
+            add(files, prefix + name, null, report, extended);
         }
     }
 
@@ -355,16 +343,6 @@ final class Factory {
         if (!source.getCanonicalFile().equals(source)) throw rejected(report, "Unerwarteter Ordnerpfad.");
         TreeMap<String, ZipEntry> files = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         if (packed && (source.length() > LIMIT || !source.isFile())) throw new IOException(BAD);
-        // The Korean firmware package can use .vf instead of the usual TF layout.
-        // Do not change validation for flat packs, including older Korean packages.
-        boolean korean = false;
-        if (!packed && pack.equals("ko")) {
-            String[] vf = source.list((dir, name) -> name.endsWith(".vf"));
-            if (vf == null) throw rejected(report, "Ordner nicht lesbar.");
-            if (vf.length > 1) throw rejected(report, "Mehrere .vf-Dateien.");
-            korean = vf.length == 1;
-        }
-        boolean extended = !packed && (pack.endsWith("_tf") || korean);
         try (ZipFile apk = packed ? new ZipFile(source) : null) {
             if (packed) {
                 Enumeration<? extends ZipEntry> entries = apk.entries();
@@ -373,16 +351,17 @@ final class Factory {
                     String name = entry.getName();
                     if (entry.isDirectory() || !name.startsWith("assets/") ||
                             name.startsWith("assets/origin_lm/") || name.startsWith("assets/small_lm/")) continue;
-                    add(files, name.substring(7), entry, report, false, false);
+                    add(files, name.substring(7), entry, report, false);
                 }
             } else {
-                collect(files, source, extended, korean, "", report);
+                collect(files, source, catalogPack, "", report);
             }
             if (!files.keySet().stream().anyMatch("config.xml"::equals)) throw rejected(report, "config.xml fehlt.");
             if (files.size() < 2) throw rejected(report, "Nur config.xml vorhanden.");
             byte[] buffer = new byte[32768];
             long remaining = LIMIT;
             boolean binary = false;
+            boolean extended = LanguagePackPolicy.needsMainModel(pack, files.keySet());
             for (String name : files.keySet()) {
                 File file = new File(source, name);
                 if (!packed && (!file.isFile() || !file.getCanonicalFile().equals(file))) throw new IOException(BAD);
@@ -415,19 +394,9 @@ final class Factory {
                 if (dest != null) dest.closeEntry();
             }
             if (!binary) throw rejected(report, "Keine Binärdatei ab 4096 B mit Nullbyte.");
+            String problem = LanguagePackPolicy.problem(pack, files.keySet());
+            if (problem != null) throw rejected(report, problem);
             if (extended) {
-                if (korean && (files.keySet().stream().noneMatch(".config"::equals)
-                        || files.keySet().stream().filter(n -> n.indexOf('/') < 0 && n.endsWith(".lm")).count() < 2
-                        || files.keySet().stream().filter(n -> n.endsWith(".vf")).count() != 1))
-                    throw rejected(report, "Koreanisches Paket unvollständig. .config, zwei .lm und eine .vf erforderlich.");
-                for (String suffix : new String[]{".config", ".lm", korean ? ".vf" : ".lm1", ".lm2", ".lm3", ".json"}) {
-                    if (files.keySet().stream().noneMatch(n -> n.indexOf('/') < 0 && n.endsWith(suffix)))
-                        throw rejected(report, "Modellteil fehlt · " + suffix);
-                }
-                if (files.keySet().stream().anyMatch(n -> n.startsWith("emoji_search/"))
-                        && (!files.keySet().stream().anyMatch("emoji_search/.config"::equals)
-                        || files.keySet().stream().noneMatch(n -> n.startsWith("emoji_search/") && n.endsWith(".lm"))))
-                    throw rejected(report, "Emoji-Suchmodell unvollständig.");
                 if (files.keySet().stream().anyMatch(".config"::equals)) report.append(".config im Hauptordner erkannt.\n");
                 if (files.keySet().stream().anyMatch("emoji_search/.config"::equals)) report.append("emoji_search mit .config erkannt.\n");
             }
@@ -438,15 +407,11 @@ final class Factory {
     }
 
     private static void add(TreeMap<String, ZipEntry> files, String name, ZipEntry entry, StringBuilder report,
-                            boolean extended, boolean korean) throws IOException {
-        String lower = name.toLowerCase(Locale.ROOT);
+                            boolean extended) throws IOException {
         if (personal(name)) throw rejected(report, "Mögliche persönliche Daten ausgeschlossen.");
         if (files.size() >= 64) throw rejected(report, "Dateilimit erreicht.");
         if (files.containsKey(name)) throw rejected(report, "Doppelter Dateiname.");
-        String pattern = extended ? "(?:emoji_search/)?(?:\\.config|[A-Za-z0-9._+-]{1,100}\\.(lm[123]?|config|bin|dat|model|json|zlib))"
-                : "[A-Za-z0-9._-]{1,100}\\.(lm|config|bin|dat|model)";
-        boolean vf = korean && name.matches("[A-Za-z0-9._+-]{0,100}\\.vf");
-        if ((!name.equals("config.xml") && !name.equals(".config") && !name.matches(pattern) && !vf) || lower.contains(".."))
+        if (!LanguagePackPolicy.allowed(name, extended))
             throw rejected(report, "Unbekannter Dateityp oder unzulässiger Name.");
         files.put(name, entry);
     }
