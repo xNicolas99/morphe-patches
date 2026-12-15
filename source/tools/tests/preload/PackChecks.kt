@@ -4,16 +4,52 @@ import app.morphe.patcher.patch.PatchException
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.util.zip.ZipFile
 
 fun main(args: Array<String>) {
     val root = File(args.single())
     val expected = File(root, "assets")
     packageGermanModel(File(root, "export.zip")) { File(expected, it) }
-    for (pack in listOf("factory", "adb")) {
+    for (pack in listOf("factory", "adb", "alias")) {
         packageGermanModel(File(root, "$pack.zip")) { File(root, "$pack/$it") }
         for (file in expected.listFiles()!!) check(file.readBytes().contentEquals(File(root, "$pack/${file.name}").readBytes()))
     }
     val config = "<Config><Version>1.3.8</Version></Config>".toByteArray()
+    packageGermanModel(File(root, "tf.zip")) { File(root, "tf-assets/$it") }
+    val valid = ZipFile(File(root, "tf.zip")).use { archive ->
+        archive.entries().toList().associate { it.name to archive.getInputStream(it).readBytes() }
+    }
+    check(valid.size == 15 && valid["de_tf/sample.lm"]?.size == 7503609)
+    check(valid["de_tf/.config"]?.size == 982 && valid["de_tf/emoji_search/.config"]?.size == 696)
+    check(valid.values.sumOf { it.size } == 9183505)
+    for (name in listOf("de/config.xml", "de_tf/user.json", "de_tf/learned.json", "de_tf/backup/original.lm",
+        "de_tf/../x.json", "de_tf//test.json", "de_tf/a/b/c.json", "de_tf/extra/x.json", "de_tf/x.so",
+        "de_tf/emoji_search/learned.json", "de_tf/emoji_search/../test.lm", "de_tf/absent", "de_tf/emoji",
+        "de_tf/secret.json", "de_tf/truncated", "de_tf/payload.lm1")) {
+        val zip = File(root, "bad-tf.zip")
+        val contents = when (name) {
+            "de_tf/truncated" -> valid - "de_tf/sample.lm2"
+            "de_tf/absent" -> valid - "de_tf/.config"
+            "de_tf/emoji" -> valid - "de_tf/emoji_search/.config"
+            "de_tf/payload.lm1" -> valid + (name to "dex\n".toByteArray())
+            "de_tf/secret.json" -> valid + (name to ByteArray(65537))
+            else -> valid + (name to "{}".toByteArray())
+        }
+        ZipOutputStream(zip.outputStream()).use { out ->
+            for ((path, bytes) in contents) {
+                out.putNextEntry(ZipEntry(path))
+                out.write(bytes)
+            }
+        }
+        val rejected = File(root, "reject-tf")
+        try {
+            packageGermanModel(zip) { File(rejected, it) }
+            error("Unexpected acceptance of $name")
+        } catch (_: PatchException) {
+            check(!File(rejected, "index").exists())
+            rejected.deleteRecursively()
+        }
+    }
     for ((name, bytes) in listOf(
         "../escape.lm" to ByteArray(5000), "en/test.lm" to ByteArray(5000), "de/words.txt" to ByteArray(5000),
         "de/dynamic.lm" to ByteArray(5000), "de/learned.json" to ByteArray(5000), "de/lib.so" to ByteArray(5000),
@@ -35,5 +71,5 @@ fun main(args: Array<String>) {
             File(root, "rejected").deleteRecursively()
         }
     }
-    println("Three export paths agree. Invalid ZIP structures, learned data and disguised text rejected")
+    println("Four export paths agree. Invalid ZIP structures, learned data and disguised text rejected")
 }

@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.8 (15. Dezember 2026)
+
+- **Import German Samsung model** unterstützt private Galaxy-Exporte mit `de_tf`, den Punktdateien `.config`, den nummerierten Modellteilen und dem getrennten Ordner `emoji_search`. Die Sprachzuordnung bleibt auf den importierten Ordner in Build 594075400 begrenzt.
+- [DE-Sprachtest 1.6](tools/galaxy-transfer/README.md) erkannte auf einem Galaxy 15 Dateien in der getrennten Kopie. Ein Test mit synthetischen Daten deckt die Übertragung bis in das private Verzeichnis ab. Die echte Offline-Vorhersage auf HyperOS steht aus.
+- Leere Downloadordner verdecken den Import nicht mehr. Die vorbereitete Kopie wird vor der Wiederverwendung auf ihren SHA-256-Wert geprüft. Ein beschädigter Bestand kann einmal in einem getrennten Verzeichnis wiederhergestellt werden. Das lokale Protokoll `HoneyboardModel` zeigt Auswahl und Registrierung ohne Eingaben und Pfade.
+
 ## 2.11.0-dev.7 (15. Dezember 2026)
 
 - **Vorschlagsleiste** bleibt bei Neustarts eines geeigneten Textfelds und kurzen Unterbrechungen der Textverbindung eingehängt. Alte Eingabeaktionen verfallen sofort.

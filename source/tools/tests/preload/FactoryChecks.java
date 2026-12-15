@@ -14,11 +14,42 @@ public class FactoryChecks {
         String config = "<Config><Version>1.3.8</Version></Config>";
         Files.writeString(dir.resolve("config.xml"), config);
         Files.write(dir.resolve("test.lm"), binary);
-        Factory first = Factory.probe(dir.getParent().toFile(), new StringBuilder());
+        Factory first = Factory.probe(dir.getParent().toFile(), new Factory.Scan());
         assert first != null;
+        Factory.Scan twelve = new Factory.Scan();
+        String[] noFolders = new String[6];
+        for (int i = 0; i < noFolders.length; i++) noFolders[i] = work.resolve("absent" + i).toString();
+        assert Factory.find(twelve, noFolders) == null;
+        assert twelve.summary().contains("12 Suchorte") && twelve.details().lines().count() == 12;
+        Factory.Scan bare = new Factory.Scan();
+        assert Factory.find(bare, work.resolve("absent").toString(), work.resolve("dir").toString()) != null;
+        assert bare.summary().contains("/dir/de");
+        assert bare.details().indexOf("/dir/SwiftKey") < bare.details().indexOf("/absent  ·");
+        Path indirect = Files.createDirectories(work.resolve("other/SwiftKey/de"));
+        Files.writeString(indirect.resolve("config.xml"), config);
+        Files.write(indirect.resolve("test.lm"), binary);
+        Factory.Scan priority = new Factory.Scan();
+        assert Factory.find(priority, work.resolve("dir").toString(), work.resolve("other").toString()) != null;
+        assert priority.summary().contains("other/SwiftKey/de");
+        Path blocked = Files.createDirectory(work.resolve("blocked"));
+        Path variant = Files.createDirectories(work.resolve("variant/de_pp"));
+        Factory.Scan errors = new Factory.Scan();
+        var mode = Files.getPosixFilePermissions(blocked);
+        try {
+            Files.setPosixFilePermissions(blocked, java.util.Set.of());
+            assert Factory.find(errors, blocked.toString(), variant.getParent().toString(),
+                    work.resolve("absent").toString()) == null;
+            assert errors.summary().contains("6 Suchorte");
+            assert errors.summary().contains("de_pp gefunden");
+            assert errors.details().contains("nicht sichtbar");
+            if (!Files.isReadable(blocked)) assert errors.details().contains("Zugriff verweigert");
+        } finally {
+            Files.setPosixFilePermissions(blocked, mode);
+        }
+        System.out.println(errors.summary());
         first.export(Files.newOutputStream(work.resolve("export.zip")));
         Files.write(dir.resolve("dynamic.lm"), binary);
-        assert Factory.probe(dir.getParent().toFile(), new StringBuilder()) == null;
+        assert Factory.probe(dir.getParent().toFile(), new Factory.Scan()) == null;
         Path packed = Files.createDirectory(work.resolve("packed"));
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(packed.resolve("de.apklm")))) {
             zip.putNextEntry(new ZipEntry("assets/config.xml"));
@@ -28,12 +59,53 @@ public class FactoryChecks {
             zip.putNextEntry(new ZipEntry("assets/small_lm/unused.dat"));
             zip.write(42);
         }
-        Factory second = Factory.probe(packed.toFile(), new StringBuilder());
+        Factory second = Factory.probe(packed.toFile(), new Factory.Scan());
         assert second != null;
         second.export(Files.newOutputStream(work.resolve("factory.zip")));
+        Path prism = Files.createDirectories(work.resolve("prism/sipdb/SwiftKey"));
+        Files.createDirectory(prism.resolve("en_us"));
+        Files.writeString(prism.resolve("de_CH.apklm"), "not German base");
+        Files.writeString(prism.resolve("dynamic.lm"), "private");
+        Files.writeString(prism.resolve("unknown.abc"), "never display file contents");
+        Files.writeString(prism.resolve("bad\nfile"), "ignored");
+        Factory.Scan listed = new Factory.Scan();
+        assert Factory.find(listed, prism.getParent().toString()) == null;
+        assert listed.inventory().contains("SwiftKey") && listed.inventory().contains("de_CH.apklm");
+        assert listed.inventory().contains("en_us") && listed.inventory().contains("unknown.abc");
+        assert !listed.inventory().contains("never display") && !listed.inventory().contains("dynamic");
+        assert !listed.inventory().contains("bad");
+        Files.copy(packed.resolve("de.apklm"), prism.resolve("de-DE.APKLM"));
+        Factory.Scan alias = new Factory.Scan();
+        Factory fromAlias = Factory.find(alias, prism.getParent().toString());
+        assert fromAlias != null && alias.summary().contains("de-DE.APKLM");
+        fromAlias.export(Files.newOutputStream(work.resolve("alias.zip")));
+        Path base = Files.createDirectories(work.resolve("base/DE_de"));
+        Files.writeString(base.resolve("config.xml"), config);
+        Files.write(base.resolve("test.lm"), binary);
+        assert Factory.find(new Factory.Scan(), base.getParent().toString()) != null;
+        assert Factory.systemGerman(prism.resolve("de-DE.APKLM").toFile(), new Factory.Scan()) == null;
         Path links = Files.createDirectory(work.resolve("outside"));
         Files.createSymbolicLink(links.resolve("de"), dir);
-        assert Factory.probe(links.toFile(), new StringBuilder()) == null;
+        assert Factory.probe(links.toFile(), new Factory.Scan()) == null;
         System.out.println("Factory directory, packed model, personal data and link checks passed");
+        // Only the sizes and top-level types observed on a Galaxy. All data is synthetic.
+        Path tf = Files.createDirectories(work.resolve("copy/de_tf"));
+        Files.writeString(tf.resolve("config.xml"), config + " ".repeat(162 - config.length()));
+        for (String extension : new String[]{"config", "first.json", "second.json", "third.json"}) {
+            int size = extension.equals("config") ? 982 : 478;
+            Files.writeString(tf.resolve(extension.equals("config") ? ".config" : "mock." + extension), "{}" + " ".repeat(size - 2));
+        }
+        int[] sizes = {7503609, 857977, 168221, 275};
+        for (int i = 0; i < sizes.length; i++) {
+            Files.write(tf.resolve("sample.lm" + (i == 0 ? "" : i)), new byte[sizes[i]]);
+        }
+        var emoji = Files.createDirectory(tf.resolve("emoji_search"));
+        Files.writeString(emoji.resolve(".config"), "{}" + " ".repeat(694));
+        for (String id : new String[]{"first", "second", "third"})
+            Files.writeString(emoji.resolve("mock." + id + ".json"), "{}" + " ".repeat(476));
+        Files.write(emoji.resolve("sample.lm"), new byte[320000]);
+        Files.write(emoji.resolve("other.lm"), new byte[328715]);
+        Factory local = Factory.localBase(tf.getParent().toFile(), "de_tf", new StringBuilder());
+        local.export(Files.newOutputStream(work.resolve("tf.zip")));
     }
 }

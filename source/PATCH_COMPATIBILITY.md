@@ -24,7 +24,7 @@ Die Original-APK 5.9.40.75, Build 594075400, setzt Android 13 (API 33) voraus. F
 
 | Patch | Einstellung | Standard | Wirkung |
 |---|---|---|---|
-| Import German Samsung model | German factory model ZIP | Leer | Pflichtfeld nur bei aktivem Import. Private ZIP des eigenen Galaxy auswählen. |
+| Import German Samsung model | German model ZIP | Leer | Pflichtfeld nur bei aktivem Import. Private ZIP des eigenen Galaxy auswählen. |
 | Local word completion | Prefer Samsung suggestion bar | Aus | Bindet die lokale Zeile im leeren Samsung-Container ein. Bleibt nach dem Wechsel zur Zusatzleiste bis zum Ende der Eingabesitzung dort. |
 | On-device keyboard microphone | Use Samsung navigation microphone | Aus | Lenkt die beiden nachgewiesenen Startpfade der Samsung-Navigationsleiste zum lokalen Sprachdialog. Der Stopp einer laufenden Samsung-Sitzung bleibt erhalten. |
 
@@ -61,7 +61,7 @@ Alle nachfolgenden Tabellen beschreiben den Quellcode. „An“ und „Aus“ be
 | Emoji 17 picker | Aus | Aktiviert die in dieser APK vorhandenen Emoji-17-Tabellen in der Samsung-Auswahl. Benötigt eine passende Systemschrift. Bei unklarer Zuordnung bleibt die Standardauswahl erhalten. Im Protokoll nach `Emoji 17 enabled` bzw. `Emoji 17 skipped` suchen. |
 | Enable non-One UI ROM support | An | Basis für HyperOS. Die Erweiterung liefert u. a. Ersatz für Samsung-Dienste. Seriennummer und IMEI bleiben bei den abgefangenen Aufrufen leer. Ein serverseitiger Effekt ist offen. |
 | Hide predictive text download prompt | Aus | Erweiterung. Kann das Lesen der Warteliste `NEED_TO_DOWNLOAD_SELECTED_LANGUAGES` verändern. Für die Diagnose ausgeschaltet lassen. Im Ausgangskatalog aktiv. |
-| Import German Samsung model | Aus | Nur 594075400. Benötigt die private ZIP aus dem [Galaxy-Export](tools/galaxy-export/README.md). Wirkt ausschließlich auf die Modellsuche. Kein Modell mitgeliefert. |
+| Import German Samsung model | Aus | Nur 594075400. Benötigt die private ZIP aus dem [Werksdatenexport](tools/galaxy-export/README.md) oder [DE-Sprachtest](tools/galaxy-transfer/README.md). Wirkt ausschließlich auf die Modellsuche. Kein Modell mitgeliefert. |
 | Local word completion | Aus | Erweiterung und Ressourcenpatch `localWords` mit zwei Wortlisten, Lizenztexten und einem Kontextmodell. Zeigt DE/EN ab dem ersten Buchstaben und hält die Zeilenhöhe auch ohne Treffer. Berücksichtigt Tippfehler und die letzten beiden Wörter. Vom Samsung-Download unabhängig. Verweigert den Patch bei erkennbarer eigener Android-Kandidatenansicht. Bei fehlender Callback-Unterstützung deaktivieren. |
 | Local autocorrect | Aus | Ab Android 14 nach einem einzelnen neuen Leerzeichen am Feldende. Bei eindeutigem Treffer mit bekannter Cursorposition. Über ↶ rückgängig machen. |
 | Personal local dictionary | Aus | Unbekanntes Wort mit + speichern, mit − wieder entfernen. Bis zu 256 private Wörter. `Always incognito` ist damit nicht kombinierbar. |

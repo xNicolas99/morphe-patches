@@ -12,6 +12,8 @@ from pathlib import Path
 import sys
 import export_german_model as model
 work = Path(sys.argv[1])
+assert model.SEARCH_DIRS[:6] == tuple(path + "/SwiftKey" for path in model.ROOTS)
+assert model.SEARCH_DIRS[6:] == model.ROOTS and len(model.SEARCH_DIRS) == 12
 files = model.factory_assets((work / "packed/de.apklm").read_bytes())
 model.export(files, work / "adb.zip")
 try:

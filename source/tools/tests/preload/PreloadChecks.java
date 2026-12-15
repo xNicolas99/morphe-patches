@@ -35,5 +35,58 @@ public class PreloadChecks {
         }).equals(root);
         assert parent.list().length == 1;
         System.out.println("Staged identical files, rejected corrupt data, reused private directory");
+        var tfAssets = work.resolve("tf-assets");
+        GermanPreload.Assets tfSource = name -> Files.newInputStream(tfAssets.resolve(name));
+        var tfRoot = GermanPreload.stage(parent, tfSource);
+        assert !root.equals(tfRoot);
+        assert !tfRoot.toPath().resolve("de").toFile().exists();
+        try (var files = Files.walk(work.resolve("copy"))) {
+            for (var file : files.filter(Files::isRegularFile).toList()) {
+                assert Files.mismatch(file, tfRoot.toPath().resolve(work.resolve("copy").relativize(file))) == -1;
+            }
+        }
+        String path = GermanPreload.supply(tfRoot);
+        assert GermanPreload.locale(path, "de_tf", "de_tf").equals("de");
+        assert GermanPreload.locale(path, "de_tf", "de").equals("de");
+        assert GermanPreload.locale(path, "de_tf", "de_CH").equals("de_CH");
+        assert GermanPreload.locale(path, "en_us_tf", "en_us_tf").equals("en_us_tf");
+        assert GermanPreload.locale("/prism/", "de_tf", "de_tf").equals("de_tf");
+        assert GermanPreload.locale(null, "de_tf", "de_tf").equals("de_tf");
+        GermanPreload.supply(root);
+        assert GermanPreload.locale(path, "de_tf", "de_tf").equals("de_tf");
+        assert GermanPreload.stage(parent, tfSource).equals(tfRoot);
+        var index = tfAssets.resolve("index");
+        String good = Files.readString(index);
+        assert good.startsWith("#de_tf\n");
+        for (var bad : new String[]{"../more.json", "a/b/more.json", "/more.json", "a\\more.json", "x/."}) {
+            Files.writeString(index, good.replace("emoji_search/mock.first.json", bad));
+            try {
+                GermanPreload.stage(parent, tfSource);
+                throw new AssertionError("Unexpected path " + bad);
+            } catch (IOException expected) {
+                assert parent.list().length == 2;
+            }
+        }
+        Files.writeString(index, good);
+        var pathCheck = Files.createDirectory(work.resolve("empty"));
+        assert !GermanPreload.occupied(pathCheck.toFile());
+        Files.writeString(pathCheck.resolve("data"), "original");
+        assert GermanPreload.occupied(pathCheck.toFile());
+        var cache = tfRoot.toPath().resolve("de_tf/emoji_search/sample.lm");
+        Files.write(cache, new byte[]{1});
+        var recovered = GermanPreload.stage(parent, tfSource);
+        assert !recovered.equals(tfRoot);
+        assert Files.size(cache) == 1;
+        assert Files.size(recovered.toPath().resolve("de_tf/emoji_search/sample.lm")) == 320000;
+        assert GermanPreload.stage(parent, tfSource).equals(recovered);
+        var cachedConfig = recovered.toPath().resolve("de_tf/.config");
+        Files.write(cachedConfig, new byte[982]);
+        try {
+            GermanPreload.stage(parent, tfSource);
+            throw new AssertionError("Corrupt recovery copy accepted");
+        } catch (IOException expected) {
+            assert parent.list().length == 3;
+        }
+        System.out.println("TF model parts and nested metadata preserved. Locale mapping restricted to staged de_tf.");
     }
 }

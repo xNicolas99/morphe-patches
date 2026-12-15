@@ -10,6 +10,8 @@ import zipfile
 
 ROOTS = ("/prism/sipdb", "/product/sipdb", "/odm/sipdb", "/odm/omc/sipdb",
          "/system/omc/sipdb", "/system/T9DB")
+# Honeyboard searches every SwiftKey subdirectory before falling back to the six bare roots.
+SEARCH_DIRS = tuple(root + "/SwiftKey" for root in ROOTS) + ROOTS
 LIMIT = 96 * 1024 * 1024
 SAFE = re.compile(r"config\.xml|[A-Za-z0-9._-]{1,100}\.(?:lm|config|bin|dat|model)")
 
@@ -69,8 +71,8 @@ def read_factory(adb):
 
     if shell("getprop", "ro.product.manufacturer").lower() != "samsung":
         raise ValueError("Bitte genau ein eigenes Samsung-Gerät per ADB verbinden.")
-    for root in ROOTS:
-        path = root + "/SwiftKey/de"
+    for root in SEARCH_DIRS:
+        path = root + "/de"
         for candidate in (path, path + ".apklm"):
             if subprocess.run([adb, "shell", "test", "-r", candidate], timeout=15).returncode:
                 continue

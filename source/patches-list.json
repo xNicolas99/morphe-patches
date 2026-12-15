@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.7",
+  "version": "2.11.0-dev.8",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -7836,7 +7836,7 @@
     },
     {
       "name": "Import German Samsung model",
-      "description": "Experimental, build 594075400 only. Embeds your own Galaxy factory model in the private APK. No model included. Samsung engine support unverified.",
+      "description": "Experimental, build 594075400 only. Imports your private Galaxy de or de_tf ZIP. No model included. Samsung prediction needs an offline device test.",
       "default": false,
       "category": null,
       "dependencies": [
@@ -7913,8 +7913,8 @@
       "options": [
         {
           "key": "germanModel",
-          "title": "German factory model ZIP",
-          "description": "Choose the private Honeyboard-DE.zip exported from your own Galaxy. Never share the output APK.",
+          "title": "German model ZIP",
+          "description": "Choose Honeyboard-DE.zip or Honeyboard-DE-TF.zip from your Galaxy. Keep the ZIP and resulting APK private.",
           "required": true,
           "type": "kotlin.String",
           "default": null,
