@@ -93,6 +93,13 @@ final class CompletionWords {
         }
 
         void complete(String prefix, List<String> results, boolean frequent) {
+            if (prefix.length() == 1) {
+                // Use the short frequency list only. The main index needs two letters.
+                if (frequent && LETTERS.indexOf(Character.toLowerCase(prefix.charAt(0))) >= 0) {
+                    for (int i = 0; i < common && results.size() < 3; i++) addMatch(words[i], prefix, results);
+                }
+                return;
+            }
             int bucket = bucket(prefix);
             if (bucket < 0) return;
             for (int i = heads[bucket] - 1; i >= 0 && results.size() < 3; i = next[i] - 1) {
@@ -115,11 +122,11 @@ final class CompletionWords {
     }
 
     static String prefix(CharSequence text, int start, int end) {
-        if (text == null || start != end || start < 2 || start > text.length()) return "";
+        if (text == null || start != end || start < 1 || start > text.length()) return "";
         if (start < text.length() && !Character.isWhitespace(text.charAt(start))) return "";
         int at = start;
         while (at > 0 && Character.isLetter(text.charAt(at - 1))) at--;
-        if (start - at < 2 || start - at > LIMIT || (at > 0 && !Character.isWhitespace(text.charAt(at - 1)))) return "";
+        if (start == at || start - at > LIMIT || (at > 0 && !Character.isWhitespace(text.charAt(at - 1)))) return "";
         return text.subSequence(at, start).toString();
     }
 
@@ -165,7 +172,7 @@ final class CompletionWords {
         String completion = word;
         if (!prefix.isEmpty()) {
             String suffix = word.substring(prefix.length());
-            boolean caps = prefix.equals(prefix.toUpperCase(Locale.ROOT));
+            boolean caps = prefix.length() > 1 && prefix.equals(prefix.toUpperCase(Locale.ROOT));
             completion = prefix + (caps ? suffix.toUpperCase(Locale.ROOT) : suffix);
         }
         for (String previous : results) if (previous.equalsIgnoreCase(completion)) return;
@@ -196,7 +203,7 @@ final class CompletionWords {
                 key = key.substring(space + 1);
             }
         }
-        if (prefix.length() < 2) return results;
+        if (prefix.isEmpty()) return results;
         Lexicon first = de ? german : english, second = de ? english : german;
         first.complete(prefix, results, true);
         second.complete(prefix, results, true);

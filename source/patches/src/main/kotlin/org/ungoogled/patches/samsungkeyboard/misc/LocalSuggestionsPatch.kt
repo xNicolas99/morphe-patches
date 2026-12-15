@@ -143,7 +143,7 @@ internal fun BytecodePatchContext.checkLocalPrivacy(incognito: Boolean) {
 
 val localSuggestionsPatch = bytecodePatch(
     name = "Local word completion",
-    description = "Suggests German and English completions, spelling fixes and next words offline. Tap to accept.",
+    description = "Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)

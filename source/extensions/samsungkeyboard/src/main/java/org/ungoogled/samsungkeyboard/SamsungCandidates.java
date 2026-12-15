@@ -78,6 +78,17 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
         addView(button, new LayoutParams(rowHeight, rowHeight));
     }
 
+    /** A non-interactive placeholder during loading, range selections and transient editor failures. */
+    void showIdle() {
+        removeAllViews();
+        TextView label = new TextView(service);
+        label.setGravity(Gravity.CENTER);
+        label.setTextSize(14);
+        label.setText("DE · EN");
+        addView(label, new LayoutParams(LayoutParams.MATCH_PARENT, rowHeight));
+        showRow();
+    }
+
     private void style() {
         boolean dark = getResources().getConfiguration().isNightModeActive();
         int foreground = dark ? 0xfff5f5f7 : 0xff19191e;
@@ -119,7 +130,6 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
             setVisibility(INVISIBLE);
             content.addView(this, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, rowHeight, Gravity.TOP));
         }
-        requestLayout();
     }
 
     /** Honeyboard uses a full-height input view. Its own insets describe where the keys actually begin. */
@@ -152,7 +162,9 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
             return;
         }
         style();
-        FrameLayout next = target();
+        // Once placed above the keyboard, stay there for this editor. Re-entering a Samsung
+        // holder every time it briefly empties moves the editor up and down as the user types.
+        FrameLayout next = content == null ? target() : null;
         if (next != null) {
             try {
                 if (host != next || getParent() != next) {
@@ -160,7 +172,7 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
                     leaveHost();
                     host = next;
                     host.addView(this, new FrameLayout.LayoutParams(
-                            LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+                            LayoutParams.MATCH_PARENT, rowHeight, Gravity.CENTER_VERTICAL));
                     observer = host.getViewTreeObserver();
                     observer.addOnGlobalLayoutListener(this);
                 }

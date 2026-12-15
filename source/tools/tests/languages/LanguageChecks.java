@@ -33,14 +33,19 @@ public final class LanguageChecks {
     }
 
     private static void responses() {
-        assert Downloads.hasCode1004(CODE);
-        assert Downloads.hasCode1004("<s:resultCode xmlns:s='urn:test'>1004</s:resultCode>");
-        assert Downloads.hasCode1004("<response><resultCode> 1004\n</resultCode></response>");
+        assert Downloads.classify(CODE) == Downloads.Result.CODE_1004;
+        assert Downloads.classify("<s:resultCode xmlns:s='urn:test'>1004</s:resultCode>") == Downloads.Result.CODE_1004;
+        assert Downloads.classify("<response><resultCode> 1004\n</resultCode></response>") == Downloads.Result.CODE_1004;
+        String invalidId = "<resultMsg>deviceId is invalid for this model</resultMsg>";
+        assert Downloads.classify("<r>" + invalidId + CODE + "</r>") == Downloads.Result.INVALID_DEVICE;
+        assert Downloads.classify("<r>" + CODE + "<other>" + invalidId + "</other></r>") == Downloads.Result.CODE_1004;
+        assert Downloads.classify("<r>" + CODE + invalidId + invalidId + "</r>") == Downloads.Result.CODE_1004;
+        assert Downloads.classify("<r><resultCode>0</resultCode>" + invalidId + "</r>") == Downloads.Result.OTHER;
         for (String invalid : new String[]{null, "", "1004", "<message>1004</message>", "<resultCode>10040</resultCode>",
                 CODE + "junk", CODE + "<another/>", "<r>" + CODE, "<!--" + CODE + "-->",
                 "<resultCode>1004", "<r>" + CODE + "</broken>", "<r>" + CODE + CODE + "</r>",
                 "<r>" + CODE + "<resultCode>0</resultCode></r>", "<r>" + CODE + " ".repeat(1024 * 1024) + "</r>"}) {
-            assert !Downloads.hasCode1004(invalid) : invalid == null ? "null" : invalid.substring(0, Math.min(60, invalid.length()));
+            assert Downloads.classify(invalid) == Downloads.Result.OTHER : invalid == null ? "null" : invalid.substring(0, Math.min(60, invalid.length()));
             Downloads.answer(invalid);
         }
         assert Handler.tasks.isEmpty();
@@ -100,6 +105,35 @@ public final class LanguageChecks {
         assert next.calls == 2 && old.calls == 1;
     }
 
+    private static void notices() {
+        Locale.setDefault(Locale.GERMAN);
+        Toast.messages.clear();
+        SystemClock.now += 5000;
+        Downloads.updateAnswer(CODE);
+        Handler.drain();
+        assert Toast.messages.size() == 1 && Toast.messages.get(0).contains("Sprachupdate");
+        SystemClock.now += 5000;
+        Downloads.updateAnswer(CODE);
+        Downloads.failed(new Job(), 42);
+        Handler.drain();
+        assert Toast.messages.size() == 1;
+        Downloads.downloadAnswer(CODE);
+        Handler.drain();
+        assert Toast.messages.get(1).contains("Sprachdownload") && !Toast.messages.get(1).contains("Gerätekennung");
+        String rejected = "<r>" + CODE + "<resultMsg>deviceId is invalid TEST_PRIVATE</resultMsg></r>";
+        Downloads.downloadAnswer(rejected);
+        Handler.drain();
+        assert Toast.messages.get(2).contains("Gerätekennung") && !Toast.messages.get(2).contains("TEST_PRIVATE");
+        SystemClock.now += 590000;
+        Downloads.downloadAnswer(rejected);
+        Handler.drain();
+        assert Toast.messages.size() == 3;
+        SystemClock.now += 10000;
+        Downloads.downloadAnswer(rejected);
+        Handler.drain();
+        assert Toast.messages.size() == 4;
+    }
+
     private static void languageRows() {
         assert Languages.preloaded(null, true);
         assert !Languages.preloaded(null, false);
@@ -124,6 +158,7 @@ public final class LanguageChecks {
     public static void main(String[] args) {
         responses();
         jobs();
+        notices();
         languageRows();
     }
 }

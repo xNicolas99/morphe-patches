@@ -24,6 +24,23 @@ public final class Downloads {
     private static final String LANGUAGE = "com.samsung.android.honeyboard.base.languagepack.language.Language";
     private static final int CANCELLED = -17;
     private static long shown;
+    private static final long REPEAT_INTERVAL = 10 * 60 * 1000L;
+    private static long lastResponse;
+    private enum Request {
+        SERVICE("Samsung-Sprachdienst", "Samsung language service"),
+        UPDATE("Samsung-Sprachupdate", "Samsung language update"),
+        DOWNLOAD("Samsung-Sprachdownload", "Samsung language download");
+
+        final String de, en;
+        long lastGeneric, lastModel;
+
+        Request(String de, String en) {
+            this.de = de;
+            this.en = en;
+        }
+    }
+
+    enum Result { OTHER, CODE_1004, INVALID_DEVICE }
     private static volatile RunningList running;
     private static volatile Context application;
 
@@ -59,30 +76,57 @@ public final class Downloads {
         }
     }
 
-    static boolean hasCode1004(String xml) {
-        if (xml == null || !xml.contains("1004") || xml.length() > 1024 * 1024) return false;
+    static Result classify(String xml) {
+        if (xml == null || xml.length() > 1024 * 1024 || !xml.contains("1004")) return Result.OTHER;
         try {
             XmlPullParser parser = Xml.newPullParser();
             parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
             parser.setInput(new StringReader(xml));
-            boolean found = false;
-            int roots = 0;
+            boolean directCode = false, invalidDevice = false;
+            int roots = 0, codes = 0, messages = 0;
             for (int event = parser.next(); event != XmlPullParser.END_DOCUMENT; event = parser.next()) {
-                if (event == XmlPullParser.START_TAG && parser.getDepth() == 1 && ++roots > 1) return false;
-                if (event == XmlPullParser.START_TAG && "resultCode".equals(parser.getName())) {
-                    if (found || !"1004".equals(parser.nextText().trim())) return false;
-                    found = true;
+                if (event != XmlPullParser.START_TAG) continue;
+                int depth = parser.getDepth();
+                if (depth == 1 && ++roots > 1) return Result.OTHER;
+                if ("resultCode".equals(parser.getName())) {
+                    if (++codes > 1 || !"1004".equals(parser.nextText().trim())) return Result.OTHER;
+                    directCode = depth == 2;
+                } else if (depth == 2 && "resultMsg".equals(parser.getName())) {
+                    // Only classify explicit wording next to the code. Never display server text.
+                    messages++;
+                    String message = parser.nextText().trim().toLowerCase(Locale.ROOT);
+                    invalidDevice = message.startsWith("deviceid is invalid") || message.startsWith("invalid deviceid");
                 }
             }
-            return found && parser.getDepth() == 0;
+            if (codes != 1 || parser.getDepth() != 0) return Result.OTHER;
+            return directCode && messages == 1 && invalidDevice ? Result.INVALID_DEVICE : Result.CODE_1004;
         } catch (XmlPullParserException | IOException | RuntimeException e) {
-            return false;
+            return Result.OTHER;
         }
     }
 
-    /** Never persist a refusal, infer it from the device manufacturer, or apply it to a different job. */
-    public static void answer(String xml) {
-        if (hasCode1004(xml)) new Handler(Looper.getMainLooper()).post(() -> show(true));
+    public static void answer(String xml) { answer(xml, Request.SERVICE); }
+    public static void updateAnswer(String xml) { answer(xml, Request.UPDATE); }
+    public static void downloadAnswer(String xml) { answer(xml, Request.DOWNLOAD); }
+
+    private static void answer(String xml, Request request) {
+        Result result = classify(xml);
+        if (result != Result.OTHER) new Handler(Looper.getMainLooper()).post(() -> {
+            long now = SystemClock.elapsedRealtime();
+            if (application == null) return;
+            lastResponse = now;
+            boolean model = result == Result.INVALID_DEVICE;
+            long previous = model ? request.lastModel : request.lastGeneric;
+            if (previous != 0 && now - previous < REPEAT_INTERVAL) return;
+            if (model) request.lastModel = now;
+            else request.lastGeneric = now;
+            boolean de = "de".equals(Locale.getDefault().getLanguage());
+            String label = de ? request.de : request.en;
+            String reason = model
+                    ? (de ? " – Gerätekennung abgelehnt" : " – device ID rejected")
+                    : (de ? " fehlgeschlagen" : " failed");
+            notifyUser(label + reason + " (1004).");
+        });
     }
 
     public static void downloads(Object list, String name) {
@@ -135,7 +179,7 @@ public final class Downloads {
                     }
                 }
             }
-            show(false);
+            showFailure();
         });
     }
 
@@ -154,17 +198,19 @@ public final class Downloads {
         return null;
     }
 
-    private static void show(boolean response) {
+    private static void showFailure() {
         long now = SystemClock.elapsedRealtime();
-        Context app = application;
-        if (app == null || (shown != 0 && now - shown < 4000)) return;
+        // A job failure often follows the XML response. Avoid a second, misleading connectivity hint.
+        if (application == null || (shown != 0 && now - shown < 4000)
+                || (lastResponse != 0 && now - lastResponse < 4000)) return;
+        shown = now;
         boolean de = "de".equals(Locale.getDefault().getLanguage());
-        String message = response
-                ? (de ? "Samsung-Sprachdienst meldet Code 1004." : "Samsung language service returned code 1004.")
-                : (de ? "Sprachdownload fehlgeschlagen. Verbindung prüfen." : "Language download failed. Check connectivity.");
+        notifyUser(de ? "Sprachdownload fehlgeschlagen." : "Language download failed.");
+    }
+
+    private static void notifyUser(String message) {
         try {
-            Toast.makeText(app, message, Toast.LENGTH_LONG).show();
-            shown = now;
+            Toast.makeText(application, message, Toast.LENGTH_LONG).show();
         } catch (RuntimeException ignored) {
             // No notification permission or background service is needed.
         }

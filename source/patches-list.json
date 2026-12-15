@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.5",
+  "version": "2.11.0-dev.6",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -8137,7 +8137,7 @@
     },
     {
       "name": "Local word completion",
-      "description": "Suggests German and English completions, spelling fixes and next words offline. Tap to accept.",
+      "description": "Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline.",
       "default": false,
       "category": null,
       "dependencies": [
