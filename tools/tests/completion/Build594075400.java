@@ -22,10 +22,11 @@ public class Build594075400 {
     public static void main(String[] args) throws Exception {
         var options = Set.copyOf(Arrays.asList(args).subList(1, args.length));
         var container = DexFileFactory.loadDexContainer(new File(args[0]), Opcodes.getDefault());
-        int answers = 0, registrations = 0, errors = 0, flags = 0, logs = 0;
+        int downloads = 0, updates = 0, registrations = 0, errors = 0, flags = 0, logs = 0;
         // Eight additions without a skin-tone modifier in Unicode emoji-test.txt 17.0.
         var missing = new HashSet<>(Set.of("🫪", "🫯", "🫈", "🧑‍🩰", "🫍", "🛘", "🪊", "🪎"));
         int selectors = 0, categoryMethods = 0;
+        int facePairs = 0;
         int mic = 0, stop = 0, samsung = 0, holders = 0;
         String local = "Lorg/ungoogled/samsungkeyboard/";
         for (String file : container.getDexEntryNames()) {
@@ -34,9 +35,13 @@ public class Build594075400 {
                 if (type.startsWith("Lrc0/")) {
                     for (var m : c.getMethods()) {
                         if (m.getImplementation() == null) continue;
+                        String previous = null;
                         for (var i : m.getImplementation().getInstructions()) {
-                            if (i instanceof ReferenceInstruction ref && ref.getReference() instanceof StringReference literal)
+                            if (i instanceof ReferenceInstruction ref && ref.getReference() instanceof StringReference literal) {
+                                if ("🥺".equals(previous) && "🥹".equals(literal.getString())) facePairs++;
+                                previous = literal.getString();
                                 missing.remove(literal.getString());
+                            }
                         }
                     }
                 }
@@ -94,7 +99,14 @@ public class Build594075400 {
                                 !(ref.getReference() instanceof MethodReference call)) continue;
                         String key = call.getDefiningClass() + "->" + call.getName();
                         if (type.equals("Lkl/e;")) {
-                            if (key.equals(local + "Downloads;->answer")) answers++;
+                            if (key.equals(local + "Downloads;->downloadAnswer")) {
+                                if (!m.getName().equals("a")) throw new AssertionError(m);
+                                downloads++;
+                            }
+                            if (key.equals(local + "Downloads;->updateAnswer")) {
+                                if (!Set.of("h", "i").contains(m.getName())) throw new AssertionError(m);
+                                updates++;
+                            }
                             if (key.equals("Llo/b;->j") || key.equals("Llo/b;->H")) logs++;
                         }
                         if (type.equals("Lo50/h;") && key.equals(local + "Downloads;->active")) registrations++;
@@ -117,7 +129,9 @@ public class Build594075400 {
         if (!missing.isEmpty()) throw new AssertionError("Missing Emoji 17 base entries " + missing);
         expect("Emoji version methods", selectors, 1);
         expect("Emoji 17 category methods", categoryMethods, 9);
-        expect("Store answer observers", answers, 3);
+        expect("Pleading face followed by face holding back tears", facePairs, 1);
+        expect("Language download observer", downloads, 1);
+        expect("Language update observers", updates, 2);
         expect("Queue registration hooks", registrations, 2);
         expect("Error hooks", errors, 1);
         expect("Layout flags", flags, options.contains("layout") ? 1 : 0);

@@ -75,6 +75,14 @@ internal val languageDownloadsPatch = bytecodePatch(
         }
         var answers = 0
         for ((type, method) in sites) {
+            // Samsung also requests the same service for background version checks.
+            // Classify at build time. Never pass the request URL to the extension.
+            val markers = method.strings()
+            val callback = when {
+                "[getDownloadInfo] url = " in markers -> "downloadAnswer"
+                "[update Check] url = " in markers || "[updateCheck] url: " in markers -> "updateAnswer"
+                else -> "answer"
+            }
             val mutable = mutableClassDefBy(type).methods.first {
                 it.name == method.name && it.parameterTypes == method.parameterTypes && it.returnType == method.returnType
             }
@@ -85,7 +93,7 @@ internal val languageDownloadsPatch = bytecodePatch(
                 if (result?.opcode != Opcode.MOVE_RESULT_OBJECT) continue
                 // The range form, since the result's register may be past v15.
                 val register = "v${(result as OneRegisterInstruction).registerA}"
-                mutable.addInstruction(index + 2, "invoke-static/range { $register .. $register }, $DOWNLOADS->answer(Ljava/lang/String;)V")
+                mutable.addInstruction(index + 2, "invoke-static/range { $register .. $register }, $DOWNLOADS->$callback(Ljava/lang/String;)V")
                 answers++
             }
         }
