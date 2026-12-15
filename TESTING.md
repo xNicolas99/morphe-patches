@@ -10,6 +10,12 @@ Die Original-APK mit Build 594075400 bestand mit Patcher 2.9.1-dev.10 fünf Prof
 
 Der [lokale Test](tools/tests/preload/run.sh) überprüft Auswahl, Größen, Ablehnung persönlicher Dateien, Index, Dateihashes und die Zuordnung regionaler Sprachkennungen. Ein belegter Downloadordner verhindert nur die Übernahme der betreffenden Sprache. Der Screenshot von Sprachpakete 2.0 bestätigt die Erkennung von Deutsch und Englisch (USA) auf einem Galaxy. Die echten Modelle blieben auf dem Gerät. Die Übernahme auf dem Xiaomi steht aus.
 
+### Sprachpakete 2.1
+
+Die Tests mit SDK 36 und 37 prüfen die Trennung von Testkopie und Systemtastatur. Eine künstliche Werksstruktur enthält einen leeren koreanischen Modellordner, ein weiteres Sprachkürzel, einen Verweis, einen privaten Ordner und Verzeichnisse für drei andere Engines. Die Übersicht erklärt die Ablehnung, ohne private Dateinamen oder Pfade zu nennen. Die privat signierte APK verwendet denselben Schlüssel und dieselben Manifest-Einträge wie Version 2.0. Die Bedienung auf dem Galaxy ist noch nicht geprüft.
+
+Ein weiterer Patchtest verwendet die veröffentlichte dev.9-MPP mit einer synthetischen ZIP aus 15 deutschen und 19 US-englischen Dateien entsprechend den beobachteten Dateianzahlen. Das Profil enthält die beiden Namensoptionen, den Telemetriepatch, die Nicht-One-UI-Unterstützung, Emoji 17 und den Paketimport. Beide Pakete waren bytegenau eingebettet. Alle 46 nativen Bibliotheken blieben unverändert.
+
 ## Deutsches Transformer-Modell in dev.8
 
 Ein Galaxy mit dem DE-Sprachtest 1.6 bestätigte beide Punktdateien und 15 passende Dateien. Die [Exportprüfung](tools/tests/galaxytransfer/run.sh) verwendet die SDKs 36 und 37. Der [Importtest](tools/tests/preload/run.sh) rekonstruiert die neun Dateien des Hauptordners und sechs Dateien unter `emoji_search` mit künstlichen Inhalten. Die Größen ergeben zusammen 9.183.505 Bytes. Die beiden `.config` mit 982 und 696 Bytes bleiben getrennt. Auch gleich große, beschädigte Dateien und eine abgeschnittene Kopie werden bei der erneuten Bereitstellung erkannt. Geprüft werden beide Ordnernamen, die unveränderte Zuordnung der Inhalte, die eingeschränkte Sprachzuordnung, unvollständige Modelle, private Dateinamen, Pfadwechsel, Mischarchive, fehlerhafte Indexeinträge und zu große JSON-Dateien.

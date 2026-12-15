@@ -126,6 +126,25 @@ public class FactoryChecks {
         assert bundle.rejected.containsKey("en_gb") && bundle.rejected.containsKey("fr");
         assert !bundle.rejected.containsKey("not_a_language");
         assert bundle.choices.get("de").size() == 9183505;
+        Path engine = Files.createDirectories(work.resolve("engines/SwiftKey"));
+        Files.createDirectories(engine.resolveSibling("Omron/ja_om"));
+        Files.createDirectory(engine.resolveSibling("Xt9"));
+        Files.createDirectory(engine.resolveSibling("SOGOUDB"));
+        Files.createDirectory(engine.resolve("ko"));
+        Files.createDirectory(engine.resolve("bg_tf"));
+        Files.createDirectory(engine.resolve("private_words"));
+        Files.createSymbolicLink(engine.resolve("lt_tf"), us);
+        Files.writeString(engine.resolve("de_pp"), "private");
+        LanguagePacks diagnostic = LanguagePacks.scan(tf.getParent().toFile(), engine.toFile());
+        assert diagnostic.choices.keySet().equals(java.util.Set.of("de"));
+        assert diagnostic.overview().contains("Koreanisch · Ordner ist leer.");
+        assert diagnostic.overview().contains("Japanisch · Omron");
+        assert diagnostic.overview().contains("SOGOUDB") && diagnostic.overview().contains("Xt9");
+        assert diagnostic.report().contains("Bulgarisch");
+        assert !diagnostic.report().contains("Litauisch") && !diagnostic.report().contains("private");
+        assert !diagnostic.report().contains(engine.toString());
+        assert !diagnostic.overview().contains("private_words");
+        System.out.println("Firmware, alternate engines and rejected languages reported without personal filenames");
         bundle.save(java.util.List.of("en_us", "de", "es"), Files.newOutputStream(work.resolve("multi.zip")));
         for (var invalid : java.util.List.of(java.util.List.<String>of(), java.util.List.of("de","de"), java.util.List.of("de","fr"))) {
             try {

@@ -1,10 +1,10 @@
 # Sprachpakete für das eigene Galaxy
 
-Mit **Sprachpakete 2.0** lassen sich mehrere eigene Modelle in einem Arbeitsgang für Morphe exportieren. Die App ist ein Update der separaten Testkopie **DE-Sprachtest** auf Basis von Honeyboard 5.9.40.75, Build 594075400. Für eine vorhandene deutsche ZIP aus 1.6 genügt der [Import auf dem Xiaomi](../galaxy-export/README.md#auf-dem-xiaomi).
+Mit **Sprachpakete 2.1** lassen sich mehrere eigene Modelle in einem Arbeitsgang für Morphe exportieren. Die App ist ein Update der separaten Testkopie **DE-Sprachtest** auf Basis von Honeyboard 5.9.40.75, Build 594075400. Für eine vorhandene deutsche ZIP aus 1.6 genügt der [Import auf dem Xiaomi](../galaxy-export/README.md#auf-dem-xiaomi).
 
 ## Auf dem Galaxy
 
-1. Das Archiv mit **Sprachpakete-2.0.apk** entpacken und die APK als Update der Testkopie installieren. Vorhandene App-Daten behalten. Der Paketname bleibt `org.ungoogled.galaxytest`. Bei einer Aufforderung zum Ersetzen der originalen Samsung-Tastatur abbrechen. Die beiden Eingabedienste der Testkopie bleiben deaktiviert.
+1. Das Archiv mit **Sprachpakete-2.1.apk** entpacken und die APK als Update der Testkopie installieren. Vorhandene App-Daten behalten. Der Paketname bleibt `org.ungoogled.galaxytest`. Bei einer Aufforderung zum Ersetzen der originalen Samsung-Tastatur abbrechen. Die beiden Eingabedienste der Testkopie bleiben deaktiviert.
 2. **Sprachpakete** öffnen. Bei Bedarf **Erneut prüfen** antippen. Auf dem getesteten Galaxy zeigte die App Deutsch aus der Testkopie mit 15 Dateien und Englisch (USA) aus den Werksdaten mit 19 Dateien. Die Anzahl kann von Gerät zu Gerät abweichen. Nur die gewünschten Pakete ankreuzen. Deutsch ist bei Verfügbarkeit vorausgewählt.
 3. Fehlt eine Sprache, in der Testkopie **Eingabesprachen öffnen** und die gewünschte Sprache aktivieren. Dann unter **Texterkennung öffnen** für diese Sprache einen angebotenen Download abwarten. Bereits aktive Schalter eingeschaltet lassen. Zurück in die Übersicht wechseln. Ein aktives Layout oder ein Schalter garantiert kein exportierbares Vorhersagemodell.
 4. **Auswahl speichern** antippen. Wenn du die Pakete für diesen Zweck verwenden darfst, die Datei `Honeyboard-Sprachen.zip` lokal speichern und privat auf das Xiaomi übertragen. Die ZIP geschlossen lassen. Für eine Änderung der Auswahl eine neue ZIP mit allen gewünschten Paketen erstellen.
@@ -17,7 +17,13 @@ Mit dev.9 die unveränderte Originaldatei 594075400 (134.890.556 Byte) aus dem G
 
 Der Exporter sucht nach unterstützten SwiftKey-Modellen in seinem eigenen `getDir("SwiftKey", 0)` und in sechs festen Werksverzeichnissen. Das Modell der Testkopie hat Vorrang vor den Werksdaten. Bei mehreren passenden Varianten aus derselben Quelle wird die Transformer-Variante bevorzugt. Eine Sprache erscheint höchstens einmal. Die ZIP enthält bis zu 16 Pakete mit jeweils höchstens 96 MiB und zusammen höchstens 128 MiB vor dem Packen.
 
-Die Version 2.0 erkennt 44 Sprach- und Regionskennungen. Das ist eine Liste möglicher Ordnernamen. Das Gerät muss für die jeweilige Sprache passende Dateien bereitstellen. Samsung verwendet mehrere Engines. Beispielsweise sucht Build 594075400 über `to.b.d()` nach `Omron/ja_om/` für Japanisch, während die SwiftKey-Suche über `to.b.g()` läuft. Werksordner anderer Engines sind vom Export ausgenommen. Wenn die Strukturprüfung eine erkannte Sprache ablehnt, zeigt die App einen Hinweis in der Übersicht.
+Die Versionen 2.0 und 2.1 erkennen 44 Sprach- und Regionskennungen. Das ist eine Liste möglicher Ordnernamen. Das Gerät muss für die jeweilige Sprache passende Dateien bereitstellen. Samsung verwendet mehrere Engines. Beispielsweise sucht Build 594075400 über `to.b.d()` nach `Omron/ja_om/` für Japanisch, während die SwiftKey-Suche über `to.b.g()` läuft. Werksordner anderer Engines sind vom Export ausgenommen. Wenn die Strukturprüfung eine erkannte Sprache ablehnt, zeigt die App einen Hinweis in der Übersicht.
+
+## Modellprüfung ab Version 2.1
+
+Eine abgewiesene Sprache erscheint mit dem ersten Grund unter der Auswahl. **Modellprüfung anzeigen** öffnet die Details. Die Prüfung unterscheidet den eigenen SwiftKey-Ordner, die lesbaren Werksordner und einen abgewiesenen Modellordner. Die Übersicht erkennt weitere zweistellige ISO-Sprachkennungen außerhalb der Exportliste und zeigt deren Sprachbezeichnungen an. Sie gibt keine beliebigen Ordnernamen aus. Für `Omron/ja_om`, `Xt9` und `SOGOUDB` wird nur geprüft, ob der betreffende Werksordner sichtbar ist. Seine Existenz ist kein Beleg für ein vollständiges Sprachpaket.
+
+Ein Beispiel aus den Gerätetests umfasst vier aktive Eingabesprachen, sieben Einträge in der Liste heruntergeladener Sprachen und zwei exportierbare Modelle. Für Deutsch und Englisch genügt die gemeinsame ZIP aus Version 2.0. Der koreanische Schalter war aktiv, die Ursache für den fehlenden Export war auf dem Bild nicht sichtbar. Japanisch nutzt in diesem Build einen eigenen Omron-Pfad.
 
 ## Umfang und Datenschutz
 
@@ -53,8 +59,8 @@ morphe patch --unsigned --exclusive --validate \
   -p "$DEV7" --enable="Change package name" "-O=packageName=org.ungoogled.galaxytest" \
   --enable="Change app name" "-O=appName=Sprachpakete" --enable="Disable telemetry" \
   -p "$PWD/build/test.mpp" --enable="Galaxy language test" -o "$PWD/build/unsigned.apk" "$APK"
-apksigner sign --ks "$KEYSTORE" --out "$PWD/build/Sprachpakete-2.0.apk" "$PWD/build/unsigned.apk"
-apksigner verify --verbose "$PWD/build/Sprachpakete-2.0.apk"
-python3 tools/tests/galaxytransfer/verify_apk.py "$PWD/build/deps/aapt2" "$PWD/build/Sprachpakete-2.0.apk"
+apksigner sign --ks "$KEYSTORE" --out "$PWD/build/Sprachpakete-2.1.apk" "$PWD/build/unsigned.apk"
+apksigner verify --verbose "$PWD/build/Sprachpakete-2.1.apk"
+python3 tools/tests/galaxytransfer/verify_apk.py "$PWD/build/deps/aapt2" "$PWD/build/Sprachpakete-2.1.apk"
 ANDROID_JAR="$PWD/build/deps/android-36/android.jar" bash tools/tests/galaxytransfer/run.sh
 ```
