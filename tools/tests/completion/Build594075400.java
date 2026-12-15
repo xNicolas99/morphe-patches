@@ -27,7 +27,7 @@ public class Build594075400 {
         var missing = new HashSet<>(Set.of("🫪", "🫯", "🫈", "🧑‍🩰", "🫍", "🛘", "🪊", "🪎"));
         int selectors = 0, categoryMethods = 0;
         int facePairs = 0;
-        int preload = 0, begin = 0, mic = 0, stop = 0, samsung = 0, holders = 0;
+        int preload = 0, locale = 0, status = 0, begin = 0, mic = 0, stop = 0, samsung = 0, holders = 0;
         String local = "Lorg/ungoogled/samsungkeyboard/";
         for (String file : container.getDexEntryNames()) {
             for (var c : container.getEntry(file).getDexFile().getClasses()) {
@@ -105,6 +105,21 @@ public class Build594075400 {
                             expect("Preload path", args2.getRegisterD(), 0);
                             preload++;
                         }
+                        if (type.equals("Lo50/u;") && key.equals(local + "GermanPreload;->locale")) {
+                            if (!m.getName().equals("Y")) throw new AssertionError(m);
+                            var localeCall = (FiveRegisterInstruction) instruction;
+                            expect("Lookup root", localeCall.getRegisterC(), 5);
+                            expect("Folder", localeCall.getRegisterD(), 6);
+                            expect("Parsed language", localeCall.getRegisterE(), 0);
+                            locale++;
+                        }
+                        if (type.equals("Lo50/u;") && key.equals(local + "GermanPreload;->registration")) {
+                            if (!m.getName().equals("S")) throw new AssertionError(m);
+                            var result = (FiveRegisterInstruction) instruction;
+                            expect("Preload root", result.getRegisterC(), 0);
+                            expect("Registration result", result.getRegisterD(), 5);
+                            status++;
+                        }
                         if (service && key.equals(local + "LocalSuggestions;->begin")) {
                             if (!m.getName().equals("onStartInput")) throw new AssertionError(m);
                             var range = (RegisterRangeInstruction) instruction;
@@ -142,6 +157,8 @@ public class Build594075400 {
         }
         if (!missing.isEmpty()) throw new AssertionError("Missing Emoji 17 base entries " + missing);
         expect("Preload hook", preload, options.contains("preload") ? 1 : 0);
+        expect("Preload locale", locale, options.contains("preload") ? 1 : 0);
+        expect("Preload status", status, options.contains("preload") ? 1 : 0);
         expect("Restart hook", begin, options.contains("row") ? 1 : 0);
         expect("Emoji version methods", selectors, 1);
         expect("Emoji 17 category methods", categoryMethods, 9);

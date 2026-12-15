@@ -8,7 +8,7 @@ import java.util.zip.ZipFile;
 public final class TransferChecks {
     private static void sidecars(Path dir) throws IOException {
         for (String extension : new String[]{"config", "lm1", "lm2", "lm3", "json", "a.json", "b.json"})
-            Files.writeString(dir.resolve("mock." + extension), "{}");
+            Files.writeString(dir.resolve(extension.equals("config") ? ".config" : "mock." + extension), "{}");
     }
 
     private static String rejected(Path root, String reason) throws Exception {
@@ -40,7 +40,7 @@ public final class TransferChecks {
         Files.write(model, new byte[16384]);
         rejected(root, "Modellteil fehlt");
         sidecars(de);
-        var sub = Files.createDirectory(de.resolve("meta"));
+        var sub = Files.createDirectory(de.resolve("emoji_search"));
         var extra = Files.writeString(sub.resolve("private.json"), "{}");
         rejected(root, "persönliche Daten");
         Files.delete(extra);
@@ -51,6 +51,9 @@ public final class TransferChecks {
         assert rejected(root, "Unbekannter Dateityp").contains("1 × .unknown · 2 B");
         Files.delete(extra);
         Files.writeString(sub.resolve("metadata.json"), "{}");
+        rejected(root, "Emoji-Suchmodell unvollständig");
+        Files.writeString(sub.resolve(".config"), "{}");
+        Files.write(sub.resolve("test.lm"), new byte[2048]);
         var alias = Files.createSymbolicLink(work.resolve("alias"), root.getParent());
         assert Factory.localBase(alias.resolve("SwiftKey").toFile(), "de_tf", new StringBuilder()) != null;
         var other = Files.createDirectory(work.resolve("other"));
@@ -80,15 +83,20 @@ public final class TransferChecks {
             boolean tf = id.equals("de_tf");
             if (tf) {
                 sidecars(dir);
-                Files.writeString(Files.createDirectory(dir.resolve("meta")).resolve("x.json"), "{}");
+                var nested = Files.createDirectory(dir.resolve("emoji_search"));
+                Files.writeString(nested.resolve("x.json"), "{}");
+                Files.writeString(nested.resolve(".config"), "{}");
+                Files.write(nested.resolve("test.lm"), new byte[2048]);
             }
             Factory files = Factory.localBase(root.toFile(), id, new StringBuilder());
             var target = root.resolve(id + ".zip");
             files.export(Files.newOutputStream(target));
             try (var zip = new ZipFile(target.toFile())) {
-                assert zip.size() == (tf ? 10 : 2);
+                assert zip.size() == (tf ? 12 : 2);
                 if (tf) {
-                    assert zip.getEntry("de_tf/meta/x.json") != null;
+                    assert zip.getEntry("de_tf/emoji_search/x.json") != null;
+                    assert zip.getEntry("de_tf/.config") != null;
+                    assert zip.getEntry("de_tf/emoji_search/.config") != null;
                     assert zip.getEntry("de_tf/mock.lm3") != null;
                 }
                 assert zip.getEntry(id + "/config.xml") != null;

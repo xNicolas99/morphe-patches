@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T05:30:00",
-  "description": "Honeyboard preview. Keeps the local suggestion row during input restarts. Experimental German model import for 594075400 requires your own Galaxy factory export. No model included. Native prediction unverified.",
-  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.7/patches-2.11.0-dev.7.mpp",
-  "version": "2.11.0-dev.7",
+  "created_at": "2026-12-15T08:41:44",
+  "description": "Honeyboard preview. Experimental private German model import for Galaxy de and de_tf exports on build 594075400. No model included. Native prediction unverified.",
+  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.8/patches-2.11.0-dev.8.mpp",
+  "version": "2.11.0-dev.8",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY="
 }

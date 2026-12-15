@@ -16,5 +16,5 @@ javac --release 11 -encoding UTF-8 -cp "$deps/android-36/android.jar" -d "$tmp/c
 java -cp "$deps/r8.jar" com.android.tools.r8.D8 --min-api 33 --lib "$deps/android-36/android.jar" \
     --output "$tmp/extension" "$tmp"/classes/org/ungoogled/honeyboardexport/*.class
 cp "$tmp/extension/classes.dex" "$tmp/patch/extensions/transfer.mpe"
-printf 'Manifest-Version: 1.0\nName: Galaxy language test\nVersion: 1.5.0\nPatcher-Version: 2.0.0\n\n' > "$tmp/mf"
+printf 'Manifest-Version: 1.0\nName: Galaxy language test\nVersion: 1.6.0\nPatcher-Version: 2.0.0\n\n' > "$tmp/mf"
 jar --create --file "$target" --manifest "$tmp/mf" -C "$tmp/patch" .

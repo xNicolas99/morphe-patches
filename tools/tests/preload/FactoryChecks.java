@@ -88,5 +88,24 @@ public class FactoryChecks {
         Files.createSymbolicLink(links.resolve("de"), dir);
         assert Factory.probe(links.toFile(), new Factory.Scan()) == null;
         System.out.println("Factory directory, packed model, personal data and link checks passed");
+        // Only the sizes and top-level types observed on a Galaxy. All data is synthetic.
+        Path tf = Files.createDirectories(work.resolve("copy/de_tf"));
+        Files.writeString(tf.resolve("config.xml"), config + " ".repeat(162 - config.length()));
+        for (String extension : new String[]{"config", "first.json", "second.json", "third.json"}) {
+            int size = extension.equals("config") ? 982 : 478;
+            Files.writeString(tf.resolve(extension.equals("config") ? ".config" : "mock." + extension), "{}" + " ".repeat(size - 2));
+        }
+        int[] sizes = {7503609, 857977, 168221, 275};
+        for (int i = 0; i < sizes.length; i++) {
+            Files.write(tf.resolve("sample.lm" + (i == 0 ? "" : i)), new byte[sizes[i]]);
+        }
+        var emoji = Files.createDirectory(tf.resolve("emoji_search"));
+        Files.writeString(emoji.resolve(".config"), "{}" + " ".repeat(694));
+        for (String id : new String[]{"first", "second", "third"})
+            Files.writeString(emoji.resolve("mock." + id + ".json"), "{}" + " ".repeat(476));
+        Files.write(emoji.resolve("sample.lm"), new byte[320000]);
+        Files.write(emoji.resolve("other.lm"), new byte[328715]);
+        Factory local = Factory.localBase(tf.getParent().toFile(), "de_tf", new StringBuilder());
+        local.export(Files.newOutputStream(work.resolve("tf.zip")));
     }
 }

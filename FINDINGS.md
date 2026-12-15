@@ -4,6 +4,10 @@
 
 **46 Befunde** ergeben sich aus 14 zu Honeyboard und SBoard, fünf zur Zwischenablage, drei zur Spracheingabe, zehn zu Samsung-Komponenten, sieben zu weiteren Apps und sieben zum Build. 35 sind bestätigt, drei wahrscheinlich und acht unbestätigt. 19 haben hohen, 23 mittleren und vier niedrigen Schweregrad. Der Status beschreibt die Beweislage vor der Änderung. Maßnahme und verbleibende Prüfungen stehen in der letzten Spalte.
 
+## Nachtrag zum Sprachmodell vom 15. Dezember 2026
+
+Ein Galaxy mit der separaten Testkopie der APK 594075400 bestätigte im DE-Sprachtest 1.6 die Struktur von `de_tf`. Die zwei Punktdateien wurden zuvor durch die Namensprüfung abgelehnt. Die [Analyse des Imports](HONEYBOARD_ANALYSIS.md#experimenteller-lokaler-import-in-dev8) trennt diesen lokalen Fehler von der ungeklärten Samsung-Antwort 1004. Die native deutsche Vorhersage auf dem Zielgerät bleibt offen.
+
 ## Gerätediagnose zu dev.3
 
 Der Fehlerbericht belegt einen rekursiven Schließpfad der lokalen Leiste. [Dev.4](TESTING.md#wechsel-in-die-einstellungen) entfernt die erneute Anforderung an das System, berücksichtigt Samsungs eigene Fenstergeometrie und ermöglicht die Auswahl des integrierten Emoji-17-Katalogs. Die Korrektur des Leerbereichs und die Zeichenwiedergabe erfordern eine erneute Prüfung auf dem Telefon.

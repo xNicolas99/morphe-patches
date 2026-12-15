@@ -249,6 +249,7 @@ final class Factory {
                 else if (!attr.isRegularFile()) type = "Verweis oder Sonderdatei";
                 else if (personal(name)) type = "Ausgeschlossene Datei";
                 else if (name.equals("config.xml")) type = "config.xml";
+                else if (name.equals(".config")) type = ".config (Punktdatei)";
                 else {
                     int dot = name.lastIndexOf('.');
                     String extension = dot < 0 ? "" : name.substring(dot + 1);
@@ -266,7 +267,7 @@ final class Factory {
             report.append(stats[0]).append(" × ").append(type).append(" · ").append(stats[1]).append(" B\n");
         }
         if (sub != null) {
-            report.append("Im Unterordner\n");
+            report.append(sub.getName().equals("emoji_search") ? "In emoji_search\n" : "Im Unterordner\n");
             inventory(sub, report, false);
         }
     }
@@ -296,8 +297,7 @@ final class Factory {
             BasicFileAttributes attr = Files.readAttributes(child.toPath(), BasicFileAttributes.class,
                     LinkOption.NOFOLLOW_LINKS);
             if (attr.isDirectory() && tf && prefix.isEmpty() && safeFolder(name)) {
-                // Android compilation profiles and unused factory alternatives are not model files.
-                if ("dexopt".equals(name) || "small_lm".equals(name) || "origin_lm".equals(name)) continue;
+                if (!name.equals("emoji_search")) throw rejected(report, "Unbekannter Modellunterordner.");
                 if (++folders > 1) throw rejected(report, "Mehrere Modellunterordner.");
                 collect(files, child, true, name + "/", report);
                 continue;
@@ -361,10 +361,11 @@ final class Factory {
                     String text = xml.toString("UTF-8");
                     if (text.contains("<!")) throw rejected(report, "XML enthält eine Deklaration oder einen Kommentar.");
                     if (!text.contains("<Version>")) throw rejected(report, "Versionselement fehlt in config.xml.");
-                    if (!text.matches("(?s).*<Version>[0-9]+(\\.[0-9]+)*</Version>.*"))
+                    if (!text.matches("(?s).*<Version>\\s*[0-9]+(\\.[0-9]+)*\\s*</Version>.*"))
                         throw rejected(report, "Abweichendes Versionsformat in config.xml.");
                 }
-                binary |= !config && total >= 4096 && zero;
+                binary |= !config && total >= 4096 && zero && (packed || !source.getName().equals("de_tf")
+                        || name.endsWith(".lm") && name.indexOf('/') < 0);
                 if (dest != null) dest.closeEntry();
             }
             if (!binary) throw rejected(report, "Keine Binärdatei ab 4096 B mit Nullbyte.");
@@ -373,6 +374,12 @@ final class Factory {
                     if (files.keySet().stream().noneMatch(n -> n.indexOf('/') < 0 && n.endsWith(suffix)))
                         throw rejected(report, "Modellteil fehlt · " + suffix);
                 }
+                if (files.keySet().stream().anyMatch(n -> n.startsWith("emoji_search/"))
+                        && (!files.keySet().stream().anyMatch("emoji_search/.config"::equals)
+                        || files.keySet().stream().noneMatch(n -> n.startsWith("emoji_search/") && n.endsWith(".lm"))))
+                    throw rejected(report, "Emoji-Suchmodell unvollständig.");
+                if (files.keySet().stream().anyMatch(".config"::equals)) report.append(".config im Hauptordner erkannt.\n");
+                if (files.keySet().stream().anyMatch("emoji_search/.config"::equals)) report.append("emoji_search mit .config erkannt.\n");
             }
             report.append(files.size()).append(" Dateien im passenden Format.\n");
         }
@@ -384,9 +391,9 @@ final class Factory {
         if (personal(name)) throw rejected(report, "Mögliche persönliche Daten ausgeschlossen.");
         if (files.size() >= 64) throw rejected(report, "Dateilimit erreicht.");
         if (files.containsKey(name)) throw rejected(report, "Doppelter Dateiname.");
-        String pattern = tf ? "(?:[A-Za-z0-9_-][A-Za-z0-9._+-]{0,63}/)?[A-Za-z0-9._+-]{1,100}\\.(lm[123]?|config|bin|dat|model|json)"
+        String pattern = tf ? "(?:emoji_search/)?(?:\\.config|[A-Za-z0-9._+-]{1,100}\\.(lm[123]?|config|bin|dat|model|json|zlib))"
                 : "[A-Za-z0-9._-]{1,100}\\.(lm|config|bin|dat|model)";
-        if ((!name.equals("config.xml") && !name.matches(pattern)) || lower.contains(".."))
+        if ((!name.equals("config.xml") && !name.equals(".config") && !name.matches(pattern)) || lower.contains(".."))
             throw rejected(report, "Unbekannter Dateityp oder unzulässiger Name.");
         files.put(name, entry);
     }

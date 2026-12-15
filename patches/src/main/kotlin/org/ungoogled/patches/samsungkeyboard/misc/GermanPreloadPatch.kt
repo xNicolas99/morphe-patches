@@ -20,7 +20,7 @@ import java.io.File
 import java.io.IOException
 import java.util.logging.Logger
 
-// Only change the root supplied to the stock preload scan, never the download or readiness checks.
+// Scope the root and locale mapping to the private preload scan. Keep all availability checks.
 private val germanPreloadHook = bytecodePatch(description = "Offers a private German preload folder to Honeyboard.") {
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
     execute {
@@ -35,13 +35,44 @@ private val germanPreloadHook = bytecodePatch(description = "Offers a private Ge
             "loadPreloadLanguageList" !in scan.strings() ||
             "Lo50/a;->q()Landroid/content/Context;" !in owner.methods.flatMap { it.calls() } ||
             "Lo50/u;->Y(Ljava/lang/String;Ljava/lang/String;)Z" !in scan.calls() ||
-            code.size <= 13 || code[8].opcode != Opcode.INVOKE_STATIC ||
+            code.size <= 32 || code[8].opcode != Opcode.INVOKE_STATIC ||
             code[8].call() != "Lto/b;->g()Ljava/lang/String;" ||
             code[9].opcode != Opcode.MOVE_RESULT_OBJECT || (code[9] as? OneRegisterInstruction)?.registerA != 0 ||
             code[10].opcode != Opcode.NEW_INSTANCE || (code[10] as? OneRegisterInstruction)?.registerA != 2 ||
             code[11].call() != "Ljava/io/File;-><init>(Ljava/lang/String;)V" ||
-            code[11].argumentRegisters() != listOf(2, 0) || code[12].call() != "Ljava/io/File;->listFiles()[Ljava/io/File;"
+            code[11].argumentRegisters() != listOf(2, 0) || code[12].call() != "Ljava/io/File;->listFiles()[Ljava/io/File;" ||
+            code[31].call() != "Lo50/u;->Y(Ljava/lang/String;Ljava/lang/String;)Z" ||
+            code[31].argumentRegisters() != listOf(7, 0, 5) || code[32].opcode != Opcode.MOVE_RESULT ||
+            (code[32] as? OneRegisterInstruction)?.registerA != 5
         ) unsupported()
+        val register = owner.methods.singleOrNull {
+            it.key() == "Lo50/u;->Y(Ljava/lang/String;Ljava/lang/String;)Z" && !it.isStatic
+        } ?: unsupported()
+        val registration = register.instructions()
+        if (register.implementation?.registerCount != 7 || registration.size < 75 ||
+            registration[0].opcode != Opcode.INVOKE_STATIC ||
+            registration[0].call() != "Lo50/p;->d(Ljava/lang/String;)Ljava/lang/String;" ||
+            registration[0].argumentRegisters() != listOf(6) ||
+            registration[1].opcode != Opcode.MOVE_RESULT_OBJECT ||
+            (registration[1] as? OneRegisterInstruction)?.registerA != 0 ||
+            registration[3].call() != "Lo50/u;->P(Ljava/lang/String;)Ljava/lang/String;" ||
+            registration[3].argumentRegisters() != listOf(4, 0) ||
+            registration[5].call() != "Lo50/u;->N(Ljava/lang/String;)Ljava/lang/String;" ||
+            registration[5].argumentRegisters() != listOf(4, 0) ||
+            registration[14].call() != "Lgi/w;->e(Ljava/lang/String;Ljava/lang/String;)I" ||
+            registration[52].argumentRegisters() != listOf(3, 5) ||
+            registration[53].argumentRegisters() != listOf(3, 6) ||
+            registration[72].call() != "Lo50/p;->c(Ljava/lang/String;Lcom/samsung/android/honeyboard/base/languagepack/language/Language;)Ljava/lang/String;"
+        ) unsupported()
+        // Only v0 (locale lookup) changes. p1 and p2 stay intact for Samsung's path construction.
+        mutable(register).addInstructions(2, """
+            invoke-static {p1, p2, v0}, Lorg/ungoogled/samsungkeyboard/GermanPreload;->locale(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+            move-result-object v0
+        """.trimIndent())
+        // Observe the result of Y without changing it or copying a path into the log.
+        mutable(scan).addInstructions(33, """
+            invoke-static {v0, v5}, Lorg/ungoogled/samsungkeyboard/GermanPreload;->registration(Ljava/lang/String;Z)V
+        """.trimIndent())
         // v2 is overwritten by new-instance immediately afterwards. v0 remains the path used by Y().
         mutable(scan).addInstructions(10, """
             invoke-virtual {p0}, Lo50/a;->q()Landroid/content/Context;
@@ -55,25 +86,25 @@ private val germanPreloadHook = bytecodePatch(description = "Offers a private Ge
 @Suppress("unused")
 val germanPreloadPatch = resourcePatch(
     name = "Import German Samsung model",
-    description = "Experimental, build 594075400 only. Embeds your own Galaxy factory model in the private APK. No model included. Samsung engine support unverified.",
+    description = "Experimental, build 594075400 only. Imports your private Galaxy de or de_tf ZIP. No model included. Samsung prediction needs an offline device test.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
     dependsOn(germanPreloadHook)
     val source = filePathOption(
         key = "germanModel",
-        title = "German factory model ZIP",
-        description = "Choose the private Honeyboard-DE.zip exported from your own Galaxy. Never share the output APK.",
+        title = "German model ZIP",
+        description = "Choose Honeyboard-DE.zip or Honeyboard-DE-TF.zip from your Galaxy. Keep the ZIP and resulting APK private.",
         allowedExtensions = listOf("zip"),
         required = true,
     )
     execute {
         val path = source.value?.takeIf { it.isNotBlank() }
-            ?: throw PatchException("Select your German factory model ZIP or disable Import German Samsung model.")
+            ?: throw PatchException("Select your German model ZIP or disable Import German Samsung model.")
         try {
             packageGermanModel(File(path)) { get("assets/honeyboard_de/$it") }
         } catch (_: IOException) {
-            throw PatchException("Cannot read the German factory model ZIP or write the private assets. Check file access and space.")
+            throw PatchException("Cannot read the German model ZIP or write the private assets. Check file access and space.")
         }
         Logger.getLogger("SamsungKeyboard").info("German preload packaged. Native model loading needs an offline device test.")
     }
