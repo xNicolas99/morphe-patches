@@ -1,5 +1,10 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.14 (15. Dezember 2026)
+
+- **Galaxy emoji style** ermöglicht eine eigene Emoji-Schrift im Raster und in den Vorschaufenstern von Samsung Keyboard 594075400. Der Patch ist standardmäßig aus und kann mit **Emoji 17 picker** kombiniert werden.
+- [Galaxy-Emojis 1.0](tools/galaxy-emoji/README.md) zeigt eine Vorschau und kann die vom Gerät bereitgestellte Emoji-Schrift über den Android-Dateidialog speichern. Die App benötigt keine Berechtigungen. Das Patchpaket enthält keine Emoji-Schrift.
+
 ## 2.11.0-dev.13 (15. Dezember 2026)
 
 - [Sprachpakete 2.5](tools/galaxy-transfer/README.md) und **Import Samsung language packs** erkennen eine einzelne zusätzliche Binärdatei mit langer oder zusammengesetzter Endung, wenn die Konfiguration die Datei nennt und das Paket die übrigen Prüfungen besteht.

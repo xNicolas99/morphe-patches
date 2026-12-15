@@ -1,6 +1,6 @@
 # Samsung Keyboard auf HyperOS
 
-**Stand** 2.11.0-dev.13 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
+**Stand** 2.11.0-dev.14 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
 
 ## Was bisher passierte
 
@@ -37,6 +37,10 @@ Codepfade beziehen sich auf die [Keyboard-Patches](patches/src/main/kotlin/org/u
 | 10. Lernen | `Always incognito` verändert den Inkognitotest. `No contacts access` kann Namensvorschläge beeinflussen. Nur die persönliche Zusatzliste speichert bewusst ausgewählte Wörter. | Nur mit einem künstlichen Wort testen. Wiederholungen, Neustart und Inkognito getrennt vergleichen. |
 
 Fehlen nachweislich Daten, beginnt die Untersuchung beim Download. Bei vollständigen Daten ohne passenden Katalogeintrag ist die Registrierung zu prüfen. Sind Katalog und Daten vorhanden, bleiben Initialisierung, JNI und Sprachwahl. Wenn die Engine nachweisbar Kandidaten liefert und sie fehlen, ist die Anzeige gesondert zu prüfen. In der vorliegenden Umgebung lässt sich keine dieser Zustandsdiagnosen dem Xiaomi zuordnen.
+
+## Emoji-Schrift in dev.14
+
+Der Emoji-Katalog und die Darstellung haben getrennte Aufgaben. Im Build 594075400 verwenden `EmoticonItemView` und `EmoticonBubbleView` je ein TextView. Der Handler für die vergrößerte Vorschau erzeugt ein weiteres TextView. Die Variantenauswahl zeichnet mit Paint in ein Bitmap. [GalaxyEmojiPatch](patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard/misc/GalaxyEmojiPatch.kt) prüft alle vier Stellen und bindet die private Schrift vor der Anzeige bzw. der Messung ein. Die App übergibt den Unicode-Text wie zuvor. Der Vergleich der beiden Geräte steht noch aus.
 
 ## Experimenteller lokaler Import in dev.13
 
