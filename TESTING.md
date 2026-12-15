@@ -1,6 +1,14 @@
-# Tests der Vorschau 2.11.0-dev.13
+# Tests der Vorschau 2.11.0-dev.14
 
 Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signatur eines Testprofils wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Private Emoji-Schrift in dev.14
+
+Die [Hilfs-App](tools/galaxy-emoji/README.md) wurde mit API 36 gebaut, signiert und mit dem Android-APK-Prüfer kontrolliert. Ihr Manifest enthält keine Berechtigungen. Der [Dateitest](tools/tests/emoji/EmojiFontCheck.java) prüft unter anderem die ZIP-Struktur, unzulässige Pfade, die Farbschrifttabellen und die Zuordnung für 😀. Export und Import mit einer lokal installierten Noto Color Emoji (11.260.748 Byte) ergaben die gleiche Prüfsumme. Eine Sprach-ZIP im Schriftfeld führte im Patcher zum erwarteten Abbruch.
+
+Mit der Original-APK 594075400 wurden drei Profile geprüft. Das signierte 14-Patch-Profil enthält **Galaxy emoji style**, **Emoji 17 picker** und drei synthetische Sprachpakete. Weitere Durchläufe testeten die Schrift ohne Katalogwechsel und die bisherige Kombination mit Sprachpaketen ohne Schriftimport. Die [DEX-Prüfung](tools/tests/completion/Build594075400.java) prüft mit dem Argument `style` die vier Aufrufe für Raster, Sprechblase, vergrößerte Vorschau und Varianten. Die Sprachmodelle und die Testschrift wurden beim Einbetten bytegenau verglichen. Das veröffentlichte Patchpaket enthält keine dieser Dateien.
+
+**Gerätetest offen.** Vorschau auf dem Galaxy mit dem Original vergleichen. Auf dem Xiaomi die [Schritte für die Emoji-Schrift](tools/galaxy-emoji/README.md#auf-dem-xiaomi) durchführen. Raster, Suche, zuletzt verwendete Emojis, Hauttöne, Drehung und längeres Scrollen prüfen. In einer leeren Notiz die Zeichenfolge 🥺🥹 vergleichen. Ein anderer Zeichenstil im Textfeld ist möglich. Bei einem Fehler nur die Statusmeldung und die Buildnummer weitergeben.
 
 ## Konfigurationsverweise und Dateinamen in dev.13
 
@@ -135,7 +143,7 @@ Der zusätzliche Negativtest aus Minimalprofil, Always incognito und Personal lo
 
 Alle zwölf Ergebnisse bestanden die Prüfung von ZIP, Paketname, Internetberechtigung, einmaliger Mikrofondeklaration, optionalen Wortlisten und DEX-Hooks. Schon die Original-APK fordert Mikrofonzugriff an. Die 46 nativen Bibliotheken blieben jeweils bytegleich. Beim signierten Viererprofil und beim Original waren alle unkomprimierten Bibliotheken im ZIP auf 16 KiB ausgerichtet. Die ELF-Segmente haben eine Ausrichtung von mindestens 16 KiB. Ein erfolgreicher Start auf einem Gerät mit 16-KiB-Speicherseiten bleibt zu prüfen.
 
-### Wiederholung mit dev.13
+### Wiederholung mit dev.14
 
 Beispiel für die lokale Wiederholung mit einer eigenen APK und einer separat geprüften MPP. Die temporären Testdateien gehören außerhalb des Repositories. Für jede Option `-O` hinter dem zugehörigen Patchnamen angeben.
 
@@ -152,7 +160,7 @@ java -cp "$work:build/deps/desktop119.jar" Build594075400 "$work/test.apk" priva
 java -cp "$work:build/deps/desktop119.jar" KeyboardHooks "$work/test.apk" useWords useImages useMic usePersonal useAuto
 ```
 
-[Build594075400.java](tools/tests/completion/Build594075400.java) ist speziell für diesen Build. Für die Layout-Option zusätzlich `layout` übergeben und für den privaten DE-Import zusätzlich `preload` und bei aktiviertem Emoji-17-Patch `emoji` ergänzen. [Der JVM-Test](tools/tests/completion/candidates.py) simuliert freie und belegte Ansichten, einen zu schmalen Bereich und das Schließen während des Wechsels.
+[Build594075400.java](tools/tests/completion/Build594075400.java) ist speziell für diesen Build. Für die Layout-Option zusätzlich `layout` übergeben und für den privaten DE-Import zusätzlich `preload` und bei aktiviertem Emoji-17-Patch `emoji` ergänzen. Für **Galaxy emoji style** in Morphe zusätzlich `--enable="Galaxy emoji style" "-O=galaxyEmoji=$FONT_ZIP"` und für die DEX-Prüfung `style` angeben. [Der JVM-Test](tools/tests/completion/candidates.py) simuliert freie und belegte Ansichten, einen zu schmalen Bereich und das Schließen während des Wechsels.
 
 ## Reproduzierbarer Build
 
@@ -161,11 +169,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797330972
+export SOURCE_DATE_EPOCH=1797335719
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.13.mpp build/check2/patches-2.11.0-dev.13.mpp
+cmp build/portable/patches-2.11.0-dev.14.mpp build/check2/patches-2.11.0-dev.14.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -189,17 +197,17 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.734.290 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.734.434 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
-| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 278 öffentliche Patches für 89 Pakete. 38 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 920 Objekten und 834 Kanten ohne Zyklen. |
-| Java/Kotlin | Kompilation aller Erweiterungen, separate Keyboard-Kompilation gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
+| Vorschau | Die unsignierte MPP umfasst 12.751.454 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und denselben Erweiterungscache. Die signierte MPP hat 12.751.598 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 279 öffentliche Patches für 89 Pakete. 39 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 922 Objekten und 835 Kanten ohne Zyklen. |
+| Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
 | Zwischenablage | Simulierte Zugriffe inklusive erneuter Registrierung, Providerfehler, MIME-Typ, HTML, UID und vertraulicher Clips bestanden. Testdoubles für Bildfreigabe, fehlende Rechte, manipulierte MIME-Angaben, Clipwechsel, falsche Zielverbindung und abgelehntes Einfügen. Keine echte Screenshot- oder URI-Freigabe. |
 | Buildkonfiguration | JSON und Workflow-Syntax geprüft, actionlint 1.7.9 ohne ShellCheck bestanden. GitHub-Runner und manueller Release-Entwurf ausstehend. |
 
 ```text
 090eb14f17b540e8af107da6538fbcbd13ad2bdfd1eb819a93af7619e8b49d29  patches-2.10.4.mpp
-ff3efca9308ce7188a19a8a9e22fdf67c10fde203054164fec69d01ad4527483  patches-2.11.0-dev.13.mpp (vor der Signatur)
-74f581bacf8e583d33d504ed91a497108fbaa00f940c71e0e53ba3d9d730de0a  patches-2.11.0-dev.13.mpp (signiert)
+54c9a419267796f7428d794cca1b46df9cfd21a05d216af6833a85e6e83ae950  patches-2.11.0-dev.14.mpp (vor der Signatur)
+59a594c01f381b1c49257036d2a91c517b6177903f156100a00c7209ea9f6adc  patches-2.11.0-dev.14.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
@@ -219,7 +227,7 @@ Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Mor
 | SBoard | Build SBoard, beide Namensänderungen, lokale Ergänzung, alle vier Extras, Diktat und Internetentzug | Bestanden, `org.ungoogled.sboard` hat Vorrang |
 | Nur Non-One-UI | Keine Samsung-SPR-Ressourcen in der Test-APK | Erwarteter Abbruch wegen SPR. Das echte Minimalprofil bestand separat. |
 
-## Manueller Testplan für dev.13 auf dem Xiaomi
+## Manueller Testplan für dev.14 auf dem Xiaomi
 
 Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein Root, entsperrter Bootloader oder Shizuku erforderlich. Nach Möglichkeit dieselben Schritte auf einem zweiten ROM und Android 16 wiederholen.
 

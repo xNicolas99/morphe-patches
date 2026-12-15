@@ -27,11 +27,33 @@ public class Build594075400 {
         var missing = new HashSet<>(Set.of("🫪", "🫯", "🫈", "🧑‍🩰", "🫍", "🛘", "🪊", "🪎"));
         int selectors = 0, categoryMethods = 0;
         int facePairs = 0;
+        String ui = "Lcom/samsung/android/honeyboard/textboard/friends/emoticon/view/";
+        Set<String> styles = new HashSet<>();
+        if (options.contains("style")) styles.addAll(Set.of(
+                ui + "item/EmoticonItemView;->onFinishInflate",
+                ui + "bubble/EmoticonBubbleView;->onFinishInflate", "Lwc0/a$a;->b", "Lvc0/e;->b"));
         int preload = 0, locale = 0, status = 0, begin = 0, mic = 0, stop = 0, samsung = 0, holders = 0;
         String local = "Lorg/ungoogled/samsungkeyboard/";
         for (String file : container.getDexEntryNames()) {
             for (var c : container.getEntry(file).getDexFile().getClasses()) {
                 String type = c.getType();
+                if (type.startsWith(ui) || type.startsWith("Lwc0/") || type.startsWith("Lvc0/")) {
+                    for (var m : c.getMethods()) {
+                        if (m.getImplementation() == null) continue;
+                        for (var i : m.getImplementation().getInstructions()) {
+                            if (!(i instanceof ReferenceInstruction ref) ||
+                                    !(ref.getReference() instanceof MethodReference call) ||
+                                    !call.getDefiningClass().equals(local + "GalaxyEmoji;")) continue;
+                            if (!styles.remove(type + "->" + m.getName()) || !call.getName().equals("apply") ||
+                                    i.getOpcode() != Opcode.INVOKE_STATIC) throw new AssertionError(m);
+                            var args2 = (FiveRegisterInstruction) i;
+                            boolean paint = type.equals("Lvc0/e;");
+                            expect("Style arguments", args2.getRegisterCount(), paint ? 2 : 1);
+                            expect("Style view register", args2.getRegisterC(), paint ? 8 : 0);
+                            if (paint) expect("Style paint register", args2.getRegisterD(), 1);
+                        }
+                    }
+                }
                 if (type.startsWith("Lrc0/")) {
                     for (var m : c.getMethods()) {
                         if (m.getImplementation() == null) continue;
@@ -154,6 +176,11 @@ public class Build594075400 {
                     }
                 }
             }
+        }
+        if (!styles.isEmpty()) throw new AssertionError("Missing emoji style hooks " + styles);
+        try (var apk = new java.util.zip.ZipFile(args[0])) {
+            if ((apk.getEntry("assets/honeyboard_emoji/emoji.ttf") != null) != options.contains("style"))
+                throw new AssertionError("Unexpected emoji font state");
         }
         if (!missing.isEmpty()) throw new AssertionError("Missing Emoji 17 base entries " + missing);
         expect("Preload hook", preload, options.contains("preload") ? 1 : 0);
