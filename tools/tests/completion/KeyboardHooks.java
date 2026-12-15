@@ -87,7 +87,7 @@ public class KeyboardHooks {
         }
         if (matched != (layout ? 1 : 0)) throw new AssertionError("Layout hooks: " + matched);
         if (getters != (hasSelector ? 2 : 0)) throw new AssertionError("Emoji getters: " + getters);
-        var expected = Map.of("onStartInput/clear", 1, "onStartInputView/start", 1, "onFinishInput/clear", 1,
+        var expected = Map.of("onStartInput/begin", 1, "onStartInputView/start", 1, "onFinishInput/clear", 1,
                 "onFinishInputView/clear", 1, "onUpdateSelection/changed", 1,
                 "onWindowHidden/clear", 1, "onComputeInsets/insets", 1);
         if (!hooks.equals(enabled.isEmpty() ? Map.of() : expected)) throw new AssertionError(hooks);
