@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-15T12:42:49",
+  "description": "Optional Honeyboard Manager for build 594075400. Back up, restore and keep your own language packs and emoji font across in-place updates. No models or fonts included.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/b493406ce856ccfcdd2846496fba703d3c74c6e8/patches-2.11.0-dev.15.mpp",
+  "version": "2.11.0-dev.15",
+  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
+  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
+}
