@@ -1,5 +1,10 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.17 (15. Dezember 2026)
+
+- Mit **Kosmic Shimmer** lässt sich das Tastatur-Theme bei eingeschaltetem Android-Dark-Mode auswählen. Der Hinweis zum Ausschalten des Dark Mode entfällt. Die Seite schließt sich beim Fokuswechsel nicht mehr wegen des Dark Mode.
+- Die neuen [Fehlercodes HB-KS-061 bis HB-KS-064](HONEYBOARD_ERRORS.md) unterscheiden die betroffenen Prüfungen. Die automatische dunkle Farbwahl und die übrigen Bedingungen für die Theme-Auswahl bleiben erhalten.
+
 ## 2.11.0-dev.16 (15. Dezember 2026)
 
 - **Kosmic Shimmer** ergänzt drei dunkle Designs für Samsung Keyboard 594075400. Am Zahnrad lassen sich Leuchtfarbe, Fläche oder Rand und die Dauer des Leuchtrands wählen. Der Patch ist standardmäßig aus.

@@ -1,6 +1,6 @@
-# Nicolas Keyboard Patches · 2.11.0-dev.16
+# Nicolas Keyboard Patches · 2.11.0-dev.17
 
-Experimentelle Vorschau mit 41 Schaltern für Samsung Keyboard. Die Quelle enthält weder eine Samsung-APK noch Emoji-Schriften oder Sprachmodelle. Vier Profile wurden mit Build 594075400 gepatcht und signiert. Der Gerätetest des neuen Designs steht aus.
+Experimentelle Vorschau mit 41 Schaltern für Samsung Keyboard. Die Quelle enthält weder eine Samsung-APK noch Emoji-Schriften oder Sprachmodelle. Vier Profile wurden mit Build 594075400 gepatcht und signiert. Der Gerätetest der Theme-Auswahl steht aus.
 
 Unter **Patch-Quellen → Patch-Quelle hinzufügen → Remote** die vollständige URL eintragen.
 
@@ -10,13 +10,15 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/p
 
 [Anleitung](source/README.md) · [Testplan für HyperOS](source/TESTING.md) · [Kompatibilität](source/PATCH_COMPATIBILITY.md) · [Einschränkungen](source/KNOWN_LIMITATIONS.md)
 
-[MPP für den lokalen Import](./patches-2.11.0-dev.16.mpp) · [SHA-256](SHA256SUMS) · [Quellcode](source) · [Audit](source/FINDINGS.md)
+[MPP für den lokalen Import](./patches-2.11.0-dev.17.mpp) · [SHA-256](SHA256SUMS) · [Quellcode](source) · [Audit](source/FINDINGS.md)
 
 ## Kosmic Shimmer
 
+**Der Android-Dark-Mode kann anbleiben.** Ab dev.17 bleibt das Theme-Menü bei eingeschaltetem Dark Mode verfügbar. Die gepatchte Tastatur als Eingabemethode aktivieren. Dann unter **Theme** eine der beiden dunklen Varianten wählen. Änderungen am Lila und am Leuchteffekt erfolgen weiterhin beim Patchen.
+
 Das unveränderte Original **5.9.40.75, Build 594075400, 134.890.556 Byte** aus dem Speicher wählen. Die funktionierende Konfiguration samt Sprach- und Emoji-Optionen beibehalten. **Pure black theme** und **Frosted glass** abwählen und **Kosmic Shimmer** aktivieren. Am Zahnrad stehen drei Designs, drei Leuchtfarben, die Auswahl zwischen ganzer Taste, Rand oder ausgeschaltetem Effekt und 60 bis 300 ms Leuchtdauer zur Wahl.
 
-Paketnamen und Schlüssel beibehalten und als Update installieren. In der Samsung-Tastatur **Dunkel** oder **Einfarbig dunkel** wählen. Standardmäßig leuchtet die gedrückte Taste eisblau mit dunkler Schrift. Der Rand blendet ab dem Antippen über 140 ms aus. Bei einem Abbruch im Protokoll unter **Technische Details** nach `[HB-` suchen und die [Fehlercodes](source/HONEYBOARD_ERRORS.md) prüfen.
+Paketnamen und Schlüssel beibehalten und als Update installieren. In der Samsung-Tastatur **Dunkel** oder **Ganz dunkel** wählen. Standardmäßig leuchtet die gedrückte Taste eisblau mit dunkler Schrift. Der Rand blendet ab dem Antippen über 140 ms aus. Bei einem Abbruch im Protokoll unter **Technische Details** nach `[HB-` suchen und die [Fehlercodes](source/HONEYBOARD_ERRORS.md) prüfen.
 
 ## Honeyboard Manager
 
