@@ -20,6 +20,8 @@ import org.ungoogled.patches.samsungkeyboard.sboard.mutable
 import java.io.File
 import java.io.IOException
 import java.util.logging.Logger
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
 
 private const val VIEWS = "Lcom/samsung/android/honeyboard/textboard/friends/emoticon/view/"
 private const val STYLE = "Lorg/ungoogled/samsungkeyboard/GalaxyEmoji;->apply"
@@ -29,7 +31,7 @@ internal val galaxyEmojiViews = bytecodePatch(description = "Use a private font 
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
     execute {
         fun unsupported(): Nothing = throw PatchException(
-            "Galaxy emoji style needs the original Samsung Keyboard 5.9.40.75, build 594075400 (134890556 bytes)."
+            "[HB-EM-001] Galaxy emoji style needs the original Samsung Keyboard 5.9.40.75, build 594075400 (134890556 bytes)."
         )
         if (packageMetadata.versionCode.toString() != "594075400" || packageMetadata.versionName != "5.9.40.75") unsupported()
 
@@ -90,11 +92,24 @@ val galaxyEmojiStylePatch = resourcePatch(
     )
     execute {
         val path = source.value?.takeIf { it.isNotBlank() }
-            ?: throw PatchException("Choose Honeyboard-Emojis.zip or disable Galaxy emoji style.")
+            ?: throw PatchException("[HB-EM-002] Choose Honeyboard-Emojis.zip or disable Galaxy emoji style.")
         try {
-            EmojiFontFile.extract(File(path), get("assets/honeyboard_emoji/emoji.ttf"))
+            val input = File(path)
+            if (!input.isFile || !input.canRead())
+                throw PatchException("[HB-EM-004] Emoji ZIP unavailable. Select Honeyboard-Emojis.zip from local storage.")
+            if (input.length() !in 1..97L * 1024 * 1024)
+                throw PatchException("[HB-EM-005] Emoji ZIP empty or larger than 97 MiB. Export the font again.")
+            ZipFile(input).use { zip ->
+                if (zip.size() == 1 && zip.entries().nextElement().name.endsWith(".apk", ignoreCase = true))
+                    throw PatchException("[HB-EM-006] Installer ZIP selected. Open the Galaxy helper and export Honeyboard-Emojis.zip.")
+                if (zip.size() != 1 || zip.getEntry("emoji.ttf") == null)
+                    throw PatchException("[HB-EM-007] Expected one emoji.ttf in Honeyboard-Emojis.zip. Import combined backups in Honeyboard Manager.")
+            }
+            EmojiFontFile.extract(input, get("assets/honeyboard_emoji/emoji.ttf"))
+        } catch (_: ZipException) {
+            throw PatchException("[HB-EM-008] Invalid emoji archive. Copy Honeyboard-Emojis.zip again.")
         } catch (_: IOException) {
-            throw PatchException("Cannot import the emoji font. Select the original Honeyboard-Emojis.zip from the Galaxy helper. Check file access and space.")
+            throw PatchException("[HB-EM-003] Cannot import the emoji font. Select the original Honeyboard-Emojis.zip from the Galaxy helper. Check file access and space.")
         }
         Logger.getLogger("SamsungKeyboard").info("Galaxy emoji font embedded. Verified grid and preview hooks.")
     }

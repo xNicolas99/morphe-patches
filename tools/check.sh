@@ -11,17 +11,18 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 base=extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard
 java -m jdk.compiler/com.sun.tools.javac.Main -cp "$ANDROID_JAR" -d "$tmp" \
-    tools/tests/{clamp/ClampCheck,weather/WeatherCacheCheck,completion/CompletionChecks,samsung/EndpointChecks}.java \
+    tools/tests/{kosmic/KosmicChecks,clamp/ClampCheck,weather/WeatherCacheCheck,completion/CompletionChecks,samsung/EndpointChecks}.java \
     extensions/*/src/main/java/org/ungoogled/*/Java21.java \
     extensions/honorweather/src/main/java/org/ungoogled/honorweather/WeatherCache.java \
     extensions/samsungnotes/src/main/java/org/ungoogled/samsungnotes/account/AccountEndpoints.java \
-    "$base"/{CompletionWords,LocalSuggestions,SamsungCandidates,WordWindow,PersonalWords,KeyboardMic,ClipboardImages}.java
+    patches/src/main/java/org/ungoogled/honeyboardexport/KosmicPalette.java "$base"/{Kosmic,CompletionWords,LocalSuggestions,SamsungCandidates,WordWindow,PersonalWords,KeyboardMic,ClipboardImages}.java
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$tmp" tools/tests/emoji/EmojiFontCheck.java \
     patches/src/main/java/org/ungoogled/honeyboardexport/EmojiFontFile.java
 java -ea -cp "$tmp" EmojiFontCheck "$tmp"
 bash tools/galaxy-emoji/build.sh "$deps" "$tmp/emoji-unsigned.apk"
 bash tools/honeyboard-backup/build.sh "$deps" "$tmp/backup-unsigned.apk"
 if "$deps/aapt2" dump permissions "$tmp/backup-unsigned.apk" | grep -q 'uses-permission'; then exit 1; fi
+java -ea -cp "$tmp" KosmicChecks
 java -ea -cp "$tmp" ClampCheck
 java -ea -cp "$tmp" org.ungoogled.honorweather.WeatherCacheCheck
 java -ea -cp "$tmp" org.ungoogled.samsungnotes.account.EndpointChecks
@@ -38,5 +39,6 @@ java -cp "$tmp:$MORPHE_JAR" org.ungoogled.patches.shared.PngChecksKt
 java -m jdk.compiler/com.sun.tools.javac.Main -cp "$MORPHE_JAR" -d "$tmp" tools/tests/PatchGraph.java
 java -cp "$tmp:$MORPHE_JAR" PatchGraph "$out"/patches-*.mpp
 python3 -B tools/tests/catalog.py "$out"
+python3 -B tools/tests/kosmic/render.py
 python3 -B tools/tests/completion/candidates.py
 python3 -B tools/tests/completion/fixture.py "$deps" "$out"/patches-*.mpp

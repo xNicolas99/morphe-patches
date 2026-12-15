@@ -39,7 +39,7 @@ val voiceInputWithoutNavButtonPatch = bytecodePatch(
     category(SBOARD)
 
     execute {
-        if (!hasResourceId(ResourceType.STRING, GUIDE_TITLE)) throw PatchException("the keyboard has no string $GUIDE_TITLE")
+        if (!hasResourceId(ResourceType.STRING, GUIDE_TITLE)) throw PatchException("[HB-VI-001] the keyboard has no string $GUIDE_TITLE")
         val title = resourceId(ResourceType.STRING, GUIDE_TITLE).toInt()
 
         // Some builds read resource ids from a (renamed) R class instead of a constant.
@@ -56,10 +56,10 @@ val voiceInputWithoutNavButtonPatch = bytecodePatch(
         // The guide: the dialog method of the one class whose ()V shows that title.
         val dialogs = methodsWhere { m -> m.returnType == "V" && m.parameterTypes.isEmpty() && m.instructions().any { it.isTitle() } }
         val guide = dialogs.map { it.definingClass }.distinct().singleOrNull()
-            ?: throw PatchException("expected one class showing the voice input guide, found ${dialogs.map { it.definingClass }.distinct()}")
+            ?: throw PatchException("[HB-VI-002] expected one class showing the voice input guide, found ${dialogs.map { it.definingClass }.distinct()}")
         val dialogKeys = dialogs.map { it.key() }.toSet()
         val lazies = classDefBy(guide).fields.filter { it.type == LAZY }.map { "$guide->${it.name}:$LAZY" }.toSet()
-        if (lazies.isEmpty()) throw PatchException("the voice input guide $guide holds no lazy fields")
+        if (lazies.isEmpty()) throw PatchException("[HB-VI-003] the voice input guide $guide holds no lazy fields")
 
         val readers = methodsWhere { m ->
             m.key() !in dialogKeys && m.instructions().any {
@@ -109,7 +109,7 @@ internal fun patchVoiceChecks(readers: List<MutableMethod>, lazies: Set<String>)
     }
     // Measured: 2 (space bar, side key) in the ...300 builds, 1 (the guide's own check) in the ...400 builds.
     if (checks !in 1..2 || targets.size != 1) {
-        throw PatchException("expected one navigation bar setting read once or twice, found ${targets.size} settings and $checks reads")
+        throw PatchException("[HB-VI-004] expected one navigation bar setting read once or twice, found ${targets.size} settings and $checks reads")
     }
     for ((reader, results) in edits) reader.apply {
         results.asReversed().forEach { (index, register) ->

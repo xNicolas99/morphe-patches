@@ -70,9 +70,9 @@ val alwaysUseGiphyPatch = bytecodePatch(
             it.returnType == "I" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;")
         }
         val choice = choices.singleOrNull()
-            ?: throw PatchException("GIF provider choice not found (${choices.size} methods log \"$PROVIDER_CHOICE_LOG\")")
+            ?: throw PatchException("[HB-GF-001] GIF provider choice not found (${choices.size} methods log \"$PROVIDER_CHOICE_LOG\")")
         if (choice.instructions().count { it.call() == SET_CONTAINS } != 3) {
-            throw PatchException("GIF provider choice ${choice.definingClass}->${choice.name} no longer tests three language sets")
+            throw PatchException("[HB-GF-002] GIF provider choice ${choice.definingClass}->${choice.name} no longer tests three language sets")
         }
         // What its answers mean: the provider list is Tenor alone for 2, Tenor then GIPHY for 4, else GIPHY then Tenor.
         val choiceCall = "${choice.definingClass}->${choice.name}(Ljava/lang/String;)I"
@@ -82,11 +82,11 @@ val alwaysUseGiphyPatch = bytecodePatch(
                     listOf(2, 4).all { n -> code.any { (it as? NarrowLiteralInstruction)?.narrowLiteral == n } }
             }
         }
-        if (lists.isEmpty()) throw PatchException("GIF provider list (answers 2 and 4 from $choiceCall) not found")
+        if (lists.isEmpty()) throw PatchException("[HB-GF-003] GIF provider list (answers 2 and 4 from $choiceCall) not found")
         val answers = mutable(choice).run {
             val instructions = implementation!!.instructions
             val returns = instructions.indices.filter { instructions[it].opcode == Opcode.RETURN }
-            if (returns.isEmpty()) throw PatchException("GIF provider choice has no int return")
+            if (returns.isEmpty()) throw PatchException("[HB-GF-004] GIF provider choice has no int return")
             for (index in returns.reversed()) {
                 val register = (instructions[index] as OneRegisterInstruction).registerA
                 addInstructionsAtLabel(
@@ -102,9 +102,9 @@ val alwaysUseGiphyPatch = bytecodePatch(
         for (copy in copies) mutable(copy).apply {
             val instructions = implementation!!.instructions
             val cut = instructions.indices.singleOrNull { instructions[it].call() == SUBSTRING }
-                ?: throw PatchException("GIF provider notice ${copy.definingClass}->${copy.name}: no single language cut")
+                ?: throw PatchException("[HB-GF-005] GIF provider notice ${copy.definingClass}->${copy.name}: no single language cut")
             val language = instructions.getOrNull(cut + 1)?.takeIf { it.opcode == Opcode.MOVE_RESULT_OBJECT }
-                ?: throw PatchException("GIF provider notice ${copy.definingClass}->${copy.name}: language not kept")
+                ?: throw PatchException("[HB-GF-006] GIF provider notice ${copy.definingClass}->${copy.name}: language not kept")
             addInstructionsAtLabel(cut + 2, "const-string v${(language as OneRegisterInstruction).registerA}, \"en\"")
         }
         log.info("Always use GIPHY: ${choice.definingClass}->${choice.name}, $answers answers, ${lists.size} provider lists, ${copies.size} notices")
@@ -130,14 +130,14 @@ val showGifsInEveryRegionPatch = bytecodePatch(
                 val read = (key + 1 until minOf(key + 8, instructions.size)).firstOrNull {
                     instructions[it].call() == CSC_GET_STRING &&
                         (instructions[it] as? FiveRegisterInstruction)?.registerD == keyRegister
-                } ?: throw PatchException("$CSC_GIF is not read through SemCscFeature.getString here")
+                } ?: throw PatchException("[HB-GF-007] $CSC_GIF is not read through SemCscFeature.getString here")
                 val answer = instructions.getOrNull(read + 1)?.takeIf { it.opcode == Opcode.MOVE_RESULT_OBJECT }
-                    ?: throw PatchException("$CSC_GIF: the answer is not kept")
+                    ?: throw PatchException("[HB-GF-008] $CSC_GIF: the answer is not kept")
                 addInstructionsAtLabel(read + 2, "const-string v${(answer as OneRegisterInstruction).registerA}, \"enable\"")
                 switches++
             }
         }
-        if (switches == 0) throw PatchException("the keyboard's GIF region switch ($CSC_GIF) not found")
+        if (switches == 0) throw PatchException("[HB-GF-009] the keyboard's GIF region switch ($CSC_GIF) not found")
         log.info("Show GIFs in every region: $switches switch reads")
     }
 }

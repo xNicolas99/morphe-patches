@@ -1,6 +1,6 @@
 # Nicolas Keyboard Patches
 
-Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.15 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
+Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.16 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
 
 ## Patch-Quelle einrichten
 
@@ -10,12 +10,25 @@ Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/m
    https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
    ```
 
-2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.15**, enthält 40 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
-3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.15.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
+2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.16**, enthält 41 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
+3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.16.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
 4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
 5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
 
-## Update auf dev.15
+## Update auf dev.16
+
+**Kosmic Shimmer** ist optional und standardmäßig aus. Vor dem Update eine Sicherung der funktionierenden Tastatur und der Sprach- und Emoji-Dateien behalten. Die unveränderte Original-APK **5.9.40.75, Build 594075400, 134.890.556 Byte** aus dem Speicher wählen. Die bisherige Patchauswahl für Tastatur, Sprachen und Emojis beibehalten, **Pure black theme** und **Frosted glass** abwählen. **Kosmic Shimmer** einschalten und am Zahnrad einstellen.
+
+| Einstellung | Standard | Alternativen |
+|---|---|---|
+| Design | Kosmic Shimmer mit violettem Farbverlauf | Deep Purple mit matten Tasten oder Klare Nacht mit stärkerem Rand |
+| Leuchtfarbe | Eisblau | Türkis oder Flieder |
+| Leuchteffekt | Ganze Taste | Nur Rand oder Aus |
+| Leuchtdauer des Randes | 140 ms ab Tastendruck | 60 bis 300 ms in Schritten von 20 ms |
+
+Mit demselben Paketnamen und demselben Schlüssel als Update installieren. In der Samsung-Tastatur **Dunkel** oder **Einfarbig dunkel** wählen. Die Tastenfläche folgt dem Druck. Der Rand blendet ab dem Antippen aus. Die Optionen gelten für die erzeugte APK. Die bisherigen Galaxy-Exporte lassen sich wiederverwenden. Bei einem Abbruch unter **Technische Details** nach `[HB-` suchen und den [Fehlercode nachschlagen](HONEYBOARD_ERRORS.md).
+
+## Honeyboard Manager seit dev.15
 
 **Vor dem Update** mit [Honeyboard Sicherung](tools/honeyboard-backup/README.md) die eingebetteten Sprachpakete und die Emoji-Schrift der bisherigen gepatchten Tastatur sichern. Liste kontrollieren und auf **Sicherung geprüft** warten. Exporte und APK privat aufbewahren.
 
@@ -81,12 +94,12 @@ Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK 
 
 Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zusätzlich **Remove internet permission** wählen. Andere Systemdienste behalten ihre eigenen Zugriffsrechte. Die ältere Aktion **On-device dictation for selected text** bleibt separat verfügbar.
 
-[Kompatibilität aller 40 Schalter](PATCH_COMPATIBILITY.md) · [Testplan für Xiaomi](TESTING.md) · [Einschränkungen](KNOWN_LIMITATIONS.md) · [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) · [Audit](FINDINGS.md) · [Umsetzung](IMPLEMENTATION_PLAN.md) · [Änderungen](CHANGELOG.md)
+[Kompatibilität aller 41 Schalter](PATCH_COMPATIBILITY.md) · [Testplan für Xiaomi](TESTING.md) · [Einschränkungen](KNOWN_LIMITATIONS.md) · [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) · [Audit](FINDINGS.md) · [Umsetzung](IMPLEMENTATION_PLAN.md) · [Änderungen](CHANGELOG.md)
 
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.15**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;280 patches total
+> **v2.11.0-dev.16**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -394,7 +407,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 </details>
 
 <details>
-<summary>📱 Samsung Apps&nbsp;&nbsp;•&nbsp;&nbsp;32 apps&nbsp;&nbsp;•&nbsp;&nbsp;116 patches</summary>
+<summary>📱 Samsung Apps&nbsp;&nbsp;•&nbsp;&nbsp;32 apps&nbsp;&nbsp;•&nbsp;&nbsp;117 patches</summary>
 <br>
 <blockquote>
 
@@ -590,7 +603,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 </details>
 
 <details>
-<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;•&nbsp;&nbsp;21 patches</summary>
+<summary><img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/samsung-keyboard.png" width="20" height="20" align="top"> Samsung Keyboard&nbsp;&nbsp;•&nbsp;&nbsp;22 patches</summary>
 <br>
 
 **Supported version(s):** 5.9.40.75, 5.9.40.48, 5.9.40.12, 5.9.40.11, 5.9.40.6, 5.9.30.97, 5.9.30.95, 5.9.30.90
@@ -608,6 +621,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
 | [Honeyboard Manager](#honeyboard-manager) | Manage your own language packs and Galaxy emoji font after installation. Keep them across in-place updates and back them up together. Build 594075400 only. |  |
 | [Import Samsung language packs](#import-samsung-language-packs) | Choose the original 134890556-byte APK, build 594075400. Imports Galaxy SwiftKey packs with numbered parts and configuration-based filename checks. No models included. Experimental. | • Language pack ZIP |
+| [Kosmic Shimmer](#kosmic-shimmer) | Purple keys with individual press feedback in Dark and Solid dark. Select design, glow and duration. Build 594075400 only. | • Design<br>• Leuchtfarbe<br>• Leuchteffekt<br>• Leuchtdauer |
 | [Local autocorrect](#local-autocorrect) | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |
 | [Local word completion](#local-word-completion) | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
 | [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |

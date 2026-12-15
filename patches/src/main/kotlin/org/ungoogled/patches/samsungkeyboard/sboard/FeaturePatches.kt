@@ -51,7 +51,7 @@ val hideTipsPatch = bytecodePatch(
         val shows = methodsWhere { m ->
             m.definingClass in tipClasses && m.returnType == "V" && m.parameterTypes.map(CharSequence::toString).take(7) == shape
         }
-        if (shows.isEmpty()) throw PatchException("the keyboard's tip pop-up was not found")
+        if (shows.isEmpty()) throw PatchException("[HB-FT-001] the keyboard's tip pop-up was not found")
         shows.forEach { mutable(it).prepend("return-void") }
         sboardLog.info("Hide tips: ${shows.size} tip pop-ups")
     }
@@ -79,7 +79,7 @@ val hideNewBadgesPatch = resourcePatch(
                 badges++
             }
         }
-        if (badges < BADGES.size) throw PatchException("only $badges of the ${BADGES.size} badge views were found")
+        if (badges < BADGES.size) throw PatchException("[HB-FT-002] only $badges of the ${BADGES.size} badge views were found")
     }
 }
 
@@ -109,7 +109,7 @@ internal fun MutableMethod.hideStickerStoreButton() {
             code[i].argumentRegisters().getOrNull(1) == (value as OneRegisterInstruction).registerA &&
             (branch.opcode == Opcode.IF_NEZ || branch.opcode == Opcode.IF_EQZ) && flag(i - 2) &&
             (branch as BuilderOffsetInstruction).target.location.index > i
-    } ?: throw PatchException("expected one hide test for the sticker store button")
+    } ?: throw PatchException("[HB-FT-003] expected one hide test for the sticker store button")
     val target = (code[show - 2] as BuilderOffsetInstruction).target
     // Same width and label as the original branch. Leave the flag register intact for later reads.
     replaceInstruction(show - 2, BuilderInstruction20t(Opcode.GOTO_16, target))
@@ -132,7 +132,7 @@ val hideStoreLinksPatch = bytecodePatch(
             mutable(method).hideStickerStoreButton()
             buttons++
         }
-        if (buttons == 0) throw PatchException("the sticker bar's store button ($STORE_NAME_LOG) was not found")
+        if (buttons == 0) throw PatchException("[HB-FT-004] the sticker bar's store button ($STORE_NAME_LOG) was not found")
 
         // Settings: "Contact us" (Samsung Members).
         hideSettingsRows("CONTACT_US")
@@ -165,7 +165,7 @@ val keyVibrationLengthPatch = resourcePatch(
         }
         document("res/xml/settings_key_tap_feedback.xml").use { xml ->
             val vibration = xml.elements("*").singleOrNull { it.getAttribute("android:key") == "SETTINGS_DEFAULT_SUPPORT_KEY_VIBRATE" }
-                ?: throw PatchException("Key-tap feedback has no vibration switch")
+                ?: throw PatchException("[HB-FT-005] Key-tap feedback has no vibration switch")
             // An int preference, as the keyboard stores this value.
             val slider = xml.createElement("androidx.preference.SeekBarPreference").apply {
                 setAttribute("android:key", VIBRATION_LENGTH)
@@ -197,7 +197,7 @@ val fasterBackspacePatch = bytecodePatch(
         // Slow / Normal / Fast repeat every 140 / 100 / 60 ms (halved while the key keeps repeating); every answer is
         // halved again, so the three choices stay but each is quicker.
         val readers = methodsWithString(BACKSPACE_INTERVAL_LOG).filter { it.returnType == "I" && it.parameterTypes.isEmpty() }
-        if (readers.isEmpty()) throw PatchException("the backspace repeat interval ($BACKSPACE_INTERVAL_LOG) was not found")
+        if (readers.isEmpty()) throw PatchException("[HB-FT-006] the backspace repeat interval ($BACKSPACE_INTERVAL_LOG) was not found")
         for (reader in readers) mutable(reader).apply {
             val instructions = implementation!!.instructions
             for (index in instructions.indices.filter { instructions[it].opcode == Opcode.RETURN }.reversed()) {
@@ -225,9 +225,10 @@ val pureBlackThemePatch = resourcePatch(
     category(SBOARD)
 
     execute {
+        KeyboardThemeSelection.select(this, "Pure black theme")
         document("res/values/colors.xml").use { xml ->
             val colours = xml.elements("color").filter { it.getAttribute("name") in DARK_BACKGROUNDS }
-            if (colours.size != DARK_BACKGROUNDS.size) throw PatchException("dark theme colours not found: ${colours.map { it.getAttribute("name") }}")
+            if (colours.size != DARK_BACKGROUNDS.size) throw PatchException("[HB-FT-007] dark theme colours not found: ${colours.map { it.getAttribute("name") }}")
             colours.forEach { it.textContent = "#ff000000" }
         }
     }
@@ -246,7 +247,7 @@ val noContactsAccessPatch = resourcePatch(
         // The keyboard checks the permission before every contacts read, so without it it just never reads them.
         document("AndroidManifest.xml").use { manifest ->
             val contacts = (manifest.elements("uses-permission") + manifest.elements("uses-permission-sdk-23")).filter { it.getAttribute("android:name") == "android.permission.READ_CONTACTS" }
-            if (contacts.isEmpty()) throw PatchException("no READ_CONTACTS permission in the manifest")
+            if (contacts.isEmpty()) throw PatchException("[HB-FT-008] no READ_CONTACTS permission in the manifest")
             contacts.forEach { it.parentNode.removeChild(it) }
         }
     }
@@ -273,7 +274,7 @@ val biggerSizeRangePatch = bytecodePatch(
             m.definingClass in tableClasses && !m.isStatic && m.returnType == "[F" &&
                 m.parameterTypes.map(CharSequence::toString) == listOf("I")
         }
-        val getter = getters.singleOrNull() ?: throw PatchException("size table getter not found (${getters.size} in $tableClasses)")
+        val getter = getters.singleOrNull() ?: throw PatchException("[HB-FT-009] size table getter not found (${getters.size} in $tableClasses)")
         mutable(getter).apply {
             val type = "p1"
             val instructions = implementation!!.instructions
@@ -312,24 +313,24 @@ val moreToolbarButtonsPatch = bytecodePatch(
     execute {
         // The toolbar's dump names its limit; the call right after it is the preset's "most buttons shown" method.
         val dump = methodsWithString("    Max Primary Bee Size : ").singleOrNull()
-            ?: throw PatchException("the toolbar's state dump was not found")
+            ?: throw PatchException("[HB-FT-010] the toolbar's state dump was not found")
         val code = dump.instructions()
         val at = code.indexOfFirst { it.string() == "    Max Primary Bee Size : " }
         val limit = code.drop(at).mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }
             .firstOrNull { it.returnType == "I" && it.parameterTypes.isEmpty() }
-            ?: throw PatchException("the toolbar's limit call was not found")
+            ?: throw PatchException("[HB-FT-011] the toolbar's limit call was not found")
         // The dump asks the toolbar's settings, which ask the preset: the type it names, the interfaces of it that
         // declare the same method, and every class implementing those.
         fun declares(type: String) = classDefByOrNull(type)?.methods?.any {
             it.name == limit.name && it.returnType == "I" && it.parameterTypes.isEmpty()
         } == true
-        val owner = classDefByOrNull(limit.definingClass) ?: throw PatchException("${limit.definingClass} not found")
+        val owner = classDefByOrNull(limit.definingClass) ?: throw PatchException("[HB-FT-012] ${limit.definingClass} not found")
         val types = setOf(limit.definingClass) + owner.interfaces.filter(::declares)
         val presets = methodsWhere { m ->
             m.name == limit.name && m.returnType == "I" && m.parameterTypes.isEmpty() && !m.isStatic &&
                 (m.definingClass in types || classDefByOrNull(m.definingClass)?.interfaces?.any { it in types } == true)
         }
-        if (presets.isEmpty()) throw PatchException("no toolbar presets implement ${limit.definingClass}->${limit.name}")
+        if (presets.isEmpty()) throw PatchException("[HB-FT-013] no toolbar presets implement ${limit.definingClass}->${limit.name}")
         for (preset in presets) mutable(preset).apply {
             val instructions = implementation!!.instructions
             for (index in instructions.indices.filter { instructions[it].opcode == Opcode.RETURN }.reversed()) {

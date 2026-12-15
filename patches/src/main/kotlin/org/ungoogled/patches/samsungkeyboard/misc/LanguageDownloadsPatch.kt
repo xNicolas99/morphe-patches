@@ -48,7 +48,7 @@ internal val languageDownloadsPatch = bytecodePatch(
         val service = mutableClassDefBy("Lcom/samsung/android/honeyboard/service/HoneyBoardService;")
         service.methods.singleOrNull { it.name == "onCreate" && it.parameterTypes.isEmpty() && it.returnType == "V" }
             ?.addInstruction(0, "invoke-static/range { p0 .. p0 }, $DOWNLOADS->attach(Landroid/content/Context;)V")
-            ?: throw PatchException("HoneyBoardService.onCreate not found")
+            ?: throw PatchException("[HB-LD-001] HoneyBoardService.onCreate not found")
 
         // The request: String(String url), the server's answer as text ("" when the request failed). Static in the
         // ...300 builds, an instance method in the ...400 ones.
@@ -59,7 +59,7 @@ internal val languageDownloadsPatch = bytecodePatch(
                     FETCH_LOG in m.strings()
             }
         }
-        val fetch = fetches.singleOrNull() ?: throw PatchException("Galaxy Store request not found (${fetches.size} candidates)")
+        val fetch = fetches.singleOrNull() ?: throw PatchException("[HB-LD-002] Galaxy Store request not found (${fetches.size} candidates)")
         val key = "${fetch.definingClass}->${fetch.name}(Ljava/lang/String;)Ljava/lang/String;"
         fun Any.calls() = this is ReferenceInstruction && (reference as? MethodReference)?.let { r ->
             "${r.definingClass}->${r.name}(${r.parameterTypes.joinToString("")})${r.returnType}" == key
@@ -99,7 +99,7 @@ internal val languageDownloadsPatch = bytecodePatch(
         }
         // Measured against 5.9.40.48 and 5.9.40.12: the download, the update check and the update check for several
         // languages.
-        if (answers == 0) throw PatchException("no use of the Galaxy Store answer found")
+        if (answers == 0) throw PatchException("[HB-LD-003] no use of the Galaxy Store answer found")
 
         // The download's end in error: (int code, String detail) in the class that names its codes.
         val ends = mutableListOf<Method>()
@@ -109,8 +109,8 @@ internal val languageDownloadsPatch = bytecodePatch(
                     FILE_INFO_ERROR in m.strings()
             }
         }
-        val end = ends.singleOrNull() ?: throw PatchException("language download error handler not found (${ends.size} candidates)")
-        if (AccessFlags.STATIC.isSet(end.accessFlags)) throw PatchException("language download error handler is static")
+        val end = ends.singleOrNull() ?: throw PatchException("[HB-LD-004] language download error handler not found (${ends.size} candidates)")
+        if (AccessFlags.STATIC.isSet(end.accessFlags)) throw PatchException("[HB-LD-005] language download error handler is static")
         // The list of running downloads the settings pages show: its method that ends one, by language, is the one that
         // tells the download manager both to fail and to cancel it. Each list hands itself and that method to Downloads.
         val ending = mutableListOf<Method>()
@@ -124,7 +124,7 @@ internal val languageDownloadsPatch = bytecodePatch(
                     "failToDownload" in calls && "cancelDownload" in calls
             }
         }
-        val ender = ending.singleOrNull() ?: throw PatchException("running downloads list not found (${ending.size} candidates)")
+        val ender = ending.singleOrNull() ?: throw PatchException("[HB-LD-006] running downloads list not found (${ending.size} candidates)")
         // In 594075400 two enqueue paths register a job by language ID. Retain the identity of the
         // live table so a late callback cannot cancel a different job for the same language.
         var callback = "failed"
@@ -162,7 +162,7 @@ internal val languageDownloadsPatch = bytecodePatch(
             // Two registers that are free once the constructor returns.
             val words = constructor.parameterTypes.sumOf { if (it.toString() == "J" || it.toString() == "D") 2 else 1 }
             if (implementation.registerCount - words - 1 < 2) {
-                throw PatchException("no free registers in ${ender.definingClass} constructor")
+                throw PatchException("[HB-LD-007] no free registers in ${ender.definingClass} constructor")
             }
             val returns = implementation.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }.map { it.index }
             for (index in returns.reversed()) {
@@ -179,7 +179,7 @@ internal val languageDownloadsPatch = bytecodePatch(
                 lists++
             }
         }
-        if (lists == 0) throw PatchException("${ender.definingClass} has no constructor")
+        if (lists == 0) throw PatchException("[HB-LD-008] ${ender.definingClass} has no constructor")
 
         java.util.logging.Logger.getLogger("SamsungKeyboard").info("Galaxy Store answers: $answers; download lists: $lists")
     }
@@ -190,7 +190,7 @@ internal val languageDownloadsPatch = bytecodePatch(
  * this specific label, never the first boolean read after the label (it may be a different flag).
  */
 internal fun printedPreloadedField(method: Method): FieldReference {
-    fun mismatch(): Nothing = throw PatchException("${method.definingClass}: cannot trace $PRELOADED_LABEL to one boolean field")
+    fun mismatch(): Nothing = throw PatchException("[HB-LD-009] ${method.definingClass}: cannot trace $PRELOADED_LABEL to one boolean field")
     val code = method.implementation?.instructions?.toList() ?: mismatch()
     val label = code.indices.singleOrNull { i ->
         ((code[i] as? ReferenceInstruction)?.reference as? StringReference)?.string == PRELOADED_LABEL
@@ -248,7 +248,7 @@ val bundledTypingLayoutsPatch = bytecodePatch(
         classDefForEach { c ->
             if (c.methods.any { it.name == "toString" && it.parameterTypes.isEmpty() && LANGUAGE_ROW in it.strings() }) rowClasses += c
         }
-        val rowClass = rowClasses.singleOrNull() ?: throw PatchException("Languages page row ($LANGUAGE_ROW): ${rowClasses.size} candidates")
+        val rowClass = rowClasses.singleOrNull() ?: throw PatchException("[HB-LD-010] Languages page row ($LANGUAGE_ROW): ${rowClasses.size} candidates")
         val toString = rowClass.methods.first { it.name == "toString" && it.parameterTypes.isEmpty() }
         val preloadedField = printedPreloadedField(toString)
         var rows = 0
@@ -269,7 +269,7 @@ val bundledTypingLayoutsPatch = bytecodePatch(
             val preloadedIndex = parameters.indices.firstOrNull { parameters[it] == "Z" && parameterRegister(it) == store.registerA } ?: continue
             val language = parameterRegister(languageIndex)
             val preloaded = parameterRegister(preloadedIndex)
-            if (language > 15 || preloaded > 15) throw PatchException("${rowClass.type}.<init>: parameters past v15")
+            if (language > 15 || preloaded > 15) throw PatchException("[HB-LD-011] ${rowClass.type}.<init>: parameters past v15")
             constructor.addInstructions(
                 0,
                 """
@@ -280,7 +280,7 @@ val bundledTypingLayoutsPatch = bytecodePatch(
             rows++
         }
         // Measured against 5.9.40.48 (one constructor) and 5.9.40.12 (the full one; Kotlin's defaults one delegates).
-        if (rows == 0) throw PatchException("${rowClass.type}: no constructor stores the preloaded flag")
+        if (rows == 0) throw PatchException("[HB-LD-012] ${rowClass.type}: no constructor stores the preloaded flag")
 
         java.util.logging.Logger.getLogger("SamsungKeyboard").info(
             "Layout-only language rows: ${rowClass.type} ($rows)",

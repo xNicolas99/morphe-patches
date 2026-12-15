@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.15",
+  "version": "2.11.0-dev.16",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -8253,6 +8253,147 @@
         }
       ],
       "options": []
+    },
+    {
+      "name": "Kosmic Shimmer",
+      "description": "Purple keys with individual press feedback in Dark and Solid dark. Select design, glow and duration. Build 594075400 only.",
+      "default": false,
+      "category": null,
+      "dependencies": [
+        "ResourcePatch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.samsung.android.honeyboard",
+          "name": "Samsung Keyboard",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#3E91FF",
+          "signatures": null,
+          "targets": [
+            {
+              "version": "5.9.40.75",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 33,
+              "description": null
+            },
+            {
+              "version": "5.9.40.48",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.12",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.11",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.6",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.97",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.95",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.90",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "kosmicDesign",
+          "title": "Design",
+          "description": "Samsung-Tastatur auf Dunkel oder Einfarbig dunkel stellen.",
+          "required": true,
+          "type": "kotlin.Int",
+          "default": 1,
+          "values": {
+            "Kosmic Shimmer": 1,
+            "Deep Purple": 2,
+            "Klare Nacht": 3
+          }
+        },
+        {
+          "key": "kosmicLight",
+          "title": "Leuchtfarbe",
+          "description": "Akzentfarbe für die gedrückte Taste.",
+          "required": true,
+          "type": "kotlin.Int",
+          "default": 1,
+          "values": {
+            "Eisblau": 1,
+            "Türkis": 2,
+            "Flieder": 3
+          }
+        },
+        {
+          "key": "kosmicMode",
+          "title": "Leuchteffekt",
+          "description": "Die Tastenfläche folgt der Berührung. Der Rand blendet sanft aus.",
+          "required": true,
+          "type": "kotlin.Int",
+          "default": 1,
+          "values": {
+            "Ganze Taste": 1,
+            "Nur Rand": 2,
+            "Aus": 3
+          }
+        },
+        {
+          "key": "kosmicDuration",
+          "title": "Leuchtdauer",
+          "description": "Leuchtdauer des Randes ab Tastendruck in Millisekunden.",
+          "required": true,
+          "type": "kotlin.Int",
+          "default": 140,
+          "values": {
+            "60 ms": 60,
+            "80 ms": 80,
+            "100 ms": 100,
+            "120 ms": 120,
+            "140 ms": 140,
+            "160 ms": 160,
+            "180 ms": 180,
+            "200 ms": 200,
+            "220 ms": 220,
+            "240 ms": 240,
+            "260 ms": 260,
+            "280 ms": 280,
+            "300 ms": 300
+          }
+        }
+      ]
     },
     {
       "name": "Legacy icon",

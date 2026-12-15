@@ -22,7 +22,7 @@ private const val OPEN_MIC = "invoke-static {}, Lorg/ungoogled/samsungkeyboard/L
 internal fun BytecodePatchContext.bindCandidateHolder() {
     val name = "candidates_holder"
     if (!hasResourceId(ResourceType.ID, name) || classDefByOrNull(HOLDER)?.superclass != "Landroid/widget/FrameLayout;")
-        throw PatchException("Unknown Samsung candidate layout. Turn off Prefer Samsung suggestion bar.")
+        throw PatchException("[HB-SC-001] Unknown Samsung candidate layout. Turn off Prefer Samsung suggestion bar.")
     mutableClassDefBy("Lorg/ungoogled/samsungkeyboard/SamsungCandidates;").methods.single {
         it.name == "holderId" && it.parameterTypes.isEmpty() && it.returnType == "I" && it.isStatic
     }.addInstructions(0, "const v0, ${resourceId(ResourceType.ID, name)}\nreturn v0")
@@ -30,7 +30,7 @@ internal fun BytecodePatchContext.bindCandidateHolder() {
 
 /** Only the two verified click-to-start paths of 594075400. Preserve long press and active-session stop. */
 internal fun BytecodePatchContext.bindNavigationMic() {
-    fun mismatch(): Nothing = throw PatchException("Unknown Samsung voice controls. Turn off Use Samsung navigation microphone.")
+    fun mismatch(): Nothing = throw PatchException("[HB-SC-002] Unknown Samsung voice controls. Turn off Use Samsung navigation microphone.")
     if (classDefByOrNull(VOICE) == null) mismatch()
     val component = mutableClassDefBy(VOICE)
     fun click(name: String) = component.methods.singleOrNull {

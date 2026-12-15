@@ -93,7 +93,7 @@ internal val systemAccessPatch = bytecodePatch(
             }
         }
         // Measured against 5.9.40.75 (about 500 calls); far fewer means the app changed shape.
-        if (moved < 300) throw PatchException("only $moved system calls found to move")
+        if (moved < 300) throw PatchException("[HB-SA-001] only $moved system calls found to move")
 
         // The window input features the keyboard writes by reflection (a hidden field it names as a string): each write
         // goes through SystemAccess.fieldSet, which leaves out the spy bit only a system keyboard may set.
@@ -127,7 +127,7 @@ internal val systemAccessPatch = bytecodePatch(
             }
         }
         // Measured against all 8 builds: one method, two writes (on and off).
-        if (featureWrites == 0) throw PatchException("the keyboard's window input feature write was not found")
+        if (featureWrites == 0) throw PatchException("[HB-SA-002] the keyboard's window input feature write was not found")
         java.util.logging.Logger.getLogger("SamsungKeyboard").info("System access: $moved calls moved; input feature writes: $featureWrites")
     }
 }

@@ -1,4 +1,12 @@
-# Grenzen der Vorschau 2.11.0-dev.15
+# Grenzen der Vorschau 2.11.0-dev.16
+
+## Kosmic Shimmer
+
+Die Farbwerte sind für die dunkle und die einfarbig dunkle Samsung-Tastatur in Build 594075400 vorgesehen. Helle und spezielle Kontrastpaletten behalten ihre Ressourcen. Die lokale Vorschlagszeile folgt dem Android-Nachtmodus. Kosmic Shimmer färbt Tasten, Leiste und Akzente. Die dekorativen Sterne der Entwurfsvorschau sind nicht enthalten.
+
+Der Leuchtrand beginnt beim Drücken. Die Tastenfläche bleibt im Modus „Ganze Taste“ während des gedrückten Zustands hell. Android kann die Dauer des Randes skalieren oder Animationen deaktivieren. Bei einer abweichenden Tastenform kann der Verlauf oder das Nachleuchten entfallen. Farbwerte und Aufrufe wurden in der kompilierten APK geprüft. Lesbarkeit, Verhalten bei schnellem Tippen und Akkubelastung müssen auf einem echten Gerät geprüft werden.
+
+Die [Fehlercodes](HONEYBOARD_ERRORS.md) decken die eigenen Prüfungen der Tastaturpatches ab. Bei einem Prozessabbruch durch Android oder einem externen Fehler in Morphe kann die Ausführung schon vor der Meldung enden.
 
 ## Honeyboard Manager
 

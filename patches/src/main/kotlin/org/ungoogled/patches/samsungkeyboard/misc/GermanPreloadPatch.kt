@@ -26,12 +26,12 @@ internal val germanPreloadHook = bytecodePatch(description = "Offers private lan
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
     execute {
         fun unsupported(): Nothing = throw PatchException(
-            "Unexpected language scanner. Select the unpatched Samsung Keyboard APK from storage (5.9.40.75, build 594075400, 134890556 bytes)."
+            "[HB-LP-001] Unexpected language scanner. Select the unpatched Samsung Keyboard APK from storage (5.9.40.75, build 594075400, 134890556 bytes)."
         )
         val detected = packageMetadata.versionCode.toString().takeIf { it.matches(Regex("[0-9]{1,12}")) } ?: "unknown"
         if (detected != "594075400" || packageMetadata.versionName != "5.9.40.75") {
             throw PatchException(
-                "Selected APK build $detected. Choose Samsung Keyboard 5.9.40.75 build 594075400 (134890556 bytes) " +
+                "[HB-LP-002] Selected APK build $detected. Choose Samsung Keyboard 5.9.40.75 build 594075400 (134890556 bytes) " +
                     "from storage instead of the cached APK. The language ZIP has not been opened."
             )
         }
@@ -107,15 +107,15 @@ val germanPreloadPatch = resourcePatch(
     )
     execute {
         val path = source.value?.takeIf { it.isNotBlank() }
-            ?: throw PatchException("Select your Language pack ZIP or disable Import Samsung language packs.")
+            ?: throw PatchException("[HB-LP-003] Select your Language pack ZIP or disable Import Samsung language packs.")
         val count = try {
             val catalog = get("res/raw/language.json")
-            if (!catalog.isFile) throw PatchException("The selected APK has no Samsung language catalog.")
+            if (!catalog.isFile) throw PatchException("[HB-LP-004] The selected APK has no Samsung language catalog.")
             val languages = catalog.inputStream().use { LanguagePackPolicy.catalog(it) }
             Logger.getLogger("SamsungKeyboard").info("Samsung language catalog: ${languages.size} identifiers.")
             packageGermanModel(File(path), languages) { get("assets/honeyboard_de/$it") }
         } catch (_: IOException) {
-            throw PatchException("Cannot read the Language pack ZIP or write the private assets. Check file access and space.")
+            throw PatchException("[HB-LP-005] Cannot read the Language pack ZIP or write the private assets. Check file access and space.")
         }
         Logger.getLogger("SamsungKeyboard").info("Galaxy language packs embedded: $count. Native model loading needs an offline device test.")
     }

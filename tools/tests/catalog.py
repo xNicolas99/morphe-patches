@@ -39,10 +39,31 @@ for title, patch in keyboard.items():
 font, = keyboard["Galaxy emoji style"]["options"]
 assert font["key"] == "galaxyEmoji" and font["title"] == "Emoji font ZIP"
 assert not keyboard["Honeyboard Manager"]["options"]
-for opt_in in ("Honeyboard Manager", "Galaxy emoji style", "Import Samsung language packs", "Emoji 17 picker", "Local word completion", "Local autocorrect", "Personal local dictionary",
+assert {o["key"]: o["default"] for o in keyboard["Kosmic Shimmer"]["options"]} == {
+    "kosmicDesign": 1, "kosmicLight": 1, "kosmicMode": 1, "kosmicDuration": 140,
+}
+for opt_in in ("Kosmic Shimmer", "Honeyboard Manager", "Galaxy emoji style", "Import Samsung language packs", "Emoji 17 picker", "Local word completion", "Local autocorrect", "Personal local dictionary",
                "On-device keyboard microphone", "Paste clipboard images", "Use bundled typing layouts", "On-device dictation for selected text",
                "Hide predictive text download prompt", "Remove internet permission", "Always incognito", "Build SBoard"):
     assert not keyboard[opt_in]["default"]
+# Keep diagnostic codes in the exception text even when the manager elides the parent patch.
+checks = ROOT / "patches/src/main/kotlin/org/ungoogled/patches/samsungkeyboard"
+codes = set()
+for file in checks.rglob("*.kt"):
+    content = file.read_text()
+    for message in re.findall(r'throw PatchException\(\s*"([^"]+)', content):
+        assert message.startswith("[HB-") or (
+            file.name == "GermanModelFiles.kt" and message.startswith("$reason ")
+        ), (file, message)
+    for code in re.findall(r'\[(HB-[A-Z]{2}-[0-9]{3})\]', content):
+        assert code not in codes, (file, code)
+        codes.add(code)
+    if file.name == "GermanModelFiles.kt":
+        assert not re.search(r'(?<!fun )checkModel\((?!"\[HB-ZP-\d{3}\])', content)
+    if file.name == "KosmicShimmerPatch.kt":
+        codes.update("HB-KS-" + c for c in re.findall(r'(?:checked|fail)\("([0-9]{3})"', content))
+assert {"HB-KS-002", "HB-KS-003", "HB-KS-022", "HB-LP-002", "HB-EM-006", "HB-UI-002"} <= codes
+print(f"Verified {len(codes)} Honeyboard diagnostic codes")
 with ZipFile(generated / name) as archive:
     assert "classes.dex" in archive.namelist()
     for legal in ("LICENSE", "NOTICE"):

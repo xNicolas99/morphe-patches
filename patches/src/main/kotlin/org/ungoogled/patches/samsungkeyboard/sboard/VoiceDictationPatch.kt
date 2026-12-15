@@ -22,7 +22,7 @@ val onDeviceDictationPatch = bytecodePatch(
     dependsOn(resourcePatch {
         execute {
             document("AndroidManifest.xml").use { manifest ->
-                addDictation(manifest) { throw PatchException(it) }
+                addDictation(manifest) { throw PatchException("[HB-VD-001] $it") }
             }
         }
     })

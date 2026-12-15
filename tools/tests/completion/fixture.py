@@ -29,7 +29,7 @@ def command(*args, expected=True):
     return process.stdout
 
 
-def fixture(work, deps, early_flag=False, emoji=None):
+def fixture(work, deps, early_flag=False, emoji=None, build=1):
     # Synthetic resources and method shapes for the package-name and system-access checks.
     resources = work / "res"
     values = resources / "values"
@@ -51,7 +51,7 @@ def fixture(work, deps, early_flag=False, emoji=None):
     authorities = ";".join(f"{PKG}.provider.t{i}" for i in range(17))
     manifest = work / "AndroidManifest.xml"
     manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-        package="{PKG}" android:versionCode="1" android:versionName="5.9.40.75">
+        package="{PKG}" android:versionCode="{build}" android:versionName="5.9.40.75">
         <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36"/>
         <uses-permission android:name="android.permission.INTERNET"/>
         <uses-permission-sdk-23 android:name="android.permission.INTERNET"/>{permissions}
@@ -205,15 +205,23 @@ def run(deps, bundle):
         failure = command("java", "-jar", runtime, "patch", "--unsigned", "--exclusive", "-p", bundle,
                           "--enable=Import Samsung language packs", "-O=germanModel=" + str(bogus),
                           "-o", work / "unsupported-model.apk", apk, expected=False)
-        assert "Selected APK build 1." in failure and "134890556" in failure, failure[-3600:]
+        assert "[HB-LP-002] Selected APK build 1." in failure and "134890556" in failure, failure[-3600:]
         assert not (work / "unsupported-model.apk").exists()
         print("Wrong build identified before opening the language archive")
+
+        thin = fixture(work / "thin", deps, build=594075400)
+        for code, source in (("HB-KS-002", apk), ("HB-KS-022", thin)):
+            dest = work / (code + ".apk")
+            failure = command("java", "-jar", runtime, "patch", "--unsigned", "--exclusive", "-p", bundle,
+                              "--enable=Kosmic Shimmer", "-o", dest, source, expected=False)
+            assert "[" + code + "]" in failure and not dest.exists(), failure[-3200:]
+            print("Kosmic Shimmer rejected invalid input with", code)
 
         # No Samsung SPRs or One UI libraries in this test fixture. It must not pass as a supported ROM build.
         failure = command("java", "-jar", deps / "desktop119.jar", "patch", "--unsigned", "--exclusive",
                           "-p", bundle, "--enable=Enable non-One UI ROM support",
                           "-o", work / "unsupported.apk", apk, expected=False)
-        assert "SPR" in failure, failure[-5200:]
+        assert "[HB-UI-002]" in failure and "SPR" in failure, failure[-5200:]
         print("Incomplete fixture rejected by the non-One UI patch")
 
 

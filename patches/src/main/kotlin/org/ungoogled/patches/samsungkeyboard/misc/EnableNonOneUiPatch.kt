@@ -64,7 +64,7 @@ private val manifestPatch = resourcePatch {
         document("AndroidManifest.xml").use { manifest ->
             val services = manifest.getElementsByTagName("service")
             val ime = (0 until services.length).any { (services.item(it) as Element).getAttribute("android:name") == KEYBOARD_SERVICE }
-            if (!ime) throw PatchException("$KEYBOARD_SERVICE not in the manifest")
+            if (!ime) throw PatchException("[HB-UI-001] $KEYBOARD_SERVICE not in the manifest")
             manifest.documentElement.removeAttribute("android:sharedUserId")
             manifest.documentElement.removeAttribute("coreApp")
         }
@@ -93,7 +93,7 @@ private val sprDrawablesPatch = resourcePatch(
         val converted = convertSprDrawables()
         log.info("SPR drawables: $converted")
         // Measured against 5.9.40.75: 78 files.
-        if (converted < 30) throw PatchException("only $converted SPR drawables found")
+        if (converted < 30) throw PatchException("[HB-UI-002] only $converted SPR drawables found")
     }
 }
 
@@ -116,10 +116,10 @@ private val oneUiMembersPatch = bytecodePatch(
         // the keyboard's dialogs are system windows (input method dialogs): OneUi keeps the limits and attaches the
         // dialogs to the keyboard's window where the app may not use them.
         val windowFlags = redirectCalls(ONE_UI, mapOf("Landroid/view/Window;" to setOf("setFlags(II)V", "setType(I)V")))
-        if (classDefByOrNull(KEYBOARD_SERVICE_TYPE) == null) throw PatchException("$KEYBOARD_SERVICE not found")
+        if (classDefByOrNull(KEYBOARD_SERVICE_TYPE) == null) throw PatchException("[HB-UI-003] $KEYBOARD_SERVICE not found")
         mutableClassDefBy(KEYBOARD_SERVICE_TYPE).methods.firstOrNull { it.name == "onCreate" && it.parameterTypes.isEmpty() && it.returnType == "V" }
             ?.addInstructions(0, "invoke-static/range { p0 .. p0 }, $ONE_UI->keyboardCreated(Landroid/inputmethodservice/InputMethodService;)V")
-            ?: throw PatchException("$KEYBOARD_SERVICE.onCreate not found")
+            ?: throw PatchException("[HB-UI-004] $KEYBOARD_SERVICE.onCreate not found")
 
         // Only the methods that name one of the unchecked services: every other lookup stays as it is.
         fun Method.names() = implementation?.instructions?.any {
@@ -165,14 +165,14 @@ private val oneUiMembersPatch = bytecodePatch(
             }
         }
         // One copy per module (the clipboard's and the settings'); 5.9.40.75 has two.
-        if (checks.isEmpty()) throw PatchException("provider signature check not found")
+        if (checks.isEmpty()) throw PatchException("[HB-UI-005] provider signature check not found")
         for (check in checks) {
             mutableClassDefBy(check.definingClass).methods.first {
                 it.name == check.name && it.parameterTypes == check.parameterTypes && it.returnType == check.returnType
             }.apply {
                 val static = AccessFlags.STATIC.isSet(accessFlags)
                 val (context, caller) = if (static) "p0" to "p1" else "p1" to "p2"
-                if (implementation!!.registerCount - (if (static) 2 else 3) < 1) throw PatchException("no free register in ${check.name}")
+                if (implementation!!.registerCount - (if (static) 2 else 3) < 1) throw PatchException("[HB-UI-006] no free register in ${check.name}")
                 addInstructionsWithLabels(
                     0,
                     """
@@ -196,12 +196,12 @@ private val oneUiMembersPatch = bytecodePatch(
                     m.implementation?.instructions?.any { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == CLIPBOARD_CALLER_REFUSED } == true
             }
         }
-        if (clipboardCallers.isEmpty()) throw PatchException("clipboard caller check not found")
+        if (clipboardCallers.isEmpty()) throw PatchException("[HB-UI-007] clipboard caller check not found")
         for (check in clipboardCallers) {
             mutableClassDefBy(check.definingClass).methods.first {
                 it.name == check.name && it.parameterTypes == check.parameterTypes && it.returnType == check.returnType
             }.apply {
-                if (implementation!!.registerCount - 2 < 1) throw PatchException("no free register in ${check.name}")
+                if (implementation!!.registerCount - 2 < 1) throw PatchException("[HB-UI-008] no free register in ${check.name}")
                 addInstructionsWithLabels(
                     0,
                     """
@@ -221,11 +221,11 @@ private val oneUiMembersPatch = bytecodePatch(
                 "${clipboardCallers.size}",
         )
         // Measured against 5.9.40.75: 227 calls, 24 field reads, 78 lookups by name, 14 service lookups.
-        if (calls < 100 || fields < 10) throw PatchException("only $calls One UI calls and $fields field accesses found")
-        if (lookups < 5) throw PatchException("only $lookups resource lookups by name found")
-        if (services < 5) throw PatchException("only $services Samsung service lookups found")
+        if (calls < 100 || fields < 10) throw PatchException("[HB-UI-009] only $calls One UI calls and $fields field accesses found")
+        if (lookups < 5) throw PatchException("[HB-UI-010] only $lookups resource lookups by name found")
+        if (services < 5) throw PatchException("[HB-UI-011] only $services Samsung service lookups found")
         // Measured against 5.9.40.75: 16 flag calls, 12 window types.
-        if (windowFlags < 15) throw PatchException("only $windowFlags window flag and type calls found")
+        if (windowFlags < 15) throw PatchException("[HB-UI-012] only $windowFlags window flag and type calls found")
     }
 }
 
@@ -264,7 +264,7 @@ private val swipeSettingsPatch = bytecodePatch {
                 }
             }
         }
-        if (reads == 0) throw PatchException("the keyboard's $CURSOR_CONTROL switch was not found")
+        if (reads == 0) throw PatchException("[HB-UI-013] the keyboard's $CURSOR_CONTROL switch was not found")
     }
 }
 

@@ -58,7 +58,7 @@ internal fun ResourcePatchContext.relabelKeyboard(name: String) {
             }
         }
     }
-    if (relabeled == 0) throw PatchException("no manifest labels reference $STOCK_LABEL")
+    if (relabeled == 0) throw PatchException("[HB-AP-001] no manifest labels reference $STOCK_LABEL")
 
     document("res/values/strings.xml").use { strings ->
         val resources = strings.getElementsByTagName("resources").item(0) as Element

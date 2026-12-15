@@ -114,13 +114,13 @@ val buildSBoardPatch = bytecodePatch(
                         }
                     }
                 }
-                if (names == 0) throw PatchException("the app's name string was not found")
+                if (names == 0) throw PatchException("[HB-SB-001] the app's name string was not found")
 
                 decode("res/mipmap-anydpi*")
                 val res = this["res"]
                 val icons = res.listFiles { dir -> dir.name.startsWith("mipmap-anydpi") }.orEmpty()
                     .flatMap { dir -> dir.listFiles { file -> file.name in ICONS }.orEmpty().toList() }
-                if (icons.map { it.name }.toSet() != ICONS) throw PatchException("Samsung Keyboard's adaptive icons not found")
+                if (icons.map { it.name }.toSet() != ICONS) throw PatchException("[HB-SB-002] Samsung Keyboard's adaptive icons not found")
                 icons.forEach { it.writeText(ADAPTIVE_ICON) }
                 File(res, "drawable").mkdirs()
                 File(res, "drawable/sboard_icon_foreground.xml").writeText(FOREGROUND)

@@ -62,7 +62,7 @@ val hidePredictiveTextPromptPatch = bytecodePatch(
             }
         }
         // Measured: the settings page's banner, the toolbar badge, swipe typing and the list's own bookkeeping.
-        if (reads < 3) throw PatchException("only $reads reads of the keyboard's $WAITING list found")
+        if (reads < 3) throw PatchException("[HB-PT-001] only $reads reads of the keyboard's $WAITING list found")
         java.util.logging.Logger.getLogger("SamsungKeyboard").info("Predictive text prompt: $reads reads in ${readers.size} methods")
     }
 }

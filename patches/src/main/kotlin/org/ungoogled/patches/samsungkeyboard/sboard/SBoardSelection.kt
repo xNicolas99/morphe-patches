@@ -23,7 +23,7 @@ internal object SBoardSelection {
     fun select(context: Any) {
         val earlier = ranFirst[context]
         if (!earlier.isNullOrEmpty()) throw PatchException(
-            "Build SBoard has to run before ${earlier.distinct().joinToString()}, which ran first. " +
+            "[HB-SS-001] Build SBoard has to run before ${earlier.distinct().joinToString()}, which ran first. " +
                 "Turn those off and patch again.",
         )
         selected[context] = true
@@ -35,5 +35,20 @@ internal object SBoardSelection {
         if (selected.containsKey(context)) return true
         ranFirst.getOrPut(context) { mutableListOf() } += patch
         return false
+    }
+}
+
+/** Fail explicitly on conflicting background writers, in either execution order. */
+internal object KeyboardThemeSelection {
+    private val byRun = WeakHashMap<Any, MutableSet<String>>()
+
+    @Synchronized
+    fun select(context: Any, title: String) {
+        val picks = byRun.getOrPut(context) { mutableSetOf() }
+        picks.add(title)
+        if ("Kosmic Shimmer" in picks && picks.size > 1) {
+            val others = picks.filter { it != "Kosmic Shimmer" }.joinToString()
+            throw PatchException("[HB-KS-003] Konflikt mit $others. Für Kosmic Shimmer $others abwählen.")
+        }
     }
 }

@@ -8,6 +8,7 @@ pkg = "org.ungoogled.samsungkeyboard"
 samsung = "com.samsung.android.honeyboard.textboard.candidate.view"
 extension = Path(__file__).resolve().parents[3] / "extensions/samsungkeyboard/src/main/java" / pkg.replace(".", "/")
 stubs = {
+    pkg + ".Kosmic": "class Kosmic { static int candidateInk(int c) {return c;} static int candidateBackground(int c) {return c;} }",
     "android.view.Gravity": "class Gravity { public static final int CENTER_VERTICAL=1, TOP=2, CENTER=3; }",
     "android.R": "class R { public static class id {public static int content=123;} }",
     "android.graphics.Rect": """

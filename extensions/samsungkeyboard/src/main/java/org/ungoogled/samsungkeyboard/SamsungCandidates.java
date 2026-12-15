@@ -91,8 +91,8 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
 
     private void style() {
         boolean dark = getResources().getConfiguration().isNightModeActive();
-        int foreground = dark ? 0xfff5f5f7 : 0xff19191e;
-        setBackgroundColor(dark ? 0xff19191e : 0xfff1f1f5);
+        int foreground = dark ? Kosmic.candidateInk(0xfff5f5f7) : 0xff19191e;
+        setBackgroundColor(dark ? Kosmic.candidateBackground(0xff19191e) : 0xfff1f1f5);
         for (int i = 0; i < getChildCount(); i++) {
             View button = getChildAt(i);
             button.setBackgroundColor(0x00000000);

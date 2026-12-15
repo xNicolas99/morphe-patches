@@ -1,0 +1,108 @@
+package org.ungoogled.samsungkeyboard;
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.View;
+
+import org.ungoogled.honeyboardexport.KosmicPalette;
+import java.lang.ref.WeakReference;
+import java.util.WeakHashMap;
+
+/** Decorate Samsung's existing key surface. No listener on input, no access to the key or its label. */
+public final class Kosmic {
+    private Kosmic() {}
+
+    // Replaced only in builds with the Kosmic patch.
+    public static int configuration() { return 0; }
+
+    private static final KosmicPalette COLORS = configuration() == 0 ? null : new KosmicPalette(configuration());
+    private static final WeakHashMap<GradientDrawable, Boolean> outlined = new WeakHashMap<>();
+    private static final WeakHashMap<View, WeakReference<ValueAnimator>> pulses = new WeakHashMap<>();
+
+    static int candidateBackground(int stock) {
+        return COLORS == null ? stock : COLORS.background;
+    }
+
+    static int candidateInk(int stock) {
+        return COLORS == null ? stock : COLORS.ink;
+    }
+
+    // key_bg has a single shape. In key_bg_with_stroke the last layer is the inset fill.
+    public static void bind(View key, Drawable drawable) {
+        if (COLORS == null || key == null || !(drawable instanceof LayerDrawable)) return;
+        try {
+            LayerDrawable layers = (LayerDrawable) drawable;
+            int count = layers.getNumberOfLayers();
+            if (count != 1 && count != 2) return;
+            Drawable fill = layers.getDrawable(count - 1);
+            if (!(fill instanceof GradientDrawable)) return;
+            GradientDrawable shape = (GradientDrawable) fill;
+            ColorStateList colors = shape.getColor();
+            if (colors == null || colors.isStateful()) return;
+            int color = colors.getDefaultColor();
+            boolean down = COLORS.pressed(color);
+            if (!down && !COLORS.normal(color)) {
+                if (outlined.remove(shape) != null) shape.setStroke(0, Color.TRANSPARENT);
+                cancel(key);
+                return;
+            }
+            float density = key.getResources().getDisplayMetrics().density;
+            int bottom = COLORS.bottom(color);
+            if (bottom != color) {
+                shape.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+                shape.setColors(new int[]{color, bottom});
+            }
+            if (count == 1) {
+                int width = Math.max(1, Math.round(density * (down ? 1.6f :
+                        COLORS.design == KosmicPalette.CONTRAST ? 1.25f : .8f)));
+                shape.setStroke(width, down ? COLORS.accent : COLORS.outline);
+                outlined.put(shape, Boolean.TRUE);
+            }
+            if (down && key.isAttachedToWindow() && key.getWidth() > 0 && key.getHeight() > 0
+                    && ValueAnimator.areAnimatorsEnabled()) pulse(key, shape, density);
+        } catch (RuntimeException | LinkageError ignored) {
+            // OEM drawable or animation not available. The static pressed colors still work.
+        }
+    }
+
+    private static void cancel(View key) {
+        WeakReference<ValueAnimator> reference = pulses.remove(key);
+        ValueAnimator old = reference == null ? null : reference.get();
+        if (old != null) old.cancel();
+    }
+
+    private static void pulse(View key, GradientDrawable shape, float density) {
+        cancel(key);
+        GradientDrawable halo = new GradientDrawable();
+        halo.setColor(Color.TRANSPARENT);
+        halo.setStroke(Math.max(2, Math.round(2.2f * density)), COLORS.accent);
+        halo.setCornerRadius(shape.getCornerRadius());
+        if (shape.getBounds().isEmpty()) halo.setBounds(0, 0, key.getWidth(), key.getHeight());
+        else halo.setBounds(shape.getBounds());
+        ValueAnimator animation = ValueAnimator.ofInt(255, 0);
+        animation.setDuration(COLORS.duration);
+        animation.addUpdateListener(a -> halo.setAlpha((Integer) a.getAnimatedValue()));
+        animation.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator ignored) {
+                key.getOverlay().remove(halo);
+                WeakReference<ValueAnimator> current = pulses.get(key);
+                if (current != null && current.get() == animation) pulses.remove(key);
+            }
+        });
+        key.getOverlay().add(halo);
+        pulses.put(key, new WeakReference<>(animation));
+        try {
+            animation.start();
+        } catch (RuntimeException e) {
+            pulses.remove(key);
+            key.getOverlay().remove(halo);
+            throw e;
+        }
+    }
+}
