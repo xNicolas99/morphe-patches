@@ -1,5 +1,10 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.13 (15. Dezember 2026)
+
+- [Sprachpakete 2.5](tools/galaxy-transfer/README.md) und **Import Samsung language packs** erkennen eine einzelne zusätzliche Binärdatei mit langer oder zusammengesetzter Endung, wenn die Konfiguration die Datei nennt und das Paket die übrigen Prüfungen besteht.
+- Der Modellindex überträgt zulässige Namen in UTF-8. Die Diagnose beschreibt die Form abgelehnter Endungen und zeigt keine vollständigen Dateinamen an.
+
 ## 2.11.0-dev.12 (15. Dezember 2026)
 
 - [Sprachpakete 2.4](tools/galaxy-transfer/README.md) und **Import Samsung language packs** berücksichtigen SwiftKey-Modelle mit nummerierten Teilen ohne separate `.lm`. Die Binärprüfung bezieht sich dabei nur auf die passenden Modellteile im Hauptordner.

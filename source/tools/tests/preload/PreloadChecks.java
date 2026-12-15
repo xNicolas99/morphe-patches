@@ -58,7 +58,8 @@ public class PreloadChecks {
         var index = tfAssets.resolve("index");
         String good = Files.readString(index);
         assert good.startsWith("#packs-v1\n");
-        for (var bad : new String[]{"../more.json", "a/b/more.json", "/more.json", "a\\more.json", "x/."}) {
+        for (var bad : new String[]{"../more.json", "a/b/more.json", "/more.json", "a\\more.json", "x/.",
+                "a\u0000b", "é".repeat(121), "x".repeat(161), "test\nx", " x", "x ", "a.", "emoji_search/x y"}) {
             Files.writeString(index, good.replace("emoji_search/mock.first.json", bad));
             try {
                 GermanPreload.stage(parent, tfSource);

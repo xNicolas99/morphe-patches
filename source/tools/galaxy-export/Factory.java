@@ -272,7 +272,7 @@ final class Factory {
                 else if (name.equals(".config")) type = ".config (Punktdatei)";
                 else {
                     String extension = extensionOf(name);
-                    type = extension.isEmpty() ? "Sonstige" : extension;
+                    type = extension.isEmpty() ? nameKind(name) : extension;
                 }
                 long[] stats = totals.computeIfAbsent(type, ignored -> new long[2]);
                 stats[0]++;
@@ -302,11 +302,21 @@ final class Factory {
         return extension.matches("[a-zA-Z0-9]{1,10}") ? "." + extension : "";
     }
 
+    // Report the shape only. An unrecognized suffix can contain identifying text.
+    private static String nameKind(String name) {
+        int dot = name.lastIndexOf('.');
+        if (dot < 0) return "Name ohne Endung";
+        if (dot == 0) return "Versteckte Datei";
+        int length = name.length() - dot - 1;
+        if (length == 0) return "Name mit Punkt am Ende";
+        return (length > 10 ? "Lange Endung" : "Sonderzeichen in der Endung") + " (" + length + " Zeichen)";
+    }
+
     // Show which check failed without revealing basenames, paths or model contents.
     private static String invalidName(String name, boolean extended) {
         String extension = extensionOf(name);
         String location = name.indexOf('/') < 0 ? "im Hauptordner" : "in emoji_search";
-        if (extension.isEmpty()) return "Unbekannter Dateityp oder Name " + location + ".";
+        if (extension.isEmpty()) return "Unbekannter Dateityp " + location + " · " + nameKind(name) + ".";
         String sample = (name.indexOf('/') < 0 ? "" : "emoji_search/") + "sample" + extension;
         if (LanguagePackPolicy.allowed(sample, extended))
             return "Dateiname mit " + extension + " " + location + " unzulässig.";
@@ -375,7 +385,7 @@ final class Factory {
             }
             if (!files.keySet().stream().anyMatch("config.xml"::equals)) throw rejected(report, "config.xml fehlt.");
             if (files.size() < 2) throw rejected(report, "Nur config.xml vorhanden.");
-            // Validate the name from .config before opening any extensionless file.
+            // Validate the exact reference before opening any additional file.
             for (String name : files.keySet()) {
                 if (!LanguagePackPolicy.companion(name)) continue;
                 String issue = LanguagePackPolicy.problem(pack, files.keySet());
@@ -385,7 +395,7 @@ final class Factory {
                     throw rejected(report, ".config für Zusatzdatei nicht lesbar.");
                 try (InputStream input = new FileInputStream(manifest)) {
                     if (!LanguagePackPolicy.declared(name, input))
-                        throw rejected(report, "Zusatzdatei ohne Endung nicht in .config bestätigt.");
+                        throw rejected(report, "Zusatzdatei nicht in .config bestätigt · " + nameKind(name) + ".");
                 }
             }
             byte[] buffer = new byte[32768];

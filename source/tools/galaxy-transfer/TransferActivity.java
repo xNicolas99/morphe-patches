@@ -325,7 +325,7 @@ public final class TransferActivity extends Activity {
                 alternate.setEnabled(true);
                 status.setText(saved ? "ZIP gespeichert" : "Speichern fehlgeschlagen");
                 summary.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
-                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi mit Morphe-Patches ab dev.12 unter „Import Samsung language packs“ auswählen.");
+                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi mit Morphe-Patches ab dev.13 unter „Import Samsung language packs“ auswählen.");
             });
         });
     }

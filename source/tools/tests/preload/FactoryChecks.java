@@ -265,7 +265,7 @@ public class FactoryChecks {
         }
         var combined = LanguagePacks.scan(catalog, current.toFile(), tf.getParent().toFile(), firmware.toFile());
         assert combined.choices.size() == 16 : combined.report();
-        combined.save(new java.util.ArrayList<>(combined.choices.keySet()), Files.newOutputStream(work.resolve("batch.zip")));
+        combined.save(new java.util.ArrayList<>(combined.choices.keySet()), Files.newOutputStream(work.resolve("batch-legacy.zip")));
         Path declaration = current.resolve("pl/.config");
         Path companion = current.resolve("pl/table");
         for (String wrong : new String[]{"{}", "\"table.lm\"", "\"table2\"", "\"dir/table\"",
@@ -285,6 +285,34 @@ public class FactoryChecks {
         Files.writeString(part, "words".repeat(4096));
         assert LanguagePacks.scan(catalog, current.toFile()).rejected.get("hi").contains("Kein nummerierter Modellteil");
         Files.write(part, binary);
+        // "Sonstige" does not identify a particular suffix. Exercise several
+        // synthetic name shapes that 2.4 rejected before checking the .config.
+        var examples = java.util.Map.of("ar", "ar_SA.morph-table", "pl", "pl_PL.dictionaryfilter",
+                "tr", "tr_TR.İstanbul model-2");
+        var roles = java.util.Map.of("ar", "path", "pl", "vocab-filter", "tr", "bloom-filter");
+        for (String id : examples.keySet()) {
+            Path folder = current.resolve(id);
+            String name = examples.get(id);
+            Files.move(folder.resolve("table"), folder.resolve(name));
+            for (String ref : new String[]{"\"note\":\"" + name + "\"", "\"path\":\"x/" + name + "\"",
+                    "\"vocab-filter\":\"" + name + "_other\"", "\"path\":\"wrong\""}) {
+                Files.writeString(folder.resolve(".config"), "{" + ref + "}");
+                var invalid = LanguagePacks.scan(catalog, current.toFile());
+                assert invalid.rejected.get(id).contains("nicht in .config bestätigt") : invalid.report();
+                assert !invalid.report().contains(name) && !invalid.overview().contains(name);
+            }
+            String escaped = name.replace("İ", "\\u0130");
+            Files.writeString(folder.resolve(".config"), "{\"models\":[{\"" + roles.get(id) + "\":\"" + escaped + "\"}]}");
+        }
+        for (String name : java.util.List.of("part.so", "part.db", ".env", "table.apk", "dynamic.morph-table",
+                "../table", "x/y.morph-table", "x\\y.morph-table", "x..y.morph-table", "a\nb.morph-table",
+                "é".repeat(121), "x".repeat(161), "part. ", " x.morph-table", "table.")) {
+            assert !LanguagePackPolicy.companion(name) : name;
+        }
+        var confirmed = LanguagePacks.scan(catalog, current.toFile(), tf.getParent().toFile(), firmware.toFile());
+        assert confirmed.choices.size() == 16 : confirmed.report();
+        confirmed.save(new java.util.ArrayList<>(confirmed.choices.keySet()), Files.newOutputStream(work.resolve("batch.zip")));
+        System.out.println("Exact .config references, compound suffixes and escaped UTF-8 filenames passed");
         System.out.println("16 packs exported. Numbered-only variants, metadata binding and emoji isolation passed");
         System.out.println("Korean .vf export, nested diagnostics and DE/US/KO selection passed");
         for (var invalid : java.util.List.of(java.util.List.<String>of(), java.util.List.of("de","de"), java.util.List.of("de","fr"))) {

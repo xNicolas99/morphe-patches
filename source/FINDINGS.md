@@ -4,6 +4,10 @@
 
 **46 Befunde** ergeben sich aus 14 zu Honeyboard und SBoard, fünf zur Zwischenablage, drei zur Spracheingabe, zehn zu Samsung-Komponenten, sieben zu weiteren Apps und sieben zum Build. 35 sind bestätigt, drei wahrscheinlich und acht unbestätigt. 19 haben hohen, 23 mittleren und vier niedrigen Schweregrad. Der Status beschreibt die Beweislage vor der Änderung. Maßnahme und verbleibende Prüfungen stehen in der letzten Spalte.
 
+## Dateinamen in dev.13
+
+Die frühere Bezeichnung „Sonstige“ umfasste auch lange oder zusammengesetzte Dateiendungen. Beim Galaxy-Test mit 2.4 wurden die drei verbleibenden Ordner bereits vor dem Vergleich mit der Konfiguration abgelehnt. Die [neue Prüfung](patches/src/main/java/org/ungoogled/honeyboardexport/LanguagePackPolicy.java) verlangt für diese zusätzlichen Namen einen exakten Dateiverweis und dieselben Größen- und Binärprüfungen wie bei den bisherigen Zusatzdateien. Die tatsächlichen Dateinamen auf dem Gerät sind nicht bekannt.
+
 ## Prüfung der Modellteile in dev.12
 
 Die Auswahl möglicher Sprachen anhand des Katalogs funktionierte. Die anschließende Binärprüfung berücksichtigte bei Paketen mit Metadaten ausschließlich `.lm` im Hauptordner. Die Dateitypen für vier abgelehnte Sprachen zeigen nummerierte Teile. Drei andere Ordner enthielten jeweils einen weiteren Eintrag der Gruppe „Sonstige“. Der genaue Dateiname und ein passender Verweis in der Konfiguration sind offen. [Die Tests](TESTING.md) verwenden künstliche Daten für beide Fälle.

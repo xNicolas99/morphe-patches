@@ -13,9 +13,38 @@ fun main(args: Array<String>) {
     fun pack(source: File, asset: (String) -> File) = packageGermanModel(source, catalog, asset)
     check(pack(File(root, "catalog.zip")) { File(root, "catalog-assets/$it") } == 12)
     check(pack(File(root, "batch.zip")) { File(root, "batch-assets/$it") } == 16)
-    val sample = ZipFile(File(root, "batch.zip")).use { archive ->
+    check(pack(File(root, "batch-legacy.zip")) { File(root, "batch-legacy-assets/$it") } == 16)
+    val sample = ZipFile(File(root, "batch-legacy.zip")).use { archive ->
         archive.entries().toList().filter { it.name.substringBefore('/') in setOf("hi","vi","pl") }
             .associate { it.name to archive.getInputStream(it).readBytes() }
+    }
+    val alternate = ZipFile(File(root, "batch.zip")).use { archive ->
+        archive.entries().toList().filter { it.name.startsWith("ar/") }
+            .associate { it.name to archive.getInputStream(it).readBytes() }
+    }
+    for (replacement in listOf(
+        "ar/.config" to """{"name":"ar_SA.morph-table"}""".toByteArray(),
+        "ar/.config" to """{"path":"ar_SA.morph-table.bak"}""".toByteArray(),
+        "ar/ar_SA.morph-table" to ByteArray(4096) { 65 },
+        "ar/ar_SA.morph-table" to ("dex\n".toByteArray() + ByteArray(8192)),
+        "ar/second.vocab-filter" to ByteArray(4096),
+        "ar/emoji_search/ar_SA.morph-table" to ByteArray(4096)
+    )) {
+        val bad = File(root, "bad-extra.zip")
+        ZipOutputStream(bad.outputStream()).use { out ->
+            for ((path, bytes) in alternate + replacement) {
+                out.putNextEntry(ZipEntry(path))
+                out.write(bytes)
+            }
+        }
+        val rejected = File(root, "reject-extra")
+        try {
+            pack(bad) { File(rejected, it) }
+            error("Unexpected acceptance of a changed companion")
+        } catch (_: PatchException) {
+            check(!File(rejected, "index").exists())
+            rejected.deleteRecursively()
+        }
     }
     for ((name, value) in listOf(
         "hi/mock.lm1" to null, "hi/mock.lm2" to null, "hi/second.lm3" to ByteArray(5000) { 65 },
