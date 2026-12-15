@@ -8,7 +8,7 @@ public final class KosmicPalette {
     public static final int SHIMMER = 1, MATTE = 2, CONTRAST = 3;
     public static final int FILL = 1, EDGE = 2, OFF = 3;
     public static final int DARK_INK = 0xff081631;
-    public final int design, effect, duration, accent;
+    public final int design, light, effect, duration, accent;
     public final int background, textKey, numberKey, functionKey, outline, ink, hint, special, locked;
     public final int textDown, numberDown, functionDown, pressedInk;
 
@@ -22,7 +22,7 @@ public final class KosmicPalette {
     public KosmicPalette(int config) {
         duration = config & 511;
         design = (config >> 9) & 3;
-        int light = (config >> 11) & 3;
+        light = (config >> 11) & 3;
         effect = (config >> 13) & 3;
         if (encode(design, light, effect, duration) != config) throw new IllegalArgumentException();
         accent = light == 1 ? 0xff77ceff : light == 2 ? 0xff6ce4d0 : 0xffd2aeff;
@@ -42,6 +42,24 @@ public final class KosmicPalette {
         numberDown = down(numberKey);
         functionDown = down(functionKey);
         pressedInk = effect == FILL ? DARK_INK : ink;
+    }
+
+    public static KosmicPalette load(int saved, int fallback) {
+        try {
+            return new KosmicPalette(saved);
+        } catch (IllegalArgumentException invalid) {
+            return new KosmicPalette(fallback);
+        }
+    }
+
+    public int encoded() {
+        return encode(design, light, effect, duration);
+    }
+
+    // Duration affects only the animated rim. It never needs a separate Android style.
+    public String styleName(String base) {
+        if (!"keyboard_dark_theme".equals(base) && !"keyboard_dark_solid_theme".equals(base)) return null;
+        return "kosmic_" + design + light + effect + "_" + base;
     }
 
     private int down(int up) {

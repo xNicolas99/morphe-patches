@@ -1,6 +1,14 @@
-# Tests der Vorschau 2.11.0-dev.17
+# Tests der Vorschau 2.11.0-dev.18
 
 Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signaturen von vier Testprofilen wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Tastendesign in dev.18
+
+Die Palettenprüfung deckt 351 Kombinationen samt Speicherung, Wiederherstellung und Rückfall auf Startwerte ab. Der [Test der Bedienelemente](tools/tests/kosmic/DesignControlsChecks.java) prüft in den fertigen APKs die Aufrufe auf der Theme-Seite, beim Erstellen und beim Wechsel des Tastaturdesigns sowie für die Aktualisierung einer offenen Tastatur. Alle vier Profile und die Original-APK bestanden die Prüfung.
+
+Unter Robolectric mit API 33 und 35 wurden die Bedienelemente auf Deutsch bei 360 dp Breite im Nachtmodus geprüft. Der Test umfasst das einmalige Einfügen, die Auswahl, die Vorschautasten, den Regler, das erneute Laden und das Zurücksetzen. Aus der gepatchten APK wurden für alle 54 Kombinationen aus Basisdesign, Palette, Leuchtfarbe und Effekt die Farben von Tastenfläche, gedrückter Taste, Schrift und Hintergrund aufgelöst. Sieben andere Basisdesigns behielten ihre Kennungen. Diese Simulation führt den Samsung-Eingabedienst selbst nicht aus.
+
+**Auf dem Gerät prüfen**. Bei aktiviertem Dark Mode unter **Theme → Dunkel → Tastendesign** die Option **Deep Purple** antippen, Türkis und **Nur Rand** wählen, die Dauer ändern und die QWERTZ-Vorschau testen. **Tastatur anzeigen** öffnen und das Ergebnis in einer leeren Notiz prüfen. Nach einem Neustart die Auswahl kontrollieren. Mit **Ganz dunkel** wiederholen und die Morphe-Startwerte wiederherstellen.
 
 ## Theme-Auswahl im Dark Mode in dev.17
 
@@ -11,6 +19,8 @@ Für eine lokale Wiederholung mit einer selbst gepatchten APK von Build 59407540
 ```bash
 javac --release 17 -cp build/deps/desktop119.jar -d build/theme-test tools/tests/kosmic/ThemePickerChecks.java
 java -cp build/theme-test:build/deps/desktop119.jar ThemePickerChecks "$APK" kosmic
+javac --release 17 -cp build/deps/desktop119.jar -d build/theme-test tools/tests/kosmic/DesignControlsChecks.java
+java -cp build/theme-test:build/deps/desktop119.jar DesignControlsChecks "$APK" kosmic
 ```
 
 **Noch auf dem Gerät prüfen**. Android-Dark-Mode eingeschaltet lassen. Mit der gepatchten Tastatur als aktueller Eingabemethode unter **Theme** nacheinander **Dunkel** und **Ganz dunkel** auswählen. Nach dem Wechsel in eine leere Notiz und zurück sollten die Tastaturfarben erhalten bleiben und sich das Menü weiterhin öffnen lassen. Den gleichen Ablauf nach einem Neustart wiederholen.
@@ -213,11 +223,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797346024
+export SOURCE_DATE_EPOCH=1797346786
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.17.mpp build/check2/patches-2.11.0-dev.17.mpp
+cmp build/portable/patches-2.11.0-dev.18.mpp build/check2/patches-2.11.0-dev.18.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -241,7 +251,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.812.117 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP hat 12.812.261 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP umfasst 12.830.114 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP hat 12.830.258 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 925 Objekten und 838 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -258,6 +268,8 @@ d5cf1c8c153a012c9135e7da69802bdcae0e87d6a36d0676a29197ad02c9ec7f  patches-2.11.0
 243f5118c988baa73c68b8c0b04afce9dcbadb1c53007003a4d97ba338a7e95b  patches-2.11.0-dev.16.mpp (signiert)
 c5a0f6d46a8e06cf30508497041a1c621e7f6060c6b45339a4268d02a8866ec1  patches-2.11.0-dev.17.mpp (vor der Signatur)
 932e823d9be4416cacea65c5e957ede37000a163069297a45399bf1bd6fa5f2c  patches-2.11.0-dev.17.mpp (signiert)
+2871da55a82406ea36b53b02cc199da392ace9bf707c44cb08b90f4b14bfbbc9  patches-2.11.0-dev.18.mpp (vor der Signatur)
+32685ed78dac4cbba75445d7c43845fbf4f61f8e63c46517164ecb79f6640f9b  patches-2.11.0-dev.18.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.

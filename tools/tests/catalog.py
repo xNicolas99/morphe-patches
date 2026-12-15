@@ -62,6 +62,8 @@ for file in checks.rglob("*.kt"):
         assert not re.search(r'(?<!fun )checkModel\((?!"\[HB-ZP-\d{3}\])', content)
     if file.name == "KosmicShimmerPatch.kt":
         codes.update("HB-KS-" + c for c in re.findall(r'(?:checked|fail|unlock)\("([0-9]{3})"', content))
+assert {"HB-KS-070", "HB-KS-071", "HB-KS-072"} <= codes
+assert {f"HB-KS-{i:03d}" for i in range(80, 87)} <= codes
 assert {"HB-KS-061", "HB-KS-062", "HB-KS-063", "HB-KS-064"} <= codes
 assert {"HB-KS-002", "HB-KS-003", "HB-KS-022", "HB-LP-002", "HB-EM-006", "HB-UI-002"} <= codes
 print(f"Verified {len(codes)} Honeyboard diagnostic codes")

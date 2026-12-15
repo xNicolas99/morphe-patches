@@ -1,6 +1,8 @@
-# Grenzen der Vorschau 2.11.0-dev.17
+# Grenzen der Vorschau 2.11.0-dev.18
 
 ## Kosmic Shimmer
+
+Ab dev.18 liegt **Tastendesign** direkt unter den vier Kacheln in **Theme**. Die Auswahl gilt für beide dunklen Varianten und bleibt in den App-Daten der Tastatur. Falls nach einem Wechsel eine offene Tastatur noch die alten Farben zeigt, diese schließen und erneut öffnen. Die Aktualisierung auf HyperOS steht als Gerätetest aus.
 
 Seit dev.17 bleibt die Theme-Auswahl im Android-Dunkelmodus geöffnet. Eine andere aktive Eingabemethode, ein laufender Einrichtungsassistent, hoher Kontrast oder ein Energiesparmodus können die Auswahl weiterhin einschränken. Samsung ordnet im Dunkelmodus die normalen und einfarbigen Tasten ihren dunklen Varianten zu. Eine helle Auswahl kann deshalb wieder dunkel erscheinen. Die globale Android-Einstellung bleibt unverändert.
 

@@ -15,7 +15,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -cp "$ANDROID_JAR" -d "$tmp" \
     extensions/*/src/main/java/org/ungoogled/*/Java21.java \
     extensions/honorweather/src/main/java/org/ungoogled/honorweather/WeatherCache.java \
     extensions/samsungnotes/src/main/java/org/ungoogled/samsungnotes/account/AccountEndpoints.java \
-    patches/src/main/java/org/ungoogled/honeyboardexport/KosmicPalette.java "$base"/{Kosmic,CompletionWords,LocalSuggestions,SamsungCandidates,WordWindow,PersonalWords,KeyboardMic,ClipboardImages}.java
+    patches/src/main/java/org/ungoogled/honeyboardexport/KosmicPalette.java "$base"/{Kosmic,KosmicRuntime,KosmicSettings,CompletionWords,LocalSuggestions,SamsungCandidates,WordWindow,PersonalWords,KeyboardMic,ClipboardImages}.java
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$tmp" tools/tests/emoji/EmojiFontCheck.java \
     patches/src/main/java/org/ungoogled/honeyboardexport/EmojiFontFile.java
 java -ea -cp "$tmp" EmojiFontCheck "$tmp"

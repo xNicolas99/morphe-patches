@@ -24,6 +24,14 @@ Für Rückfragen genügen Code und Meldung, Patchversion, Buildnummer und gewäh
 | HB-KS-062 | Der Hinweis zur Theme-Auswahl weicht ab. | Änderungen durch weitere Designpatches ausschließen und die Original-APK prüfen. |
 | HB-KS-063 | Die Fokusprüfung der Theme-Seite weicht ab. | Den Original-Build und die Patchversion prüfen. |
 | HB-KS-064 | Die Änderung für den Dunkelmodus konnte nicht bestätigt werden. | Die im Protokoll genannte Stelle zusammen mit der Patchversion melden. |
+| HB-KS-070 | Die Farbvarianten konnten nicht angelegt werden. | Originaldatei wählen und andere Designpatches ausschließen. |
+| HB-KS-071 / 072 | Ein dunkles Samsung-Design fehlt, ist doppelt oder verweist auf zu wenige erwartete Farben. | Build 594075400 verwenden. Den genannten Stil und die Patchversion melden, falls der Fehler bleibt. |
+| HB-KS-080 | Die Erweiterung für die Designauswahl fehlt. | Die signierte Patchquelle aktualisieren. |
+| HB-KS-081 / 082 | Die Theme-Seite weicht ab oder die Auswahl konnte nicht eingefügt werden. | Original-APK und zusätzliche Designpatches prüfen. |
+| HB-KS-083 / 084 | Der Aufbau oder Wechsel der Tastaturfarben weicht ab. | Build 594075400 prüfen. Bei gleichem Build den Code melden. |
+| HB-KS-085 / 086 | Die Aktualisierung der offenen Tastatur fehlt oder konnte nicht bestätigt werden. | Patchquelle aktualisieren, Original-Build und Code angeben. |
+
+Nach der Installation bezeichnet **HB-KS-090** im Android-Protokoll einen Fehler beim Einfügen der Bedienelemente. **HB-KS-091** auf der Theme-Seite meldet, dass die Tastatur die Auswahl nicht speichern konnte. In beiden Fällen die Tastatureinstellungen erneut öffnen. Die App-Daten und privaten Pakete behalten.
 
 ## Sprachpakete und Emoji-Schrift
 

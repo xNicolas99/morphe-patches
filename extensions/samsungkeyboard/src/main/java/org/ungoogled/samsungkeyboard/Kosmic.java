@@ -21,7 +21,7 @@ public final class Kosmic {
     // Replaced only in builds with the Kosmic patch.
     public static int configuration() { return 0; }
 
-    private static final KosmicPalette COLORS = configuration() == 0 ? null : new KosmicPalette(configuration());
+    static volatile KosmicPalette COLORS = configuration() == 0 ? null : new KosmicPalette(configuration());
     private static final WeakHashMap<GradientDrawable, Boolean> outlined = new WeakHashMap<>();
     private static final WeakHashMap<View, WeakReference<ValueAnimator>> pulses = new WeakHashMap<>();
 
@@ -35,7 +35,11 @@ public final class Kosmic {
 
     // key_bg has a single shape. In key_bg_with_stroke the last layer is the inset fill.
     public static void bind(View key, Drawable drawable) {
-        if (COLORS == null || key == null || !(drawable instanceof LayerDrawable)) return;
+        paint(key, drawable, COLORS);
+    }
+
+    static void paint(View key, Drawable drawable, KosmicPalette palette) {
+        if (palette == null || key == null || !(drawable instanceof LayerDrawable)) return;
         try {
             LayerDrawable layers = (LayerDrawable) drawable;
             int count = layers.getNumberOfLayers();
@@ -46,26 +50,26 @@ public final class Kosmic {
             ColorStateList colors = shape.getColor();
             if (colors == null || colors.isStateful()) return;
             int color = colors.getDefaultColor();
-            boolean down = COLORS.pressed(color);
-            if (!down && !COLORS.normal(color)) {
+            boolean down = palette.pressed(color);
+            if (!down && !palette.normal(color)) {
                 if (outlined.remove(shape) != null) shape.setStroke(0, Color.TRANSPARENT);
                 cancel(key);
                 return;
             }
             float density = key.getResources().getDisplayMetrics().density;
-            int bottom = COLORS.bottom(color);
+            int bottom = palette.bottom(color);
             if (bottom != color) {
                 shape.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
                 shape.setColors(new int[]{color, bottom});
             }
             if (count == 1) {
                 int width = Math.max(1, Math.round(density * (down ? 1.6f :
-                        COLORS.design == KosmicPalette.CONTRAST ? 1.25f : .8f)));
-                shape.setStroke(width, down ? COLORS.accent : COLORS.outline);
+                        palette.design == KosmicPalette.CONTRAST ? 1.25f : .8f)));
+                shape.setStroke(width, down ? palette.accent : palette.outline);
                 outlined.put(shape, Boolean.TRUE);
             }
             if (down && key.isAttachedToWindow() && key.getWidth() > 0 && key.getHeight() > 0
-                    && ValueAnimator.areAnimatorsEnabled()) pulse(key, shape, density);
+                    && ValueAnimator.areAnimatorsEnabled()) pulse(key, shape, density, palette);
         } catch (RuntimeException | LinkageError ignored) {
             // OEM drawable or animation not available. The static pressed colors still work.
         }
@@ -77,16 +81,16 @@ public final class Kosmic {
         if (old != null) old.cancel();
     }
 
-    private static void pulse(View key, GradientDrawable shape, float density) {
+    private static void pulse(View key, GradientDrawable shape, float density, KosmicPalette palette) {
         cancel(key);
         GradientDrawable halo = new GradientDrawable();
         halo.setColor(Color.TRANSPARENT);
-        halo.setStroke(Math.max(2, Math.round(2.2f * density)), COLORS.accent);
+        halo.setStroke(Math.max(2, Math.round(2.2f * density)), palette.accent);
         halo.setCornerRadius(shape.getCornerRadius());
         if (shape.getBounds().isEmpty()) halo.setBounds(0, 0, key.getWidth(), key.getHeight());
         else halo.setBounds(shape.getBounds());
         ValueAnimator animation = ValueAnimator.ofInt(255, 0);
-        animation.setDuration(COLORS.duration);
+        animation.setDuration(palette.duration);
         animation.addUpdateListener(a -> halo.setAlpha((Integer) a.getAnimatedValue()));
         animation.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator ignored) {

@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.17",
+  "version": "2.11.0-dev.18",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -8256,7 +8256,7 @@
     },
     {
       "name": "Kosmic Shimmer",
-      "description": "Purple keys with individual press feedback in Dark and Solid dark. Choose themes with Android Dark mode on. Build 594075400 only.",
+      "description": "Change design, glow and duration directly under Samsung Keyboard → Theme. Morphe sets the initial values. Build 594075400 only.",
       "default": false,
       "category": null,
       "dependencies": [
@@ -8334,7 +8334,7 @@
         {
           "key": "kosmicDesign",
           "title": "Design",
-          "description": "Dark Mode kann anbleiben. Unter „Theme“ die Variante „Dunkel“ oder „Ganz dunkel“ wählen.",
+          "description": "Startwert. Später in der Tastatur unter Theme → Tastendesign ändern. Dark Mode kann anbleiben.",
           "required": true,
           "type": "kotlin.Int",
           "default": 1,
