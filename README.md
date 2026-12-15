@@ -1,6 +1,6 @@
 # Nicolas Keyboard Patches
 
-Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.18 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
+Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.19 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
 
 ## Patch-Quelle einrichten
 
@@ -10,18 +10,18 @@ Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/m
    https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
    ```
 
-2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.18**, enthält 41 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
-3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.18.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
+2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.19**, enthält 41 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
+3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.19.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
 4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
 5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
 
-## Update auf dev.18
+## Update auf dev.19
 
 **Der Android-Dark-Mode kann anbleiben.** Bei aktivem Kosmic Shimmer ist die Theme-Auswahl auch im Dunkelmodus verfügbar. Dazu muss die gepatchte Tastatur als aktuelle Eingabemethode ausgewählt sein. In den Tastatureinstellungen unter **Theme** die Variante **Dunkel** oder **Ganz dunkel** wählen. Unter den vier Samsung-Kacheln erscheint **Tastendesign**. Dort Design und Leuchteffekt wählen und die Vorschautasten antippen. Die Tastatur speichert die Auswahl automatisch auf dem Gerät. Für weitere Wechsel ist kein erneutes Patchen nötig.
 
 **Kosmic Shimmer** ist optional und standardmäßig aus. Vor dem Update eine Sicherung der funktionierenden Tastatur und der Sprach- und Emoji-Dateien behalten. Die unveränderte Original-APK **5.9.40.75, Build 594075400, 134.890.556 Byte** aus dem Speicher wählen. Die bisherige Patchauswahl für Tastatur, Sprachen und Emojis beibehalten, **Pure black theme** und **Frosted glass** abwählen. **Kosmic Shimmer** einschalten. Das Zahnrad in Morphe legt nur die Startwerte fest.
 
-| Einstellung | Standard | Alternativen |
+| Startwert in Morphe | Standard | Alternativen |
 |---|---|---|
 | Design | Kosmic Shimmer mit violettem Farbverlauf | Deep Purple mit matten Tasten oder Klare Nacht mit stärkerem Rand |
 | Leuchtfarbe | Eisblau | Türkis oder Flieder |
@@ -29,6 +29,21 @@ Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/m
 | Leuchtdauer des Randes | 140 ms ab Tastendruck | 60 bis 300 ms in Schritten von 20 ms |
 
 Mit demselben Paketnamen und demselben Schlüssel als Update installieren. In der Samsung-Tastatur **Dunkel** oder **Ganz dunkel** wählen. Die Tastenfläche folgt dem Druck. Der Rand blendet ab dem Antippen aus. Mit **Auf Morphe-Startwerte zurücksetzen** lässt sich die ursprüngliche Auswahl wiederherstellen. Die bisherigen Galaxy-Exporte lassen sich wiederverwenden. Bei einem Abbruch unter **Technische Details** nach `[HB-` suchen und den [Fehlercode nachschlagen](HONEYBOARD_ERRORS.md).
+
+### Direkt in der Tastatur
+
+- **Design** bietet Kosmic Shimmer, Deep Purple, Klare Nacht, Gothic, Sakura, Tiefsee, Blutmond, Irrlicht, Bonbon und Mokka. Die Vorschau gibt keinen Text ein. Die Einstellungen werden pro Design gespeichert.
+- **Motive** kombiniert elf Hintergründe oder eine ruhige Fläche mit dem gewählten Design. Stärke und Tastendeckkraft sind einstellbar. Für Sonne, Mond, Quallen und Burg gibt es einen Größenregler. Katze, Bär und Fledermaus folgen dem Tastendruck. Bei Bonbon und Mokka lassen sich die Verzierungen ausschalten.
+- **RGB** bietet ein Farbfeld, je einen Regler für Rot, Grün und Blau von 0 bis 255 sowie den Hexwert. Beim Tippen sind Licht, Rand, Funkeln, Welle, Blüten, Blasen oder ein Herz möglich. **Aus** deaktiviert das Tastenlicht.
+- **Akku** zeigt die sichtbare Zeit der Tastatur und die Laufzeit der Hintergrundbewegung für die aktuelle Auswahl. Nach der letzten Berührung pausiert der Hintergrund standardmäßig nach zehn Sekunden. Alternativ sind fünf oder dreißig Sekunden, eine Minute, **Nie** oder **Still** möglich. Ausblenden, Bildschirm aus und Android-Energiesparen haben Vorrang. Für minimale Bewegung **Still**, **RGB → Aus** und **Motive → Ohne** wählen.
+
+### Mehrverbrauch vergleichen
+
+Unter **Akku → Vergleich vormerken** starten. Mit mindestens 15 % Akku, abgezogenem Ladekabel und konstanter Helligkeit die Tastatur in einer Notiz öffnen. Vier Minuten lang ähnlich tippen und das Eingabefeld geöffnet lassen. Die Tastatur schaltet nach zwei Minuten zwischen Standbild und den gewählten Animationen um. Das statische Feedback beim Drücken bleibt erhalten. Unter **Akku** die Werte abrufen. Für weitere Vergleiche erneut vormerken. Der nächste vollständige Durchlauf kehrt die Reihenfolge um.
+
+Der [Android-Ladungszähler](https://developer.android.com/reference/android/os/BatteryManager#BATTERY_PROPERTY_CHARGE_COUNTER) erfasst das ganze Gerät. Der Vergleich schätzt die zusätzliche Entladung durch Bewegung in Prozentpunkten pro Stunde. Display, Funk und andere Apps können den Unterschied überdecken. Das Ergebnis gilt für die getestete Nutzung. Negative Werte belegen keine Ersparnis. Bei einem fehlenden oder zu groben Zähler, einem Abbruch oder einer Änderung der Systemhelligkeit kann die Schätzung fehlen. Unter **Android-App-Info öffnen** ist je nach Gerät der von Android erfasste Verbrauch der gesamten Tastatur einsehbar.
+
+Gespeichert werden lokal nur die Konfiguration, summierte Laufzeiten, Vergleichswerte und der Status der Messung. Die Messung speichert keine Eingaben, Tastenpositionen, besuchten Apps oder zeitlichen Verläufe. Die Werte der aktuellen Auswahl lassen sich auf der Akkuseite löschen.
 
 ## Honeyboard Manager seit dev.15
 
@@ -101,7 +116,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.18**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
+> **v2.11.0-dev.19**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -623,7 +638,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
 | [Honeyboard Manager](#honeyboard-manager) | Manage your own language packs and Galaxy emoji font after installation. Keep them across in-place updates and back them up together. Build 594075400 only. |  |
 | [Import Samsung language packs](#import-samsung-language-packs) | Choose the original 134890556-byte APK, build 594075400. Imports Galaxy SwiftKey packs with numbered parts and configuration-based filename checks. No models included. Experimental. | • Language pack ZIP |
-| [Kosmic Shimmer](#kosmic-shimmer) | Change design, glow and duration directly under Samsung Keyboard → Theme. Morphe sets the initial values. Build 594075400 only. | • Design<br>• Leuchtfarbe<br>• Leuchteffekt<br>• Leuchtdauer |
+| [Kosmic Shimmer](#kosmic-shimmer) | Ten designs, animated backgrounds, RGB key light, companions and battery comparison in Samsung Keyboard → Theme. Build 594075400 only. | • Design<br>• Leuchtfarbe<br>• Leuchteffekt<br>• Leuchtdauer |
 | [Local autocorrect](#local-autocorrect) | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |
 | [Local word completion](#local-word-completion) | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
 | [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |

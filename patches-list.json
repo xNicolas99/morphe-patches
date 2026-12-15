@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.18",
+  "version": "2.11.0-dev.19",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -8256,7 +8256,7 @@
     },
     {
       "name": "Kosmic Shimmer",
-      "description": "Change design, glow and duration directly under Samsung Keyboard → Theme. Morphe sets the initial values. Build 594075400 only.",
+      "description": "Ten designs, animated backgrounds, RGB key light, companions and battery comparison in Samsung Keyboard → Theme. Build 594075400 only.",
       "default": false,
       "category": null,
       "dependencies": [

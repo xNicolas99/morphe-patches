@@ -30,6 +30,11 @@ Für Rückfragen genügen Code und Meldung, Patchversion, Buildnummer und gewäh
 | HB-KS-081 / 082 | Die Theme-Seite weicht ab oder die Auswahl konnte nicht eingefügt werden. | Original-APK und zusätzliche Designpatches prüfen. |
 | HB-KS-083 / 084 | Der Aufbau oder Wechsel der Tastaturfarben weicht ab. | Build 594075400 prüfen. Bei gleichem Build den Code melden. |
 | HB-KS-085 / 086 | Die Aktualisierung der offenen Tastatur fehlt oder konnte nicht bestätigt werden. | Patchquelle aktualisieren, Original-Build und Code angeben. |
+| HB-KS-092 | Die Grafiken ließen sich nicht schreiben. | Speicherplatz und Lesbarkeit der APK prüfen. |
+| HB-KS-093 / 094 | Eine Grafik fehlt oder hat kein gültiges WebP-Format. | Die signierte Quelle aktualisieren und die genannte Datei melden. |
+| HB-KS-095 | Ein gleichnamiges Motiv liegt schon in der APK. | Unveränderten Build 594075400 verwenden. |
+
+**HB-KS-096** meldet einen Fehler beim Einsetzen der Hintergrundebenen, **HB-KS-097** eine nicht verfügbare Akkustatistik. Tastatur nach dem Entsperren neu öffnen.
 
 Nach der Installation bezeichnet **HB-KS-090** im Android-Protokoll einen Fehler beim Einfügen der Bedienelemente. **HB-KS-091** auf der Theme-Seite meldet, dass die Tastatur die Auswahl nicht speichern konnte. In beiden Fällen die Tastatureinstellungen erneut öffnen. Die App-Daten und privaten Pakete behalten.
 

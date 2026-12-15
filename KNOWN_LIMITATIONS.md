@@ -1,4 +1,4 @@
-# Grenzen der Vorschau 2.11.0-dev.18
+# Grenzen der Vorschau 2.11.0-dev.19
 
 ## Kosmic Shimmer
 
@@ -6,7 +6,9 @@ Ab dev.18 liegt **Tastendesign** direkt unter den vier Kacheln in **Theme**. Die
 
 Seit dev.17 bleibt die Theme-Auswahl im Android-Dunkelmodus geöffnet. Eine andere aktive Eingabemethode, ein laufender Einrichtungsassistent, hoher Kontrast oder ein Energiesparmodus können die Auswahl weiterhin einschränken. Samsung ordnet im Dunkelmodus die normalen und einfarbigen Tasten ihren dunklen Varianten zu. Eine helle Auswahl kann deshalb wieder dunkel erscheinen. Die globale Android-Einstellung bleibt unverändert.
 
-Die Farbwerte sind für die dunkle und die einfarbig dunkle Samsung-Tastatur in Build 594075400 vorgesehen. Helle und spezielle Kontrastpaletten behalten ihre Ressourcen. Die lokale Vorschlagszeile folgt dem Android-Nachtmodus. Kosmic Shimmer färbt Tasten, Leiste und Akzente. Die dekorativen Sterne der Entwurfsvorschau sind nicht enthalten.
+Die Farbwerte sind für die dunkle und die einfarbig dunkle Samsung-Tastatur in Build 594075400 vorgesehen. Helle und spezielle Kontrastpaletten behalten ihre Ressourcen. Die lokale Vorschlagszeile folgt dem Android-Nachtmodus. Kosmic Shimmer färbt Tasten, Leiste und Akzente. Bewegte Hintergründe und Verzierungen setzen einen unterstützten Samsung-Tastencontainer voraus. Größe, Zuschnitt und Sichtbarkeit können je nach Gerät, Tastaturhöhe und Ausrichtung abweichen. Die Erweiterung setzt keine neuen Gesten. Sie belässt die native Eingabe und die Beschriftung der Tasten bei Samsung. Das Herz zeigt keinen Buchstaben.
+
+Der optionale Akkuvergleich nutzt zwei aufeinanderfolgende Messungen am gesamten Gerät. Er ist keine Abrechnung der App durch Android. Der Ladungszähler kann fehlen oder zu grob sein. Die Kapazität wird aus Ladung und ganzzahligem Akkustand zu Beginn geschätzt. Wiederholungen zeigen die Streuung, beseitigen aber systematische Einflüsse wie andere Apps oder Netzlast nicht. Bei mindestens drei Vergleichen erscheint eine Hochrechnung für zehn Minuten, falls die mittlere Differenz die beobachtete Standardabweichung übersteigt. Dies ist eine Orientierung ohne statistischen Signifikanznachweis. Ein spontaner Prozessabbruch kann die letzte Laufzeit verwerfen.
 
 Der Leuchtrand beginnt beim Drücken. Die Tastenfläche bleibt im Modus „Ganze Taste“ während des gedrückten Zustands hell. Android kann die Dauer des Randes skalieren oder Animationen deaktivieren. Bei einer abweichenden Tastenform kann der Verlauf oder das Nachleuchten entfallen. Farbwerte und Aufrufe wurden in der kompilierten APK geprüft. Lesbarkeit, Verhalten bei schnellem Tippen und Akkubelastung müssen auf einem echten Gerät geprüft werden.
 

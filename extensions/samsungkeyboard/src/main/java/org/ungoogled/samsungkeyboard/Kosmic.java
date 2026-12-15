@@ -53,10 +53,29 @@ public final class Kosmic {
             boolean down = palette.pressed(color);
             if (!down && !palette.normal(color)) {
                 if (outlined.remove(shape) != null) shape.setStroke(0, Color.TRANSPARENT);
+                KosmicScene.forget(key);
+                layers.setAlpha(255);
                 cancel(key);
                 return;
             }
             float density = key.getResources().getDisplayMetrics().density;
+            KosmicProfile profile = KosmicScene.key(key, palette, down);
+            int glow = profile == null ? palette.accent : profile.rgb;
+            if (down && profile != null && profile.feedback == KosmicProfile.NONE) {
+                down = false;
+                color ^= 1; // Undo the edge marker. Leave the key visually unchanged.
+                shape.setColor(color);
+                if (count == 2 && layers.getDrawable(0) instanceof GradientDrawable)
+                    ((GradientDrawable) layers.getDrawable(0)).setColor(palette.outline);
+            }
+            if (profile != null) {
+                layers.setAlpha(down || profile.scene == 0 || profile.strength == 0 ? 255 :
+                        Math.round(profile.opacity * 2.55f));
+                if (down && palette.effect == KosmicPalette.FILL) shape.setColor(glow);
+                if (down && count == 2 && layers.getDrawable(0) instanceof GradientDrawable)
+                    ((GradientDrawable) layers.getDrawable(0)).setColor(glow);
+                if (profile.stickers) shape.setCornerRadius(density*(profile.design == 9 ? 11 : 6));
+            }
             int bottom = palette.bottom(color);
             if (bottom != color) {
                 shape.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
@@ -65,11 +84,11 @@ public final class Kosmic {
             if (count == 1) {
                 int width = Math.max(1, Math.round(density * (down ? 1.6f :
                         palette.design == KosmicPalette.CONTRAST ? 1.25f : .8f)));
-                shape.setStroke(width, down ? palette.accent : palette.outline);
+                shape.setStroke(width, down ? glow : palette.outline);
                 outlined.put(shape, Boolean.TRUE);
             }
             if (down && key.isAttachedToWindow() && key.getWidth() > 0 && key.getHeight() > 0
-                    && ValueAnimator.areAnimatorsEnabled()) pulse(key, shape, density, palette);
+                    && ValueAnimator.areAnimatorsEnabled() && KosmicScene.allowPulse(key)) pulse(key, shape, density, palette, glow);
         } catch (RuntimeException | LinkageError ignored) {
             // OEM drawable or animation not available. The static pressed colors still work.
         }
@@ -81,11 +100,11 @@ public final class Kosmic {
         if (old != null) old.cancel();
     }
 
-    private static void pulse(View key, GradientDrawable shape, float density, KosmicPalette palette) {
+    private static void pulse(View key, GradientDrawable shape, float density, KosmicPalette palette, int glow) {
         cancel(key);
         GradientDrawable halo = new GradientDrawable();
         halo.setColor(Color.TRANSPARENT);
-        halo.setStroke(Math.max(2, Math.round(2.2f * density)), palette.accent);
+        halo.setStroke(Math.max(2, Math.round(2.2f * density)), glow);
         halo.setCornerRadius(shape.getCornerRadius());
         if (shape.getBounds().isEmpty()) halo.setBounds(0, 0, key.getWidth(), key.getHeight());
         else halo.setBounds(shape.getBounds());

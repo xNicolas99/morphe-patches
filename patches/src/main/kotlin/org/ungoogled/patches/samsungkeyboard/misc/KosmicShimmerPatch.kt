@@ -13,6 +13,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import org.ungoogled.honeyboardexport.KosmicPalette
+import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants
 import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
 import org.ungoogled.patches.samsungkeyboard.sboard.KeyboardThemeSelection
 import org.ungoogled.patches.samsungkeyboard.sboard.argumentRegisters
@@ -152,7 +153,7 @@ private fun BytecodePatchContext.enableDesignControls() {
 @Suppress("unused")
 val kosmicShimmerPatch = bytecodePatch(
     name = "Kosmic Shimmer",
-    description = "Change design, glow and duration directly under Samsung Keyboard → Theme. Morphe sets the initial values. Build 594075400 only.",
+    description = "Ten designs, animated backgrounds, RGB key light, companions and battery comparison in Samsung Keyboard → Theme. Build 594075400 only.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
@@ -214,12 +215,32 @@ val kosmicShimmerPatch = bytecodePatch(
                     }
                 }
             }
+            checked("092", "Kosmic-Grafiken konnten nicht eingebettet werden") {
+                val files = (1..11).map { "scene$it" } +
+                    listOf("sun", "moon", "aqua", "violet", "ruby", "castle", "forest", "friends")
+                for (id in files) {
+                    val file = "kosmic/$id.webp"
+                    val data = SamsungKeyboardConstants::class.java.classLoader
+                        .getResourceAsStream("samsungkeyboard/$file")?.use { it.readBytes() }
+                        ?: fail("093", "$file fehlt in der Patchquelle.")
+                    if (data.size < 16 || String(data, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+                        String(data, 8, 4, Charsets.US_ASCII) != "WEBP")
+                        fail("094", "$file ist beschädigt. Patchquelle aktualisieren.")
+                    val output = get("assets/$file")
+                    if (output.exists()) fail("095", "$file existiert schon. $ORIGINAL")
+                    output.parentFile.mkdirs()
+                    output.writeBytes(data)
+                }
+            }
             // Inherit the two original dark styles. Only override their key palette.
             // Keep real color references because Samsung uses TypedValue.resourceId.
             checked("070", "Farbvarianten konnten nicht angelegt werden") {
-                val choices = (1..3).flatMap { d -> (1..3).flatMap { l -> (1..3).map { e ->
+                val choices = (1..KosmicPalette.COUNT).flatMap { d ->
+                    val lights = if (d <= 3) 1..5 else 4..5
+                    lights.flatMap { l -> (1..3).map { e ->
                     KosmicPalette(KosmicPalette.encode(d, l, e, 140))
-                } } }
+                } }
+                }
                 val palettes = choices.associateWith { it.colors() }
                 val tones = palettes.values.flatMap { it.values }.distinct().associateWith {
                     "kosmic_tone_" + Integer.toHexString(it)

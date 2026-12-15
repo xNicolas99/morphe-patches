@@ -3,6 +3,13 @@ package org.ungoogled.samsungkeyboard;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
+import android.view.MotionEvent;
+import java.util.Locale;
+import java.util.function.IntConsumer;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -20,15 +27,16 @@ import org.ungoogled.honeyboardexport.KosmicPalette;
 /** Embedded below Samsung's four standard theme tiles, inside its existing scroll container. */
 public final class KosmicSettings extends LinearLayout {
     private static final int PAPER = 0xff191326, TEXT = 0xfff8f3ff, MUTED = 0xffd5c7e9;
-    private static final int[] ACCENTS = {0xff77ceff, 0xff6ce4d0, 0xffd2aeff};
-    private final Button[][] choices = new Button[3][3];
-    private final Button[] sample = new Button[6];
-    private LinearLayout keys;
-    private TextView duration, status;
-    private SeekBar slider;
-    private KosmicPalette value;
+    private final Button[] sample = new Button[18];
+    private final Button[] tabs = new Button[4];
+    private LinearLayout keys, editor;
+    private TextView status, hex;
+    private KosmicProfile value;
     private final boolean de;
-
+    private int tab;
+    private Spectrum spectrum;
+    private final SeekBar[] rgb = new SeekBar[3];
+    private final TextView[] channels = new TextView[3];
     public static void attach(View list) {
         if (list == null || Kosmic.configuration() == 0) return;
         try {
@@ -48,7 +56,8 @@ public final class KosmicSettings extends LinearLayout {
 
     private KosmicSettings(Context context) {
         super(context);
-        value = KosmicRuntime.current(context);
+        KosmicPalette current = KosmicRuntime.current(context);
+        value = KosmicRuntime.profile == null ? new KosmicProfile(current) : KosmicRuntime.profile.copy();
         de = "de".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
         setOrientation(VERTICAL);
         setPadding(dp(12), dp(14), dp(12), dp(14));
@@ -58,60 +67,46 @@ public final class KosmicSettings extends LinearLayout {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setAccessibilityHeading(true);
         label(tr("Für „Dunkel“ und „Ganz dunkel“", "For Dark and Solid dark"), 13, MUTED);
-        options(0, new String[]{"Kosmic\nShimmer", "Deep\nPurple", tr("Klare\nNacht", "Clear\nNight")});
-        heading(tr("Leuchtfarbe", "Glow color"));
-        options(1, new String[]{tr("Eisblau", "Ice blue"), tr("Türkis", "Teal"), tr("Flieder", "Lilac")});
-        heading(tr("Leuchteffekt", "Press effect"));
-        options(2, new String[]{tr("Ganze Taste", "Full key"), tr("Nur Rand", "Outline"), tr("Aus", "Off")});
-        duration = heading("");
-        slider = new SeekBar(context);
-        slider.setMax(12);
-        slider.setProgress(Math.round((value.duration - 60) / 20f));
-        slider.setContentDescription(tr("Leuchtdauer des Randes", "Edge glow duration"));
-        slider.setMinimumHeight(dp(48));
-        addView(slider, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) {
-                if (user) {
-                    value = new KosmicPalette(KosmicPalette.encode(value.design, value.light, value.effect, 60 + progress*20));
-                    syncDuration();
-                    schedule();
-                }
+        keys = new LinearLayout(context);
+        keys.setOrientation(VERTICAL);
+        keys.setPadding(dp(6),dp(25),dp(6),dp(7));
+        LayoutParams preview = new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT);
+        preview.setMargins(0,dp(6),0,dp(8));
+        addView(keys,preview);
+        keys.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),dp(14));
             }
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
-            @Override public void onStopTrackingTouch(SeekBar bar) { flush(); }
         });
-        label(tr("Vorschau · Taste antippen", "Preview · Tap a key"), 13, MUTED);
-        keys = row();
-        for (int i=0; i<sample.length; i++) {
-            Button key = cell(keys, String.valueOf("QWERTZ".charAt(i)), 18);
+        keys.setClipToOutline(true);
+        for (int i=0;i<sample.length;i++) {
+            LinearLayout row;
+            if (i%6 == 0) {
+                row = new LinearLayout(context);
+                keys.addView(row,new LayoutParams(-1,dp(44)));
+            } else row = (LinearLayout)keys.getChildAt(i/6);
+            Button key = cell(row,String.valueOf("QWERTZASDFGHYXCVBN".charAt(i)),17);
             key.setOnClickListener(v -> {
-                paint(key, true);
-                key.postDelayed(() -> paint(key, false), 90);
+                paint(key,true);
+                key.postDelayed(() -> paint(key,false),100);
             });
             sample[i] = key;
         }
-        status = label("", 13, MUTED);
+        LinearLayout menu = row();
+        String[] names = {"Design",tr("Motive","Scenes"),"RGB",tr("Akku","Battery")};
+        for (int i=0;i<tabs.length;i++) {
+            final int choice = i;
+            tabs[i] = cell(menu,names[i],13);
+            tabs[i].setOnClickListener(v -> { flush(); tab=choice; page(); });
+        }
+        editor = new LinearLayout(context);
+        editor.setOrientation(VERTICAL);
+        addView(editor,new LayoutParams(-1,-2));
+        status = label(tr("Vorschau antippen · Speichert automatisch", "Tap the preview · Changes save automatically"),12,MUTED);
         status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-        Button reset = new Button(context);
-        reset.setAllCaps(false);
-        reset.setText(tr("Auf Morphe-Startwerte zurücksetzen", "Restore Morphe defaults"));
-        reset.setTextSize(14);
-        reset.setMinHeight(dp(48));
-        reset.setMinWidth(0);
-        reset.setTextColor(TEXT);
-        reset.setBackground(box(0xff352849, 16, 0));
-        reset.setOnClickListener(v -> {
-            value = new KosmicPalette(Kosmic.configuration());
-            slider.setProgress(Math.round((value.duration - 60)/20f));
-            update();
-            persist();
-        });
-        addView(reset, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        update();
-        status.setText(tr("Änderungen werden automatisch gespeichert.", "Changes are saved automatically."));
+        preview();
+        page();
     }
-
     private String tr(String german, String english) { return de ? german : english; }
     private int dp(int d) { return Math.round(d * getResources().getDisplayMetrics().density); }
     private GradientDrawable box(int color, int radius, int stroke) {
@@ -127,7 +122,7 @@ public final class KosmicSettings extends LinearLayout {
         t.setTextSize(size);
         t.setTextColor(ink);
         t.setPadding(dp(4), dp(3), dp(4), dp(6));
-        addView(t);
+        (editor == null || status == null ? this : editor).addView(t);
         return t;
     }
     private TextView heading(String name) {
@@ -140,7 +135,7 @@ public final class KosmicSettings extends LinearLayout {
         LinearLayout l = new LinearLayout(getContext());
         l.setOrientation(HORIZONTAL);
         l.setGravity(Gravity.CENTER);
-        addView(l, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        (editor == null ? this : editor).addView(l, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         return l;
     }
     private Button cell(LinearLayout row, String name, int size) {
@@ -162,88 +157,267 @@ public final class KosmicSettings extends LinearLayout {
         row.addView(b, p);
         return b;
     }
-    private void options(int group, String[] names) {
-        LinearLayout r = row();
-        for (int i=0; i<3; i++) {
-            int pick = i + 1;
-            Button b = cell(r, names[i], 13);
-            choices[group][i] = b;
-            b.setOnClickListener(v -> {
-                value = new KosmicPalette(KosmicPalette.encode(
-                        group == 0 ? pick : value.design, group == 1 ? pick : value.light,
-                        group == 2 ? pick : value.effect, value.duration));
-                update();
-                persist();
-            });
-        }
+
+    private void mark(Button b, boolean active) {
+        b.setSelected(active);
+        b.setStateDescription(active ? tr("Ausgewählt","Selected") : null);
+        b.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        b.setBackground(box(active ? 0xff50346a : 0xff30263f,12,active ? 0xffe6c6ff : 0));
     }
-    private void syncDuration() {
-        boolean enabled = value.effect != KosmicPalette.OFF;
-        slider.setEnabled(enabled);
-        duration.setText(tr("Leuchtdauer", "Glow duration") + " · " + value.duration + " ms");
-        slider.setStateDescription(value.duration + " ms");
-        slider.setProgressTintList(ColorStateList.valueOf(value.accent));
-        slider.setThumbTintList(ColorStateList.valueOf(value.accent));
+
+    private Button action(String name) {
+        Button b = cell(row(),name,14);
+        mark(b,false);
+        return b;
     }
-    private void update() {
-        int[] selected = {value.design, value.light, value.effect};
-        for (int group=0; group<3; group++) {
-            for (int i=0; i<3; i++) {
-                Button b = choices[group][i];
-                boolean active = i + 1 == selected[group];
-                int bg = 0xff30263f;
-                if (group == 0) bg = new KosmicPalette(KosmicPalette.encode(i+1, 1, 1, 140)).textKey;
-                if (group == 1) bg = ACCENTS[i];
-                if (group == 2 && active) bg = value.accent;
-                int ink = group == 1 || (group == 2 && active) ? KosmicPalette.DARK_INK : TEXT;
-                b.setTextColor(ink);
-                b.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-                b.setSelected(active);
-                b.setStateDescription(active ? tr("Ausgewählt", "Selected") : null);
-                b.setBackground(box(bg, 13, active ? Color.WHITE : 0));
-                b.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
-                if (active) {
-                    GradientDrawable tick = box(ink, 2, 0);
-                    tick.setSize(dp(22), dp(3));
-                    b.setCompoundDrawablesWithIntrinsicBounds(null, null, null, tick);
+
+    private void choices(String[] names, int selected, int columns, IntConsumer pick) {
+        LinearLayout r = null;
+        for (int i=0; i<names.length; i++) {
+            if (i%columns == 0) r = row();
+            int id = i;
+            Button b = cell(r,names[i],13);
+            mark(b, i == selected);
+            if (tab == 0) {
+                KosmicPalette swatch = new KosmicProfile(i+1).palette();
+                b.setBackground(box(swatch.textKey,12, i==selected ? swatch.ink : swatch.outline));
+                b.setTextColor(swatch.ink);
+                if (i==selected) {
+                    GradientDrawable tick = box(swatch.ink,2,0);
+                    tick.setSize(dp(24),dp(3));
+                    b.setCompoundDrawablesWithIntrinsicBounds(null,null,null,tick);
                     b.setCompoundDrawablePadding(dp(3));
                 }
             }
+            b.setOnClickListener(v -> {
+                flush();
+                pick.accept(id);
+                preview();
+                persist();
+                page();
+            });
         }
-        syncDuration();
-        keys.setBackground(box(value.background, 12, 0));
-        keys.setPadding(dp(4), dp(4), dp(4), dp(4));
-        for (Button key : sample) paint(key, false);
     }
+
+    private void page() {
+        for (int i=0; i<tabs.length; i++) mark(tabs[i],i==tab);
+        editor.removeAllViews();
+        if (tab == 0) designs();
+        else if (tab == 1) scenes();
+        else if (tab == 2) color();
+        else battery();
+    }
+
+    private void designs() {
+        heading(tr("Tastendesign wählen","Choose a design"));
+        choices(new String[]{"Kosmic Shimmer","Deep Purple",tr("Klare Nacht","Clear night"),"Gothic","Sakura",
+                tr("Tiefsee","Deep sea"),tr("Blutmond","Blood moon"),tr("Irrlicht","Wisp"),"Bonbon","Mokka"},
+                value.design-1,2,i -> {
+                    value = KosmicProfile.read(KosmicRuntime.prefs(getContext()),new KosmicProfile(i+1));
+                });
+        action(tr("Auf Morphe-Startwerte zurücksetzen","Restore Morphe defaults")).setOnClickListener(v -> {
+            value = new KosmicProfile(new KosmicPalette(Kosmic.configuration()));
+            preview();persist();page();
+        });
+    }
+
+    private void scenes() {
+        heading(tr("Hintergrund","Background"));
+        choices(new String[]{tr("Aus","Off"),tr("Sterne","Stars"),tr("Nebel","Nebula"),tr("Sonne","Sun"),
+                tr("Polarlicht","Aurora"),tr("Rosette","Rose window"),tr("Mondblüte","Moon bloom"),
+                tr("Quallen","Jellyfish"),tr("Burg","Castle"),tr("Nachtwald","Forest"),tr("Herzchen","Hearts"),
+                tr("Karo","Gingham")}, value.scene,3,i -> {
+                    value.scene=i;
+                    if (i!=0 && value.strength==0) value.strength=75;
+                });
+        if (value.scene!=0) {
+            slider(tr("Stärke","Intensity"),value.strength,0,100,5," %",n->value.strength=n);
+            if (value.scene==3 || value.scene==6 || value.scene==7 || value.scene==8)
+                slider(tr("Motivgröße","Size"),value.size,65,120,5," %",n->value.size=n);
+            slider(tr("Deckkraft der Tasten","Key opacity"),value.opacity,60,100,5," %",n->value.opacity=n);
+        }
+        heading(tr("Begleiter beim Tippen","Typing companion"));
+        choices(new String[]{tr("Ohne","None"),tr("Katze","Cat"),tr("Bär","Bear"),tr("Fledermaus","Bat")},
+                value.buddy,2,i->value.buddy=i);
+        if (value.design>=9) {
+            heading(tr("Verzierte Tasten","Decorated keys"));
+            choices(new String[]{tr("Aus","Off"),tr("An","On")},value.stickers ? 1:0,2,i->value.stickers=i==1);
+        }
+    }
+
+    private SeekBar slider(String name, int current, int min, int max, int step, String unit, IntConsumer onChange) {
+        TextView t = heading(name+" · "+current+unit);
+        SeekBar bar = new SeekBar(getContext());
+        bar.setMax((max-min)/step);
+        bar.setProgress(Math.round((current-min)/(float)step));
+        bar.setContentDescription(name);
+        bar.setMinimumHeight(dp(44));
+        bar.setProgressTintList(ColorStateList.valueOf(0xffdbb6ff));
+        bar.setThumbTintList(ColorStateList.valueOf(0xffdbb6ff));
+        editor.addView(bar,new LayoutParams(-1,-2));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int progress, boolean user) {
+                if (!user) return;
+                int n=min+step*progress;
+                t.setText(name+" · "+n+unit);
+                onChange.accept(n);
+                schedule();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) { flush(); }
+        });
+        return bar;
+    }
+
+    private void color() {
+        hex = heading("");
+        hex.setGravity(Gravity.CENTER);
+        spectrum = new Spectrum(getContext());
+        editor.addView(spectrum,new LayoutParams(-1,dp(112)));
+        String[] names = {tr("Rot","Red"),tr("Grün","Green"),tr("Blau","Blue")};
+        for (int i=0;i<3;i++) {
+            final int slot=i;
+            int shift=(2-i)*8;
+            rgb[i]=slider(names[i],(value.rgb>>shift)&255,0,255,1,"",v -> {
+                value.color((value.rgb & ~(255<<shift)) | (v<<shift));
+                spectrum.sync();
+                syncColor();
+            });
+            channels[slot]=(TextView)editor.getChildAt(editor.getChildCount()-2);
+        }
+        syncColor();
+        heading(tr("Effekt beim Tippen","Press effect"));
+        choices(new String[]{tr("Ganze Taste","Full key"),tr("Nur Rand","Outline"),tr("Aus","Off"),
+                tr("Funkeln","Sparkle"),tr("Welle","Ripple"),tr("Blüten","Petals"),tr("Blasen","Bubbles"),
+                tr("Herz","Heart")},value.feedback,2,i->value.feedback=i);
+        if (value.feedback != KosmicProfile.NONE)
+            slider(tr("Nachleuchten","Glow duration"),value.duration,60,300,20," ms",n->value.duration=n);
+    }
+
+    private void syncColor() {
+        hex.setText(String.format(Locale.ROOT,"#%06X",value.rgb & 0xffffff));
+        hex.setBackground(box(value.rgb,10,0));
+        hex.setTextColor(KosmicPalette.rgbLight(value.rgb)==4 ? Color.WHITE : Color.BLACK);
+        hex.setPadding(0,dp(8),0,dp(8));
+        for (int i=0;i<3;i++) {
+            int v = value.rgb >> (16-i*8) & 255;
+            rgb[i].setProgress(v);
+            channels[i].setText(rgb[i].getContentDescription()+" · "+v);
+        }
+    }
+
+    private final class Spectrum extends View {
+        private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[] hsv = new float[3];
+        private Shader hue, fade;
+        Spectrum(Context c) { super(c); sync(); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
+        void sync() { Color.colorToHSV(value.rgb,hsv); invalidate(); }
+        @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+            if (w<1 || h<1) return;
+            hue=new LinearGradient(0,0,w,0,new int[]{Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,
+                    Color.BLUE,Color.MAGENTA,Color.RED},null,Shader.TileMode.CLAMP);
+            fade=new LinearGradient(0,0,0,h,0x00ffffff,Color.WHITE,Shader.TileMode.CLAMP);
+        }
+        @Override protected void onDraw(Canvas c) {
+            brush.setStyle(Paint.Style.FILL);
+            brush.setShader(hue); c.drawRoundRect(0,0,getWidth(),getHeight(),dp(10),dp(10),brush);
+            brush.setShader(fade); c.drawRoundRect(0,0,getWidth(),getHeight(),dp(10),dp(10),brush);
+            brush.setShader(null);brush.setStyle(Paint.Style.STROKE);
+            float x=getWidth()*hsv[0]/360f, y=getHeight()*(1-hsv[1]);
+            brush.setColor(Color.BLACK);brush.setStrokeWidth(dp(4));c.drawCircle(x,y,dp(8),brush);
+            brush.setColor(Color.WHITE);brush.setStrokeWidth(dp(2));c.drawCircle(x,y,dp(8),brush);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            int action=e.getActionMasked();
+            if (action==MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
+            if (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_MOVE) {
+                hsv[0]=Math.max(0,Math.min(359.99f,360*e.getX()/getWidth()));
+                hsv[1]=Math.max(0,Math.min(1,1-e.getY()/getHeight()));
+                hsv[2]=1;
+                value.color(Color.HSVToColor(hsv));
+                invalidate();syncColor();schedule();
+            }
+            if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
+                getParent().requestDisallowInterceptTouchEvent(false);
+                flush();
+                if (action==MotionEvent.ACTION_UP) { performClick(); sample[3].performClick(); }
+            }
+            return true;
+        }
+        @Override public boolean performClick() { super.performClick(); return true; }
+    }
+
+    private void battery() {
+        heading(tr("Hintergrund pausieren","Pause background"));
+        choices(new String[]{tr("Still","Still"),"5 s","10 s","30 s","1 min",tr("Nie","Never")},value.idle,3,i->value.idle=i);
+        label(tr("Nach dem letzten Tastendruck. Bei Android-Energiesparen bleiben Animationen aus.",
+                "After the last key press. Android battery saver pauses motion."),13,MUTED);
+        heading(tr("Akku · diese Einstellungen","Battery · current settings"));
+        try {
+            KosmicMeter meter = new KosmicMeter(getContext(),value);
+            label(meter.report(de),14,TEXT);
+            label(tr("Schätzung für die Bewegung. Der Zähler misst das ganze Handy, inklusive Display und anderer Apps. Die Vorschau zählt nicht mit.",
+                    "Motion estimate. The counter covers the full phone including screen and other apps. Preview excluded."),13,MUTED);
+            action(meter.armed() ? tr("Vergleich abbrechen","Cancel comparison") :
+                    tr("Vergleich vormerken · 2 × 2 Min.","Arm comparison · 2 × 2 min")).setOnClickListener(v -> {
+                meter.toggle(); page();
+            });
+            label(tr("Ohne Ladekabel in einer App vier Minuten ähnlich tippen. Helligkeit konstant halten. Die Bewegung wechselt nach zwei Minuten automatisch. Danach erneut hier öffnen.",
+                    "Unplug and type at a steady pace for four minutes in one app. Keep brightness fixed. Motion switches automatically halfway. Return here for the result."),13,MUTED);
+            action(tr("Android-App-Info öffnen","Open Android app info")).setOnClickListener(v -> {
+                try {
+                    getContext().startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.fromParts("package",getContext().getPackageName(),null)));
+                } catch (RuntimeException ignored) {
+                    status.setText(tr("App-Info nicht verfügbar","App info unavailable"));
+                }
+            });
+            action(tr("Anzeige aktualisieren","Refresh")).setOnClickListener(v->page());
+            action(tr("Messwerte dieser Auswahl löschen","Clear this selection’s data")).setOnClickListener(v->{
+                meter.reset();page();
+            });
+        } catch (RuntimeException e) {
+            label(tr("Akkustatistik nicht verfügbar · HB-KS-097","Battery data unavailable · HB-KS-097"),13,MUTED);
+        }
+    }
+
+    private void preview() {
+        KosmicScene.preview(keys,value);
+        for (Button key : sample) paint(key,false);
+    }
+
     private void paint(Button key, boolean pressed) {
-        int fill = pressed ? value.textDown : value.textKey;
-        key.setTextColor(pressed ? value.pressedInk : value.ink);
-        LayerDrawable layers = new LayerDrawable(new Drawable[]{box(fill, 8, 0)});
+        KosmicPalette p = value.palette();
+        int fill = pressed ? p.textDown : p.textKey;
+        key.setTextColor(pressed ? p.pressedInk : p.ink);
+        LayerDrawable layers = new LayerDrawable(new Drawable[]{box(fill,8,0)});
         key.setBackground(layers);
-        Kosmic.paint(key, layers, value);
+        Kosmic.paint(key,layers,p);
     }
 
     private final Runnable delayed = this::persist;
+    private final Runnable refresh = this::preview;
     private boolean pending;
     private void schedule() {
         pending = true;
+        removeCallbacks(refresh);
+        postDelayed(refresh,45);
         removeCallbacks(delayed);
-        postDelayed(delayed, 180);
+        postDelayed(delayed,240);
     }
     private void flush() {
-        if (pending) persist();
+        if (pending) { removeCallbacks(refresh); preview(); persist(); }
     }
     private void persist() {
-        pending = false;
+        pending=false;
         removeCallbacks(delayed);
-        if (KosmicRuntime.save(getContext(), value)) {
-            status.setText(tr("Auf diesem Gerät gespeichert", "Saved on this device"));
-        } else {
-            status.setText(tr("Speichern fehlgeschlagen · HB-KS-091", "Could not save · HB-KS-091"));
-        }
+        status.setText(KosmicRuntime.save(getContext(),value) ?
+                tr("Auf diesem Gerät gespeichert","Saved on this device") :
+                tr("Speichern fehlgeschlagen · HB-KS-091","Could not save · HB-KS-091"));
     }
     @Override protected void onDetachedFromWindow() {
         flush();
+        removeCallbacks(refresh);
         super.onDetachedFromWindow();
     }
 }

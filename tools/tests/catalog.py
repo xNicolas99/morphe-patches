@@ -62,6 +62,7 @@ for file in checks.rglob("*.kt"):
         assert not re.search(r'(?<!fun )checkModel\((?!"\[HB-ZP-\d{3}\])', content)
     if file.name == "KosmicShimmerPatch.kt":
         codes.update("HB-KS-" + c for c in re.findall(r'(?:checked|fail|unlock)\("([0-9]{3})"', content))
+assert {f"HB-KS-{i:03d}" for i in range(92, 96)} <= codes
 assert {"HB-KS-070", "HB-KS-071", "HB-KS-072"} <= codes
 assert {f"HB-KS-{i:03d}" for i in range(80, 87)} <= codes
 assert {"HB-KS-061", "HB-KS-062", "HB-KS-063", "HB-KS-064"} <= codes
@@ -75,6 +76,10 @@ with ZipFile(generated / name) as archive:
     assert b"Website: https://github.com/xNicolas99/morphe-patches" in archive.read("META-INF/MANIFEST.MF")
     for module in (ROOT / "extensions").glob("*/build.gradle.kts"):
         assert f"extensions/{module.parent.name}.mpe" in archive.namelist()
+    scenes = list((ROOT / "patches/src/main/resources/samsungkeyboard/kosmic").glob("*.webp"))
+    assert len(scenes) == 19
+    for path in scenes:
+        assert archive.read(f"samsungkeyboard/kosmic/{path.name}") == path.read_bytes()
     for path in (ROOT / "patches/src/main/resources/samsungkeyboard/words").iterdir():
         assert archive.read(f"samsungkeyboard/words/{path.name}") == path.read_bytes()
 print(f"Verified {len(catalog['patches'])} patches, {len(apps)} packages, {len(keyboard)} keyboard patches")
