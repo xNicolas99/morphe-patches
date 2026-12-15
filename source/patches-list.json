@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.14",
+  "version": "2.11.0-dev.15",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -7885,6 +7885,85 @@
           "targets": [
             {
               "version": "2026.11.02.1012472355.Release",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Honeyboard Manager",
+      "description": "Manage your own language packs and Galaxy emoji font after installation. Keep them across in-place updates and back them up together. Build 594075400 only.",
+      "default": false,
+      "category": null,
+      "dependencies": [
+        "BytecodePatch",
+        "BytecodePatch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.samsung.android.honeyboard",
+          "name": "Samsung Keyboard",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#3E91FF",
+          "signatures": null,
+          "targets": [
+            {
+              "version": "5.9.40.75",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 33,
+              "description": null
+            },
+            {
+              "version": "5.9.40.48",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.12",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.11",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.40.6",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.97",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.95",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.9.30.90",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,

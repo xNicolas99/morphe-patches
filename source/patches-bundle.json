@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T11:55:19",
-  "description": "Optional Galaxy emoji style for the keyboard grid and previews. Import your own emoji font ZIP on build 594075400. No fonts or language packs included.",
-  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.14/patches-2.11.0-dev.14.mpp",
-  "version": "2.11.0-dev.14",
+  "created_at": "2026-12-15T12:37:15",
+  "description": "Optional Honeyboard Manager for build 594075400. Back up, restore and keep your own language packs and emoji font across in-place updates. No models or fonts included.",
+  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.15/patches-2.11.0-dev.15.mpp",
+  "version": "2.11.0-dev.15",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY="
 }

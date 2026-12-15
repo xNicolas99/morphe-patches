@@ -5,6 +5,8 @@ extension {
 android {
     namespace = "org.ungoogled.samsungkeyboard"
 
+    sourceSets.getByName("main").java.srcDir(file("../../patches/src/main/java/org/ungoogled/honeyboardexport"))
+
     defaultConfig {
         // Samsung Keyboard 5.9 itself requires Android 13 (API 33).
         minSdk = 33

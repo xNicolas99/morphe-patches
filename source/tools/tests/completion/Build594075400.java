@@ -29,7 +29,7 @@ public class Build594075400 {
         int facePairs = 0;
         String ui = "Lcom/samsung/android/honeyboard/textboard/friends/emoticon/view/";
         Set<String> styles = new HashSet<>();
-        if (options.contains("style")) styles.addAll(Set.of(
+        if (options.contains("style") || options.contains("manager")) styles.addAll(Set.of(
                 ui + "item/EmoticonItemView;->onFinishInflate",
                 ui + "bubble/EmoticonBubbleView;->onFinishInflate", "Lwc0/a$a;->b", "Lvc0/e;->b"));
         int preload = 0, locale = 0, status = 0, begin = 0, mic = 0, stop = 0, samsung = 0, holders = 0;
@@ -179,6 +179,8 @@ public class Build594075400 {
         }
         if (!styles.isEmpty()) throw new AssertionError("Missing emoji style hooks " + styles);
         try (var apk = new java.util.zip.ZipFile(args[0])) {
+            if ((apk.getEntry("assets/honeyboard_manager/languages") != null) != options.contains("manager"))
+                throw new AssertionError("Unexpected manager state");
             if ((apk.getEntry("assets/honeyboard_emoji/emoji.ttf") != null) != options.contains("style"))
                 throw new AssertionError("Unexpected emoji font state");
         }

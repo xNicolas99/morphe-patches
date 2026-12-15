@@ -1,5 +1,10 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.15 (15. Dezember 2026)
+
+- **Honeyboard Manager** bietet auf Build 594075400 ein optionales Startsymbol zum Importieren, Auswählen und Sichern von Sprachmodellen und Emoji-Schrift. Der Manager kann mehrere Exporte bis zu 32 Sprachen zusammenführen. Die gespeicherte Auswahl bleibt bei Updates derselben Installation erhalten.
+- [Honeyboard Sicherung 1.0](tools/honeyboard-backup/README.md) liest die in einer älteren gepatchten APK eingebetteten Pakete und überprüft die gespeicherte ZIP durch erneutes Einlesen. Die eigenständige Hilfs-App benötigt keine Berechtigungen.
+
 ## 2.11.0-dev.14 (15. Dezember 2026)
 
 - **Galaxy emoji style** ermöglicht eine eigene Emoji-Schrift im Raster und in den Vorschaufenstern von Samsung Keyboard 594075400. Der Patch ist standardmäßig aus und kann mit **Emoji 17 picker** kombiniert werden.

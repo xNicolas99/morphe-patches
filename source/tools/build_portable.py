@@ -77,6 +77,8 @@ def compile_extension(module, deps, cache, key, java_level):
     if list(module.glob("**/src/main/**/*.kt")):
         raise ValueError(f"Unsupported Kotlin extension in {module}")
     sources = sorted((module / "src/main/java").rglob("*.java"))
+    if module.name == "samsungkeyboard":
+        sources += sorted((module.parents[1] / "patches/src/main/java/org/ungoogled/honeyboardexport").glob("*.java"))
     stubs = sorted((module / "stub/src/main/java").rglob("*.java"))
     digest = sha256(key + gradle.encode())
     libraries = []
@@ -84,7 +86,7 @@ def compile_extension(module, deps, cache, key, java_level):
         digest.update(repr(ALLTRAILS).encode())
         libraries = [deps / "material.jar", *(deps / jar for jar in ALLTRAILS)]
     for source in sources + stubs:
-        digest.update(source.relative_to(module).as_posix().encode())
+        digest.update(os.path.relpath(source, module).replace(os.sep, "/").encode())
         digest.update(sha256(source.read_bytes()).digest())
     cached = cache / f"{module.name}-{digest.hexdigest()}.mpe"
     if cached.exists():
