@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T10:04:08",
-  "description": "Batch import of Samsung SwiftKey language packs including numbered model parts. Build 594075400. No models included.",
-  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.12/patches-2.11.0-dev.12.mpp",
-  "version": "2.11.0-dev.12",
+  "created_at": "2026-12-15T10:36:12",
+  "description": "Import SwiftKey packs including model files with compound names referenced by their configuration. Build 594075400. No models included.",
+  "download_url": "https://github.com/xNicolas99/morphe-patches/releases/download/v2.11.0-dev.13/patches-2.11.0-dev.13.mpp",
+  "version": "2.11.0-dev.13",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY="
 }

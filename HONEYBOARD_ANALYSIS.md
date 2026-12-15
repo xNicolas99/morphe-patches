@@ -1,6 +1,6 @@
 # Samsung Keyboard auf HyperOS
 
-**Stand** 2.11.0-dev.12 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
+**Stand** 2.11.0-dev.13 für das Eingabepaket `com.samsung.android.honeyboard`. Die Deklaration umfasst 5.9.40.75. Für die zwei in den Patchkommentaren genannten Buildfamilien mit Endung 300 und 400 gibt es keine getrennte Auswahl in den Metadaten. Für die Verifikation werden auch der vollständige versionCode und der Hash der eigenen APK benötigt.
 
 ## Was bisher passierte
 
@@ -38,13 +38,15 @@ Codepfade beziehen sich auf die [Keyboard-Patches](patches/src/main/kotlin/org/u
 
 Fehlen nachweislich Daten, beginnt die Untersuchung beim Download. Bei vollständigen Daten ohne passenden Katalogeintrag ist die Registrierung zu prüfen. Sind Katalog und Daten vorhanden, bleiben Initialisierung, JNI und Sprachwahl. Wenn die Engine nachweisbar Kandidaten liefert und sie fehlen, ist die Anzeige gesondert zu prüfen. In der vorliegenden Umgebung lässt sich keine dieser Zustandsdiagnosen dem Xiaomi zuordnen.
 
-## Experimenteller lokaler Import in dev.12
+## Experimenteller lokaler Import in dev.13
 
 Die [gemeinsame Prüfung](patches/src/main/java/org/ungoogled/honeyboardexport/LanguagePackPolicy.java) liest die benachbarten Felder `languageCode` und `countryCode` aus `raw/language` des Eingabepakets. Für Build 594075400 enthält diese Ressource 751 eindeutige Kennungen. Diese Anzahl beschreibt den Katalog. Verfügbarkeit eines Downloads, Modellformat und Unterstützung durch die native Engine sind getrennte Fragen. Die Galaxy-Testkopie prüft nur passende Ordner in ihrem eigenen SwiftKey-Verzeichnis und den sechs Werksorten. Die ZIP liefert keine zusätzlichen Suchorte. Der Morphe-Import ermittelt den Katalog unabhängig aus der gewählten Original-APK.
 
 Bei einem Transformer-Ordner mit der Endung `_tf` ist weiterhin eine Binärdatei mit der Endung `.lm` im Hauptordner erforderlich. Die bisherige Variante mit `.vf` verlangt zwei `.lm` und die zugehörigen Teile. Für Pakete ohne `.lm` und ohne `_tf` berücksichtigt die gemeinsame Prüfung auch nummerierte Teile. Sie verlangt eine Konfiguration, JSON-Metadaten, `.lm1` und `.lm3` sowie entweder `.lm2` oder mindestens drei Dateien mit der Endung `.lm3`. Eine große Datei im Unterordner `emoji_search` kann keine dieser Prüfungen erfüllen.
 
-Eine einzelne Datei ohne Endung ist nur mit `.lm`, `.lm2`, `.lm3` und vollständigen Metadaten im Hauptordner eines regulären Pakets zulässig. Eine solche Datei darf zusätzlich zu höchstens einer `.vf` vorkommen. Vor dem Lesen wird ihr Name mit einer auf 64 KiB begrenzten `.config` verglichen. Modell und Zusatzdatei müssen die Binärprüfung unabhängig bestehen. Der Abgleich ist eine Plausibilitätsprüfung und bestätigt weder die Herkunft des Modells noch dessen Verwendbarkeit durch die native Engine.
+Eine einzelne Zusatzdatei ist nur mit `.lm`, `.lm2`, `.lm3` und vollständigen Metadaten im Hauptordner eines regulären Pakets zulässig. Eine solche Datei darf zusätzlich zu höchstens einer `.vf` vorkommen. Vor dem Lesen wird ihr Name mit einer auf 64 KiB begrenzten `.config` verglichen. Modell und Zusatzdatei müssen die Binärprüfung unabhängig bestehen. Der Abgleich ist eine Plausibilitätsprüfung und bestätigt weder die Herkunft des Modells noch dessen Verwendbarkeit durch die native Engine.
+
+Eine [ältere polnische SwiftKey-Konfiguration](https://github.com/leddaz-dump-stash/samsung_starlte_dump/blob/9a2151a70be8f9f58eeb00d1d23f091555ee28be/odm/sipdb/SwiftKey/pl/.config) zeigt Dateiverweise in `path` und `vocab-filter`. Die Namen der aktuellen Pakete sind unbekannt. Die Prüfung vergleicht vorhandene Namen mit den Werten der Felder `path`, `vocab-filter`, `bloom-filter`, `file`, `filename` und `modelFilename`. Die Konfiguration erzeugt keine neuen Suchpfade. Für die einfachen Namen ohne Endung bleibt die bisherige Erkennung einzelner Wörter erhalten. Eine unbekannte kurze alphanumerische Dateiendung bleibt ausgeschlossen. Der Index und die Berechnung des Zielverzeichnisses verwenden UTF-8, damit Zeichen außerhalb des ASCII-Bereichs erhalten bleiben.
 
 Die blaue Dienstmeldung der separaten Galaxy-App stammt aus `o50.c.r()`. Die Methode liest `kl.c.c()` (resultCode) und `kl.c.b()` (downloadURI). Der Aufrufer `o50.c$a.invokeSuspend` wertet fehlende Daten, den Wert „0“ oder eine leere Adresse als fehlende Dateiinformationen aus. Bei Code 1 mit vorhandener Adresse geht die Verarbeitung weiter. Der Code allein belegt weder einen vollständigen Download noch einen gültigen Modellordner. Die App speichert die letzte Antwort ohne Zuordnung zu einer Sprache. Die lokalen Dateiprüfungen laufen unabhängig davon.
 
