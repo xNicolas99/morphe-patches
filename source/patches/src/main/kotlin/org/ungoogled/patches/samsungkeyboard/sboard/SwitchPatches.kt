@@ -34,14 +34,14 @@ val hideGalaxyAiPatch = bytecodePatch(
         // What the switch doesn't reach asks the Galaxy AI policy a work profile can set ("greyed out?"): it now always
         // says yes for the keyboard's keys.
         val policyReaders = methodsWithString(GALAXY_AI_POLICY_LOG)
-        if (policyReaders.isEmpty()) throw PatchException("the Galaxy AI policy reader ($GALAXY_AI_POLICY_LOG) was not found")
+        if (policyReaders.isEmpty()) throw PatchException("[HB-SW-001] the Galaxy AI policy reader ($GALAXY_AI_POLICY_LOG) was not found")
         val readerKeys = policyReaders.map { it.key() }.toSet()
         val checks = methodsWhere { m ->
             m.returnType == "Z" && m.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") &&
                 m.definingClass in policyReaders.map { it.definingClass } &&
                 (GALAXY_AI_POLICY_LOG in m.strings() || m.calls().any { it in readerKeys })
         }
-        if (checks.isEmpty()) throw PatchException("the Galaxy AI policy check was not found")
+        if (checks.isEmpty()) throw PatchException("[HB-SW-002] the Galaxy AI policy check was not found")
         checks.forEach { mutable(it).prepend("const/4 v0, 0x1\nreturn v0") }
 
         hideSettingsRows(*GALAXY_AI_ROWS)

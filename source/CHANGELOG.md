@@ -1,5 +1,10 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.16 (15. Dezember 2026)
+
+- **Kosmic Shimmer** ergänzt drei dunkle Designs für Samsung Keyboard 594075400. Am Zahnrad lassen sich Leuchtfarbe, Fläche oder Rand und die Dauer des Leuchtrands wählen. Der Patch ist standardmäßig aus.
+- Die Prüfungen der Tastaturpatches melden [Fehlercodes](HONEYBOARD_ERRORS.md). Dazu gehören auch falsche APK-Builds, konkurrierende Designs und der versehentliche Import einer Installer-ZIP als Emoji-Schrift.
+
 ## 2.11.0-dev.15 (15. Dezember 2026)
 
 - **Honeyboard Manager** bietet auf Build 594075400 ein optionales Startsymbol zum Importieren, Auswählen und Sichern von Sprachmodellen und Emoji-Schrift. Der Manager kann mehrere Exporte bis zu 32 Sprachen zusammenführen. Die gespeicherte Auswahl bleibt bei Updates derselben Installation erhalten.

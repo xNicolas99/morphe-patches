@@ -66,7 +66,7 @@ private fun BytecodePatchContext.methodsWhere(predicate: (Method) -> Boolean): L
 private fun BytecodePatchContext.whereBuilt(what: String, marker: String, fingerprint: Fingerprint, patch: MutableMethod.() -> Unit) {
     val method = fingerprint.methodOrNull
     if (method != null) return method.patch()
-    if (methodsWhere { marker in it.strings() }.isNotEmpty()) throw PatchException("$what: not found where this build has it ($marker)")
+    if (methodsWhere { marker in it.strings() }.isNotEmpty()) throw PatchException("[HB-PR-001] $what: not found where this build has it ($marker)")
     log.info("$what: not in this build, nothing to turn off")
 }
 
@@ -195,7 +195,7 @@ val alwaysIncognitoPatch = bytecodePatch(
             m.implementation!!.instructions.any { (it as? WideLiteralInstruction)?.wideLiteral == NO_PERSONALIZED_LEARNING } ||
                 depth > 0 && m.calls().any { key -> booleans[key]?.let { testsFlag(it, depth - 1) } == true }
         val incognito = booleans.values.filter { m -> m.calls().any { it in secureFolderTests } && testsFlag(m, 2) }
-            .singleOrNull() ?: throw PatchException("incognito check not found (Secure Folder tests: $secureFolderTests)")
+            .singleOrNull() ?: throw PatchException("[HB-PR-002] incognito check not found (Secure Folder tests: $secureFolderTests)")
         mutable(incognito).returnFirst("const/4 v0, 0x1\nreturn v0")
     }
 }
@@ -214,7 +214,7 @@ val removeInternetPermissionPatch = resourcePatch(
                 val list = manifest.getElementsByTagName(tag)
                 (0 until list.length).map { list.item(it) as Element }
             }.filter { it.getAttribute("android:name") == "android.permission.INTERNET" }
-            if (internet.isEmpty()) throw PatchException("no INTERNET permission in the manifest")
+            if (internet.isEmpty()) throw PatchException("[HB-PR-003] no INTERNET permission in the manifest")
             internet.forEach { it.parentNode.removeChild(it) }
         }
     }

@@ -90,7 +90,7 @@ internal fun ResourcePatchContext.moveKeyboardManifest(new: String) {
 
     document("AndroidManifest.xml").use { manifest ->
         val root = manifest.documentElement
-        if (root.getAttribute("package") != old) throw PatchException("not Samsung Keyboard's manifest")
+        if (root.getAttribute("package") != old) throw PatchException("[HB-PK-001] not Samsung Keyboard's manifest")
         // Relative component classes resolve against the manifest package. The actual classes do not move.
         val components = setOf("application", "activity", "activity-alias", "service", "provider", "receiver", "instrumentation")
         for (element in manifest.elements("*").filter { it.tagName in components }) {
@@ -132,7 +132,7 @@ internal fun ResourcePatchContext.moveKeyboardManifest(new: String) {
 
     // Measured against 5.9.40.75; fewer means the manifest changed shape.
     if (authorities < 17 || permissions < 11) {
-        throw PatchException("package rename found $authorities authorities and $permissions permissions")
+        throw PatchException("[HB-PK-002] package rename found $authorities authorities and $permissions permissions")
     }
     synchronized(renamePlans) { renamePlans[fileWorkspace] = renamed }
 }
@@ -140,7 +140,7 @@ internal fun ResourcePatchContext.moveKeyboardManifest(new: String) {
 /** Moves every literal in code that names a moved authority or permission (and content:// URIs built on them). */
 internal fun BytecodePatchContext.moveKeyboardLiterals() {
     val renamed = synchronized(renamePlans) { renamePlans.remove(fileWorkspace) }
-        ?: throw PatchException("Missing keyboard manifest rename plan")
+        ?: throw PatchException("[HB-PK-003] Missing keyboard manifest rename plan")
     // Exact names, and content:// URIs built on them.
     fun rename(s: String): String? {
         renamed[s]?.let { return it }
@@ -179,6 +179,6 @@ internal fun BytecodePatchContext.moveKeyboardLiterals() {
             rewritten++
         }
     }
-    if (rewritten == 0) throw PatchException("no authority or permission literals found to move")
+    if (rewritten == 0) throw PatchException("[HB-PK-004] no authority or permission literals found to move")
     java.util.logging.Logger.getLogger("SamsungKeyboard").info("Package rename: $rewritten literals moved")
 }

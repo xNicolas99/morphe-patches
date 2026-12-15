@@ -33,10 +33,10 @@ private val localWords = resourcePatch(description = "Adds DE/EN dictionaries, c
     execute {
         for (file in listOf("de.txt", "en.txt", "context.txt", "LICENSE", "NOTICE.txt", "GPL-3.txt", "SCOWL.txt")) {
             val stream = SamsungKeyboardConstants::class.java.classLoader.getResourceAsStream("samsungkeyboard/words/$file")
-                ?: throw PatchException("Missing local dictionary asset $file")
+                ?: throw PatchException("[HB-LS-001] Missing local dictionary asset $file")
             stream.use { input ->
                 val target = get("assets/local_words/$file")
-                if (target.exists()) throw PatchException("Refusing to overwrite local_words/$file")
+                if (target.exists()) throw PatchException("[HB-LS-002] Refusing to overwrite local_words/$file")
                 target.parentFile.mkdirs()
                 target.outputStream().use { input.copyTo(it) }
             }
@@ -49,8 +49,8 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
     val ancestors = mutableListOf<ClassDef>()
     var base = superclass
     while (base != IME) {
-        val next = base?.let(parent) ?: throw PatchException("Cannot verify IME parent $base")
-        if (next.type == type || next in ancestors) throw PatchException("Invalid IME hierarchy")
+        val next = base?.let(parent) ?: throw PatchException("[HB-LS-003] Cannot verify IME parent $base")
+        if (next.type == type || next in ancestors) throw PatchException("[HB-LS-004] Invalid IME hierarchy")
         ancestors += next
         base = next.superclass
     }
@@ -59,7 +59,7 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
             if (m.name == "onCreateCandidatesView" || m.implementation?.instructions?.any {
                 val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
                 ref?.name == "setCandidatesView" || ref?.name == "setCandidatesViewShown"
-            } == true) throw PatchException("The keyboard manages Android's candidate view. Disable Local word completion.")
+            } == true) throw PatchException("[HB-LS-005] The keyboard manages Android's candidate view. Disable Local word completion.")
         }
     }
 
@@ -72,7 +72,7 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
         if (declared != null) {
             val target = methods.single { it == declared }
             if (target.implementation == null || AccessFlags.STATIC.isSet(target.accessFlags)) {
-                throw PatchException("Invalid IME callback $name")
+                throw PatchException("[HB-LS-006] Invalid IME callback $name")
             }
             if (after) {
                 // Honeyboard replaces Android's insets and recycles p0. Only use the unmodified last
@@ -83,16 +83,16 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
                 if (code.any { insn ->
                         insn.opcode.setsRegister() && ((insn as? OneRegisterInstruction)?.registerA
                             ?: arg) >= arg - (if (insn.opcode.setsWideRegister()) 1 else 0)
-                    }) throw PatchException("Honeyboard reuses the Insets parameter")
+                    }) throw PatchException("[HB-LS-007] Honeyboard reuses the Insets parameter")
                 val ends = code.indices.filter { code[it].opcode == Opcode.RETURN_VOID }
-                if (ends.isEmpty()) throw PatchException("No return in onComputeInsets")
+                if (ends.isEmpty()) throw PatchException("[HB-LS-008] No return in onComputeInsets")
                 for (i in ends.reversed()) target.addInstructionsAtLabel(i, call)
             } else {
                 target.addInstruction(0, call)
             }
         } else {
             if (inherited != null && (AccessFlags.FINAL.isSet(inherited.accessFlags) || inherited.implementation == null)) {
-                throw PatchException("Cannot override $name")
+                throw PatchException("[HB-LS-009] Cannot override $name")
             }
             val method = ImmutableMethod(type, name, parameters.map { ImmutableMethodParameter(it, null, null) },
                 "V", AccessFlags.PUBLIC.value, null, null, MutableMethodImplementation(parameters.size + 1)).toMutable()
@@ -101,7 +101,7 @@ internal fun MutableClass.addLocalSuggestions(parent: (String) -> ClassDef?) {
             val original = "invoke-super/range { p0 .. p$last }, $superclass->$name($descriptor)V"
             method.addInstructions(0, if (after) "$original\n$call\nreturn-void" else "$call\n$original\nreturn-void")
             if (method.implementation!!.instructions.size != 3 || !methods.add(method)) {
-                throw PatchException("Could not install IME callback $name")
+                throw PatchException("[HB-LS-010] Could not install IME callback $name")
             }
         }
     }
@@ -128,8 +128,8 @@ private val localBar = bytecodePatch(description = "Connects optional keyboard c
 private fun BytecodePatchContext.enableLocal(flag: String) {
     val method = mutableClassDefBy(LOCAL).methods.singleOrNull {
         it.name == flag && it.returnType == "Z" && it.parameterTypes.isEmpty() && AccessFlags.STATIC.isSet(it.accessFlags)
-    } ?: throw PatchException("Missing local keyboard option $flag")
-    if ((method.implementation?.registerCount ?: 0) < 1) throw PatchException("No register for $flag")
+    } ?: throw PatchException("[HB-LS-011] Missing local keyboard option $flag")
+    if ((method.implementation?.registerCount ?: 0) < 1) throw PatchException("[HB-LS-012] No register for $flag")
     method.addInstructions(0, "const/4 v0, 0x1\nreturn v0")
 }
 
@@ -138,7 +138,7 @@ private val privacyModes = WeakHashMap<BytecodePatchContext, Boolean>()
 internal fun BytecodePatchContext.checkLocalPrivacy(incognito: Boolean) {
     synchronized(privacyModes) {
         if (privacyModes.put(this, incognito)?.let { it != incognito } == true)
-            throw PatchException("Choose either Always incognito or Personal local dictionary.")
+            throw PatchException("[HB-LS-013] Choose either Always incognito or Personal local dictionary.")
     }
 }
 
@@ -195,7 +195,7 @@ val localKeyboardMicPatch = bytecodePatch(
     dependsOn(localBar, resourcePatch {
         execute {
             document("AndroidManifest.xml").use { manifest ->
-                addDictation(manifest, selectionAction = false) { throw PatchException(it) }
+                addDictation(manifest, selectionAction = false) { throw PatchException("[HB-LS-014] $it") }
             }
         }
     })

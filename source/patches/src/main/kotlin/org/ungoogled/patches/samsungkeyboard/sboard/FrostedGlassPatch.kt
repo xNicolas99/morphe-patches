@@ -25,6 +25,7 @@ private val glassWindowThemePatch = resourcePatch(
     description = "Adds a translucent input method window theme.",
 ) {
     execute {
+        KeyboardThemeSelection.select(this, "Frosted glass")
         document("res/values/styles.xml").use { xml ->
             xml.documentElement.appendChild(xml.createElement("style").apply {
                 setAttribute("name", WINDOW_STYLE)
@@ -57,7 +58,7 @@ val frostedGlassPatch = bytecodePatch(
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
 
     execute {
-        if (!hasResourceId(ResourceType.ID, BACKGROUND_VIEW)) throw PatchException("the keyboard has no view $BACKGROUND_VIEW")
+        if (!hasResourceId(ResourceType.ID, BACKGROUND_VIEW)) throw PatchException("[HB-FG-001] the keyboard has no view $BACKGROUND_VIEW")
         mutableClassDefBy(GLASS).methods.single { it.name == "backgroundId" }
             .prepend("const v0, ${resourceId(ResourceType.ID, BACKGROUND_VIEW)}\nreturn v0")
 
@@ -65,13 +66,13 @@ val frostedGlassPatch = bytecodePatch(
         // The window's theme has to be set before InputMethodService.onCreate creates the window.
         service.methods.firstOrNull { it.name == "onCreate" && it.parameterTypes.isEmpty() && it.returnType == "V" }
             ?.addInstructions(0, "invoke-static/range { p0 .. p0 }, $GLASS->theme($IME)V")
-            ?: throw PatchException("the keyboard service's onCreate was not found")
+            ?: throw PatchException("[HB-FG-002] the keyboard service's onCreate was not found")
 
         // Each time the keyboard works out its area (its window shows, resizes, changes mode), Glass sets the window up.
         // At the start: R8 reuses the parameter registers later in the method (the ...400 builds).
         service.methods.firstOrNull {
             it.name == "onComputeInsets" && it.returnType == "V" && it.parameterTypes.map(CharSequence::toString) == listOf(INSETS)
         }?.addInstructions(0, "invoke-static/range { p0 .. p0 }, $GLASS->shown($IME)V")
-            ?: throw PatchException("the keyboard service's onComputeInsets was not found")
+            ?: throw PatchException("[HB-FG-003] the keyboard service's onComputeInsets was not found")
     }
 }

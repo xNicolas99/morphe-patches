@@ -9,7 +9,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 jar="$deps/android-36/android.jar"
 mkdir "$tmp/classes"
-javac --release 17 -encoding UTF-8 -cp "$jar" -d "$tmp/classes" ../../patches/src/main/java/org/ungoogled/honeyboardexport/*.java ../../extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,HoneyboardManager}.java BackupActivity.java
+javac --release 17 -encoding UTF-8 -cp "$jar" -d "$tmp/classes" ../../patches/src/main/java/org/ungoogled/honeyboardexport/{EmojiFontFile,LanguagePackPolicy}.java ../../extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,HoneyboardManager}.java BackupActivity.java
 java -cp "$deps/r8.jar" com.android.tools.r8.D8 --min-api 33 --lib "$jar" --output "$tmp" "$tmp"/classes/org/ungoogled/*/*.class
 "$deps/aapt2" compile --dir res -o "$tmp/res.zip"
 "$deps/aapt2" link --manifest AndroidManifest.xml -I "$jar" "$tmp/res.zip" -o "$out"

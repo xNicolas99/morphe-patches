@@ -83,7 +83,7 @@ internal fun BytecodePatchContext.answerSwitch(key: String, getter: String, answ
             reads++
         }
     }
-    if (reads == 0) throw PatchException("the keyboard's switch $key is not read through $getters")
+    if (reads == 0) throw PatchException("[HB-SH-001] the keyboard's switch $key is not read through $getters")
     return reads
 }
 
@@ -100,7 +100,7 @@ private fun BytecodePatchContext.visibilityCheck(): Pair<MutableMethod, String> 
     val check = methodsWhere { m ->
         m.returnType == "Z" && m.parameterTypes.size == 3 && m.parameterTypes.map(CharSequence::toString).toSet() == shape &&
             m.strings().containsAll(VISIBILITY_MARKERS)
-    }.singleOrNull() ?: throw PatchException("the settings' row visibility check was not found")
+    }.singleOrNull() ?: throw PatchException("[HB-SH-002] the settings' row visibility check was not found")
     val index = check.parameterTypes.map(CharSequence::toString).indexOf("Ljava/lang/String;")
     return mutable(check) to "p${index + if (check.isStatic) 0 else 1}"
 }
@@ -125,7 +125,7 @@ internal fun MutableMethod.checkInserted(before: Int, smali: String) {
     val expected = smali.lines().map(String::trim)
         .count { it.isNotEmpty() && !it.startsWith(":") && !it.startsWith("#") && it != "nop" }
     val added = implementation!!.instructions.count { it.opcode != Opcode.NOP } - before
-    if (added != expected) throw PatchException("$definingClass->$name: $added of $expected instructions inserted")
+    if (added != expected) throw PatchException("[HB-SH-003] $definingClass->$name: $added of $expected instructions inserted")
 }
 
 /** Instructions other than nops, the count checkInserted compares against. */
@@ -143,15 +143,15 @@ private const val ADD_BUTTON_LOG = "addBee : "
  */
 internal fun BytecodePatchContext.hideToolbarButtons(vararg ids: String) {
     val registration = methodsWithString(ADD_BUTTON_LOG).singleOrNull { it.returnType == "V" && it.parameterTypes.size == 1 }
-        ?: throw PatchException("the toolbar's button registration ($ADD_BUTTON_LOG) was not found")
+        ?: throw PatchException("[HB-SH-004] the toolbar's button registration ($ADD_BUTTON_LOG) was not found")
     val method = mutable(registration)
     val code = method.implementation!!.instructions
     fun reference(name: String, type: String) = code.mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }
         .firstOrNull { it.name == name && it.parameterTypes.isEmpty() && it.returnType == type }
-        ?: throw PatchException("the toolbar's button registration has no $name()")
+        ?: throw PatchException("[HB-SH-005] the toolbar's button registration has no $name()")
     val getId = reference("getBeeId", "Ljava/lang/String;")
     val destroy = reference("onDestroy", "V")
-    if (method.implementation!!.registerCount - 2 < 2) throw PatchException("the toolbar's button registration has no spare registers")
+    if (method.implementation!!.registerCount - 2 < 2) throw PatchException("[HB-SH-006] the toolbar's button registration has no spare registers")
     val kind = if (classDefByOrNull(getId.definingClass)?.accessFlags?.let { com.android.tools.smali.dexlib2.AccessFlags.INTERFACE.isSet(it) } == true) "interface" else "virtual"
     val before = method.countReal()
     val smali = "invoke-$kind/range {p1 .. p1}, ${getId.definingClass}->getBeeId()Ljava/lang/String;\nmove-result-object v1\n" +

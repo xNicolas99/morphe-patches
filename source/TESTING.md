@@ -1,6 +1,23 @@
-# Tests der Vorschau 2.11.0-dev.15
+# Tests der Vorschau 2.11.0-dev.16
 
-Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signaturen dreier Testprofile wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signaturen von vier Testprofilen wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Kosmic Shimmer in dev.16
+
+Die [Palettenprüfung](tools/tests/kosmic/KosmicChecks.java) umfasst 351 Kombinationen. Die Hauptbeschriftungen der Buchstaben-, Ziffern- und Funktionstasten haben bei den geprüften Farbwerten ein Kontrastverhältnis von mindestens 7 zu 1. Die [Simulation](tools/tests/kosmic/render.py) führt die Java-Methode mit Testobjekten aus. Sie prüft unter anderem 80 erneute Tastendrücke, Freigabe und Abbruch, ausbleibende Animation, unbekannte Hintergründe und die Deaktivierung des Patches. Der Renderer kompiliert gegen API 36 und 37.
+
+| Original-APK 594075400 mit signierter MPP | Geprüfte Ausgabe |
+|---|---|
+| 14 Schalter mit Honeyboard Manager | Kosmic Shimmer, komplette Taste, Eisblau, 140 ms. |
+| 16 Schalter mit Manager und beiden ZIP-Importen | Deep Purple, nur Rand, Türkis, 80 ms. Drei synthetische Sprachpakete und Noto Color Emoji blieben bytegleich. |
+| 6 Schalter mit Emoji 17 und entfernter Internetberechtigung | Klare Nacht, komplette Taste, Flieder, 300 ms. |
+| 13 Schalter mit Manager, Design abgewählt | Keine Änderung der Farbwerte, kein Aufruf der Kosmic-Zeichenroutine. Gleiche Berechtigungen wie beim ersten Profil. |
+
+Alle vier APKs ließen sich neu bauen und signieren. Die v2-Signatur wurde verifiziert. Die 46 nativen Bibliotheken entsprachen dem Original. Die drei aktiven Varianten änderten jeweils 76 dunkle Farbwerte und fügten nach dem Setzen des Hintergrunds genau einen Aufruf in `KeyViewBindingImpl.executeBindings` ein. Die kodierten Einstellungen entsprachen der Auswahl. Die MPP enthält keine der Testschriften, APKs oder Sprachmodelle.
+
+Gezielte Abbrüche mit der Original-APK betrafen Pure black theme und Frosted glass (jeweils HB-KS-003), eine Dauer von 500 ms (HB-KS-013) und ein Testarchiv mit einer APK als Emoji-Schrift (HB-EM-006) oder Sprachpaket (HB-ZP-002). Weitere [Tests mit künstlichen APKs](tools/tests/completion/fixture.py) prüfen den falschen Build (HB-KS-002) und fehlende Farben (HB-KS-022).
+
+**Gerätetest auf HyperOS**. Mit einer zweiten aktivierten Tastatur als Rückfall eine leere Notiz öffnen. In „Dunkel“ und „Einfarbig dunkel“ Buchstaben, Ziffern, Umschalt-, Leer- und Löschtaste antippen und halten. Schnell zwischen Tasten wechseln. Auf dunkle Schrift bei heller Fläche, verschwindenden Rand und eine stabile Höhe der Vorschläge achten. Anschließend den hellen Modus, deaktivierte Systemanimationen und die vorhandenen Sprachpakete und Emoji-Schrift prüfen.
 
 ## Honeyboard Manager in dev.15
 
@@ -183,11 +200,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797338235
+export SOURCE_DATE_EPOCH=1797344439
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.15.mpp build/check2/patches-2.11.0-dev.15.mpp
+cmp build/portable/patches-2.11.0-dev.16.mpp build/check2/patches-2.11.0-dev.16.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -211,8 +228,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.774.672 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und denselben Erweiterungscache. Die signierte MPP hat 12.774.816 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
-| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 280 öffentliche Patches für 89 Pakete. 40 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 923 Objekten und 837 Kanten ohne Zyklen. |
+| Vorschau | Die unsignierte MPP umfasst 12.809.338 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und denselben Erweiterungscache. Die signierte MPP hat 12.809.482 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 925 Objekten und 838 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
 | Zwischenablage | Simulierte Zugriffe inklusive erneuter Registrierung, Providerfehler, MIME-Typ, HTML, UID und vertraulicher Clips bestanden. Testdoubles für Bildfreigabe, fehlende Rechte, manipulierte MIME-Angaben, Clipwechsel, falsche Zielverbindung und abgelehntes Einfügen. Keine echte Screenshot- oder URI-Freigabe. |
@@ -224,6 +241,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 59a594c01f381b1c49257036d2a91c517b6177903f156100a00c7209ea9f6adc  patches-2.11.0-dev.14.mpp (signiert)
 22ffb07647e1db6a1d8869fa2044901d858823902f1f93ea539ee1dace2ea926  patches-2.11.0-dev.15.mpp (vor der Signatur)
 a05796472f47fac835388b448ce67799ab23a02668a1a10790a31b286abc5037  patches-2.11.0-dev.15.mpp (signiert)
+d5cf1c8c153a012c9135e7da69802bdcae0e87d6a36d0676a29197ad02c9ec7f  patches-2.11.0-dev.16.mpp (vor der Signatur)
+243f5118c988baa73c68b8c0b04afce9dcbadb1c53007003a4d97ba338a7e95b  patches-2.11.0-dev.16.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
