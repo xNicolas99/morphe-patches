@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-15T09:46:38",
+  "description": "Batch import of private SwiftKey packs using the language catalog in Samsung Keyboard 5.9.40.75, build 594075400. No models included.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/ea5c2ca11806fef13b80c4b82272d2790bc4ef5f/patches-2.11.0-dev.11.mpp",
+  "version": "2.11.0-dev.11",
+  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
+  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
+}
