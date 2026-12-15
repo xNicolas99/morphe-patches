@@ -1,8 +1,0 @@
-{
-  "created_at": "2026-12-15T08:54:44",
-  "description": "Honeyboard preview. Experimental private German model import for Galaxy de and de_tf exports on build 594075400. No model included. Native prediction unverified.",
-  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/695bac3a06027c068383665185a26e0369271401/patches-2.11.0-dev.8.mpp",
-  "version": "2.11.0-dev.8",
-  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
-  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
-}

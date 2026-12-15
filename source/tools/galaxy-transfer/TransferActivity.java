@@ -9,6 +9,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.content.res.ColorStateList;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Locale;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -29,7 +34,13 @@ public final class TransferActivity extends Activity {
     private Button save, open, check;
     private TextView status, details;
     private int generation;
-    private String ready, selected;
+    private final LinkedHashSet<String> chosen = new LinkedHashSet<>();
+    private ArrayList<String> selected;
+    private LinearLayout rows;
+    private LanguagePacks ready;
+    private TextView summary;
+    private Button alternate;
+    private boolean initial = true;
     private boolean writing, permitted;
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -65,7 +76,12 @@ public final class TransferActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state != null) selected = state.getString("variant");
+        if (state != null) {
+            selected = state.getStringArrayList("pending");
+            ArrayList<String> previous = state.getStringArrayList("chosen");
+            if (previous != null) chosen.addAll(previous);
+            initial = state.getBoolean("initial");
+        }
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(INK);
         scroll.setFitsSystemWindows(true);
@@ -73,19 +89,25 @@ public final class TransferActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(24), dp(40), dp(24), dp(64));
         scroll.addView(body);
-        text("GALAXY    /    TEST " + TransferFactory.VERSION, 13, SKY, 0).setLetterSpacing(.10f);
-        text("DE-Sprachtest", 32, Color.WHITE, 16).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Das vorhandene deutsche Paket wird direkt geprüft. Ist Deutsch schon aktiv, lass den Schalter eingeschaltet.", 17, 0xffd5dfeb, 12);
-        check = button("Erneut prüfen", true, v -> scan());
-        status = text("", 20, SKY, 26);
-        details = text("", 15, 0xffd5dfeb, 10);
-        details.setTextIsSelectable(true);
-        save = button("ZIP speichern", true, v -> choose());
+        text("GALAXY    /    HONEYBOARD     " + TransferFactory.VERSION, 12, SKY, 0).setLetterSpacing(.10f);
+        text("Sprachpakete", 32, Color.WHITE, 14).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Wähle die Sprachen für dein Xiaomi. Alle ausgewählten Pakete kommen in eine ZIP.", 16, 0xffd5dfeb, 8);
+        status = text("", 19, SKY, 20);
+        rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        body.addView(rows);
+        summary = text("", 15, 0xffd5dfeb, 14);
+        save = button("Auswahl speichern", true, v -> choose());
         save.setVisibility(View.GONE);
+        check = button("Erneut prüfen", false, v -> scan());
+        text("Weitere Sprachen", 18, Color.WHITE, 26).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Wähle die Eingabesprache in dieser Kopie. Aktiviere dann die Texterkennung dafür und warte auf einen angebotenen Download.", 15, 0xffbccde1, 8);
+        alternate = button("Eingabesprachen öffnen", false, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
         open = button("Texterkennung öffnen", false, v -> launch("smarttyping.predictivetext.PredictiveTextSettings"));
-        text("Nur für deinen privaten Gebrauch", 16, Color.WHITE, 24).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Die Dateiübersicht zeigt nur Typen, Anzahl und Größen. Die Fehlerdiagnose bleibt auf diesem Gerät. Modell und ZIP bitte privat aufbewahren.", 15, 0xffacbed2, 8);
-        Button alternate = button("Eingabesprachen öffnen", false, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
+        details = text("", 15, SKY, 16);
+        details.setTextIsSelectable(true);
+        text("Privat aufbewahren", 17, Color.WHITE, 16).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Speichere nur Pakete, die du verwenden darfst. Übertrage die ZIP direkt auf dein Xiaomi. ZIP und gepatchte Tastatur enthalten die ausgewählten Modelldateien.", 15, 0xffacbed2, 8);
         permitted = TransferFactory.COPY.equals(getPackageName()) && "samsung".equalsIgnoreCase(Build.MANUFACTURER);
         if (permitted) StartupTrace.use(getNoBackupFilesDir());
         if (!permitted) {
@@ -99,7 +121,9 @@ public final class TransferActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        out.putString("variant", selected);
+        out.putStringArrayList("pending", selected);
+        out.putStringArrayList("chosen", new ArrayList<>(chosen));
+        out.putBoolean("initial", initial);
     }
 
     @Override protected void onResume() {
@@ -124,72 +148,100 @@ public final class TransferActivity extends Activity {
         return getApplicationContext().getDir("SwiftKey", MODE_PRIVATE);
     }
 
+    private static String label(String code) {
+        return Locale.forLanguageTag(code.replace('_', '-')).getDisplayName(Locale.GERMAN);
+    }
+
+    private static String size(long bytes) {
+        return String.format(Locale.GERMAN, "%.1f MB", bytes / 1000000.0);
+    }
+
+    private void update() {
+        if (ready == null) return;
+        long bytes = 0;
+        for (String id : chosen) bytes += ready.choices.get(id).size();
+        boolean fits = chosen.size() <= LanguagePacks.MAX_PACKS && bytes <= LanguagePacks.MAX_BYTES;
+        summary.setText(!fits ? "Bitte höchstens 16 Pakete und 128 MiB auswählen." :
+                chosen.isEmpty() ? "Wähle mindestens eine Sprache aus." :
+                chosen.size() + " ausgewählt   ·   " + size(bytes) + " vor dem Packen");
+        save.setEnabled(!writing && !chosen.isEmpty() && fits);
+    }
+
+    private void show(LanguagePacks packs, String diagnostic) {
+        ready = packs;
+        check.setEnabled(true);
+        chosen.retainAll(packs.choices.keySet());
+        if (initial && packs.choices.containsKey("de")) chosen.add("de");
+        initial = false;
+        int n = packs.choices.size();
+        status.setText(n == 0 ? "Kein passendes Paket gefunden" :
+                n == 1 ? "1 Paket verfügbar" : n + " Pakete verfügbar");
+        rows.removeAllViews();
+        for (String code : packs.choices.keySet()) {
+            Factory pack = packs.choices.get(code);
+            CheckBox row = new CheckBox(this);
+            row.setButtonTintList(ColorStateList.valueOf(SKY));
+            row.setTextColor(Color.WHITE);
+            row.setTextSize(16);
+            row.setText(label(code) + "  ·  " + size(pack.size()) + "\n" +
+                    (packs.factory.contains(code) ? "Werksdaten" : "Testkopie") + "  ·  " + pack.count() + " Dateien");
+            row.setPadding(dp(9), dp(12), dp(8), dp(12));
+            row.setFilterTouchesWhenObscured(true);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xff1a2a3e);
+            bg.setCornerRadius(dp(14));
+            row.setBackground(bg);
+            row.setChecked(chosen.contains(code));
+            row.setOnCheckedChangeListener((v, checked) -> {
+                if (checked) chosen.add(code); else chosen.remove(code);
+                update();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = dp(8);
+            rows.addView(row, lp);
+        }
+        update();
+        if (n == 0) summary.setText("Nach dem Download hier erneut prüfen.");
+        save.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        StringBuilder report = new StringBuilder(diagnostic);
+        for (String id : packs.rejected.keySet()) {
+            if (report.length() > 2000) break;
+            report.append("\n\n").append(label(id)).append(" · ").append(packs.rejected.get(id));
+        }
+        details.setText(report.toString().trim());
+    }
+
     private void scan() {
         if (!permitted || writing || selected != null) return;
         final int request = ++generation;
         ready = null;
+        rows.removeAllViews();
         save.setVisibility(View.GONE);
         check.setEnabled(false);
-        status.setText("Prüfe den Speicher dieser Kopie …");
+        status.setText("Suche verfügbare Pakete …");
+        summary.setText("");
         details.setText("");
         worker.execute(() -> {
-            String variant = null;
-            StringBuilder result = new StringBuilder();
             try {
-                File base = root();
-                for (String name : new String[]{"de", "de_tf"}) {
-                    StringBuilder info = new StringBuilder();
-                    try {
-                        if (Factory.localBase(base, name, info) != null) {
-                            variant = name;
-                            result.setLength(0);
-                            result.append(info);
-                            break;
-                        }
-                    } catch (IOException e) {
-                        result.append(name).append(" · ").append(info);
-                    }
-                }
+                LanguagePacks packs = LanguagePacks.scan(root(), Factory.firmware());
+                String diagnostic = (DownloadStatus.label() + "\n" + StartupTrace.diagnosis(this)).trim();
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && request == generation) show(packs, diagnostic);
+                });
             } catch (RuntimeException unavailable) {
-                result.append("Speicher der Test-App nicht lesbar.");
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && request == generation) show(new LanguagePacks(), "Speicher nicht lesbar.");
+                });
             }
-            String label = DownloadStatus.label();
-            String prediction = StartupTrace.predictionLabel();
-            String diagnosis = StartupTrace.diagnosis(this);
-            String found = variant;
-            runOnUiThread(() -> {
-                if (isDestroyed() || request != generation) return;
-                check.setEnabled(true);
-                ready = found;
-                if (found != null) {
-                    status.setText("Modell gefunden · " + found);
-                    details.setText(result.toString() + (found.equals("de") ?
-                            "ZIP lokal speichern und privat auf das Xiaomi übertragen." :
-                            "Transformer-Variante. ZIP privat speichern. Für den Import ist dev.8 oder neuer erforderlich."));
-                    save.setVisibility(View.VISIBLE);
-                } else if (result.length() > 0) {
-                    status.setText("Dateiprüfung");
-                    details.setText(result.toString().trim() + (label.isEmpty() ? "" : "\n" + label)
-                            + (diagnosis.isEmpty() ? "" : "\n\n" + diagnosis));
-                } else if (!diagnosis.isEmpty()) {
-                    status.setText("Startdiagnose");
-                    details.setText(diagnosis + (label.isEmpty() ? "" : "\n" + label));
-                } else {
-                    status.setText(label.isEmpty() ? "Kein exportierbares Modell" : label);
-                    details.setText(prediction.isEmpty() ?
-                            "Deutsch als Eingabesprache reicht allein nicht aus. Prüfe die Texterkennung für Deutsch." : prediction);
-                }
-            });
         });
     }
 
     private void choose() {
-        if (!permitted || writing || ready == null || selected != null) return;
-        selected = ready;
+        if (!permitted || writing || ready == null || chosen.isEmpty() || selected != null) return;
+        selected = new ArrayList<>(chosen);
         try {
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip")
-                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,
-                            selected.equals("de") ? "Honeyboard-DE.zip" : "Honeyboard-DE-TF.zip"), SAVE);
+                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "Honeyboard-Sprachen.zip"), SAVE);
         } catch (RuntimeException e) {
             selected = null;
             status.setText("Keine lokale Dateiauswahl verfügbar");
@@ -199,28 +251,31 @@ public final class TransferActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request != SAVE || !permitted) return;
-        String name = selected;
+        ArrayList<String> codes = selected;
         selected = null;
-        if (result != RESULT_OK || data == null || data.getData() == null || name == null) return;
+        if (result != RESULT_OK || data == null || data.getData() == null || codes == null) return;
         if (!"content".equals(data.getData().getScheme())) return;
         writing = true;
         generation++;
-        status.setText("Speichere …");
+        status.setText("Speichere ZIP …");
         save.setVisibility(View.GONE);
+        rows.removeAllViews();
+        summary.setText("");
         check.setEnabled(false);
         open.setEnabled(false);
+        alternate.setEnabled(false);
+        LanguagePacks snapshot = ready;
         worker.execute(() -> {
             boolean ok = false;
             try {
-                Factory files = Factory.localBase(root(), name, new StringBuilder());
-                if (files == null) throw new IOException();
+                LanguagePacks packs = snapshot == null ? LanguagePacks.scan(root(), Factory.firmware()) : snapshot;
                 try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
                     if (out == null) throw new IOException();
-                    files.export(out);
+                    packs.save(codes, out);
                 }
                 ok = true;
             } catch (IOException | RuntimeException ignored) {
-                // No paths or model contents in logs.
+                // Never log paths or model contents.
             }
             boolean saved = ok;
             runOnUiThread(() -> {
@@ -228,10 +283,10 @@ public final class TransferActivity extends Activity {
                 writing = false;
                 check.setEnabled(true);
                 open.setEnabled(true);
+                alternate.setEnabled(true);
                 status.setText(saved ? "ZIP gespeichert" : "Speichern fehlgeschlagen");
-                details.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
-                        name.equals("de") ? "Privat auf das Xiaomi kopieren und in Morphe bei „Import German Samsung model“ auswählen." :
-                        "Privat auf das Xiaomi kopieren. Für de_tf wird „Import German Samsung model“ ab dev.8 benötigt.");
+                summary.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
+                        (codes.size() == 1 ? "Ein Paket gespeichert. " : codes.size() + " Pakete gespeichert. ") + "Die ZIP auf dem Xiaomi in Morphe ab dev.9 unter „Import Samsung language packs“ auswählen.");
             });
         });
     }

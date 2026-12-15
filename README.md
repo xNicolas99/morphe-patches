@@ -1,6 +1,6 @@
-# Nicolas Keyboard Patches · 2.11.0-dev.8
+# Nicolas Keyboard Patches · 2.11.0-dev.9
 
-Experimentelle Vorschau für Morphe Manager mit 38 Patches für Samsung Keyboard. Vier Patchprofile mit der Original-APK 594075400 geprüft. Der erneute Gerätetest steht aus. Keine Samsung-APK oder proprietären Sprachmodelle enthalten.
+Experimentelle Vorschau für Morphe Manager mit 38 Patches für Samsung Keyboard. Fünf Patchprofile mit der Original-APK 594075400 geprüft. Der erneute Gerätetest steht aus. Keine Samsung-APK oder proprietären Sprachmodelle enthalten.
 
 Unter **Patch-Quellen → Patch-Quelle hinzufügen → Remote** diese vollständige URL eintragen.
 
@@ -10,9 +10,9 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/p
 
 [Anleitung und empfohlene Konfiguration](source/README.md) · [Testplan für HyperOS](source/TESTING.md) · [Kompatibilität](source/PATCH_COMPATIBILITY.md) · [Einschränkungen](source/KNOWN_LIMITATIONS.md)
 
-[MPP für den lokalen Import](./patches-2.11.0-dev.8.mpp) · [SHA-256](SHA256SUMS) · [Zugehöriger Quellcode](source) · [Audit](source/FINDINGS.md)
+[MPP für den lokalen Import](./patches-2.11.0-dev.9.mpp) · [SHA-256](SHA256SUMS) · [Zugehöriger Quellcode](source) · [Audit](source/FINDINGS.md)
 
-**Neu in dev.8** ist der Import des eigenen deutschen Transformer-Modells. [DE-Sprachtest 1.6](source/tools/galaxy-transfer/README.md) erkannte auf dem Galaxy die zwei Punktdateien und 15 passende Dateien. Die ZIP privat auf das Xiaomi übertragen. Im Manager das Original **5.9.40.75, Build 594075400** auswählen. **Import German Samsung model** nur mit einer eigenen, zulässigen `Honeyboard-DE-TF.zip` oder `Honeyboard-DE.zip` aktivieren. Über das Zahnrad die unveränderte ZIP auswählen. Nur diese selbst gepatchte APK enthält das eigene Modell.
+**Neu in dev.9** ist der gemeinsame Import eigener Sprachpakete. In Morphe das unveränderte Original **5.9.40.75, Build 594075400, 134.890.556 Byte** ausdrücklich aus dem Gerätespeicher auswählen. Der bisherige Patch **Import German Samsung model** heißt jetzt **Import Samsung language packs**. Über das Zahnrad unter **Language pack ZIP** die unveränderte ZIP aus [Sprachpakete](source/tools/galaxy-transfer/README.md) auswählen. Auch `Honeyboard-DE-TF.zip` oder `Honeyboard-DE.zip` funktionieren weiter. Die Sprach-ZIP und die selbst gepatchte APK enthalten die Modelle. Beides privat halten.
 
 **Für den Offline-Test** eine zweite Tastatur behalten, **Enable non-One UI ROM support** und **Disable telemetry** einschalten. Bei bestehender Installation Paketname und Signierschlüssel beibehalten. Lokale Vorschläge, Autokorrektur und persönliches Wörterbuch für den Test ausschalten. [Test im Flugmodus](source/tools/galaxy-export/README.md#auf-dem-xiaomi). Das Einlesen durch die native Engine auf HyperOS steht noch aus. Der Code 1004 des Samsung-Sprachdienstes kann bei einer Online-Abfrage weiterhin auftreten.
 

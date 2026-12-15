@@ -21,8 +21,7 @@ import java.util.Locale;
 public final class GermanPreload {
     private static final String TAG = "HoneyboardModel";
     private static final String PREFIX = "honeyboard_de/";
-    private static final long LIMIT = 96L * 1024 * 1024;
-    private static volatile String suppliedTransformerRoot;
+    private static final long LIMIT = 128L * 1024 * 1024;
     private static volatile String suppliedRoot;
 
     private GermanPreload() {}
@@ -34,19 +33,15 @@ public final class GermanPreload {
                 return original;
             }
             File downloaded = context.getApplicationContext().getDir("SwiftKey", Context.MODE_PRIVATE);
-            for (String name : new String[]{"de", "de_tf", "de_pp"}) {
-                if (occupied(new File(downloaded, name))) {
-                    Log.i(TAG, "Existing German download directory retained.");
-                    return original;
-                }
+            File root = stage(context.getNoBackupFilesDir(), name -> context.getAssets().open(PREFIX + name), downloaded);
+            if (root == null) {
+                Log.i(TAG, "All selected languages already have download directories.");
+                return original;
             }
-            File root = stage(context.getNoBackupFilesDir(), name -> context.getAssets().open(PREFIX + name));
-            String path = supply(root);
-            Log.i(TAG, path.equals(suppliedTransformerRoot) ? "Transformer directory supplied to preload scan." :
-                    "German base directory supplied to preload scan.");
-            return path;
+            Log.i(TAG, "Private language directory supplied to preload scan.");
+            return supply(root);
         } catch (IOException | RuntimeException | NoSuchAlgorithmException e) {
-            Log.w(TAG, "Private German model unavailable. Keeping original preload path.");
+            Log.w(TAG, "Private model unavailable. Keeping original preload path.");
             return original;
         }
     }
@@ -61,22 +56,23 @@ public final class GermanPreload {
 
     static String supply(File root) {
         String path = root.getAbsolutePath() + File.separator;
-        suppliedTransformerRoot = new File(root, "de_tf").isDirectory() ? path : null;
         suppliedRoot = path;
         return path;
     }
 
     public static void registration(String root, boolean registered) {
         if (root == null || !root.equals(suppliedRoot)) return;
-        Log.i(TAG, registered ? "Samsung accepted German preload registration. Prediction unverified." :
-                "Samsung did not register the German preload.");
+        Log.i(TAG, registered ? "Samsung accepted language pack registration. Prediction unverified." :
+                "Samsung did not register the language pack.");
     }
 
     // Only fix the language lookup for our own staged Transformer directory. The OEM
     // scanner still registers the full, unmodified path, reads config.xml and loads the model.
     public static String locale(String root, String folder, String parsed) {
-        if ("de_tf".equals(parsed) && "de_tf".equals(folder) && root != null &&
-                root.equals(suppliedTransformerRoot)) return "de";
+        if (root != null && root.equals(suppliedRoot) && folder != null && folder.equals(parsed)
+                && folder.matches("[a-z]{2}(_[a-z]{2})?_tf") && new File(root, folder).isDirectory()) {
+            return folder.substring(0, folder.length() - 3);
+        }
         return parsed;
     }
 
@@ -92,14 +88,14 @@ public final class GermanPreload {
         return text.toString();
     }
 
-    private static boolean intact(File root, String folder, ArrayList<String> index)
+    private static boolean intact(File root, ArrayList<String> index)
             throws IOException, NoSuchAlgorithmException {
         if (!root.isDirectory() || !root.getCanonicalFile().equals(root)) return false;
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         long remaining = LIMIT;
         byte[] buffer = new byte[32768];
         for (String line : index) {
-            File file = new File(root, folder + "/" + line.substring(65));
+            File file = new File(root, line.substring(65));
             if (!file.isFile() || !file.getCanonicalFile().equals(file) || file.length() == 0) return false;
             try (InputStream input = Files.newInputStream(file.toPath())) {
                 for (int n; (n = input.read(buffer)) != -1;) {
@@ -114,52 +110,65 @@ public final class GermanPreload {
 
     // Only the completed, content-addressed directory is ever visible to Honeyboard. Never write
     // inside the system or downloaded language trees. Preserve models in use by another process.
-    static synchronized File stage(File parent, Assets assets) throws IOException, NoSuchAlgorithmException {
+    static File stage(File parent, Assets assets) throws IOException, NoSuchAlgorithmException {
+        return stage(parent, assets, null);
+    }
+
+    static synchronized File stage(File parent, Assets assets, File downloaded) throws IOException, NoSuchAlgorithmException {
         parent = parent.getCanonicalFile();
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         ArrayList<String> index = new ArrayList<>();
-        boolean config = false, tf = false;
+        ArrayList<Integer> numbers = new ArrayList<>();
         HashSet<String> names = new HashSet<>();
+        HashSet<String> folders = new HashSet<>(), locales = new HashSet<>(), skip = new HashSet<>();
         try (BufferedReader input = new BufferedReader(new InputStreamReader(assets.open("index"), StandardCharsets.US_ASCII))) {
-            for (String line; (line = input.readLine()) != null;) {
-                if (index.isEmpty() && !tf && line.equals("#de_tf")) {
-                    tf = true;
-                    sha.update((line + "\n").getBytes(StandardCharsets.US_ASCII));
-                    continue;
-                }
-                String pattern = tf ? "[0-9a-f]{64} (emoji_search/)?[A-Za-z0-9._+-]{1,108}"
-                        : "[0-9a-f]{64} [A-Za-z0-9._-]{1,108}";
-                if (index.size() >= 64 || !line.matches(pattern) || line.contains("..") ||
-                        line.endsWith("/.") || line.endsWith(" .") || !names.add(line.substring(65).toLowerCase(Locale.ROOT))) {
+            if (!"#packs-v1".equals(input.readLine())) throw new IOException();
+            int number = 0;
+            for (String line; (line = input.readLine()) != null; number++) {
+                if (number >= 1024 || !line.matches("[0-9a-f]{64} [a-z]{2}(_[a-z]{2})?(_tf)?/(emoji_search/)?[A-Za-z0-9._+-]{1,108}")
+                        || line.contains("..") || line.endsWith("/.") || !names.add(line.substring(65).toLowerCase(Locale.ROOT))) {
                     throw new IOException();
                 }
-                config |= line.substring(65).equals("config.xml");
+                String folder = line.substring(65, line.indexOf('/', 65));
+                if (folders.add(folder)) {
+                    String locale = folder.endsWith("_tf") ? folder.substring(0, folder.length() - 3) : folder;
+                    if (folders.size() > 16 || !locales.add(locale)) throw new IOException();
+                    if (downloaded != null && (occupied(new File(downloaded, locale))
+                            || occupied(new File(downloaded, locale + "_tf")))) skip.add(folder);
+                }
+                if (skip.contains(folder)) continue;
+                numbers.add(number);
                 index.add(line);
                 sha.update((line + "\n").getBytes(StandardCharsets.US_ASCII));
             }
         }
-        if (!config || index.size() < 2) throw new IOException();
-        String folder = tf ? "de_tf" : "de";
+        if (folders.isEmpty()) throw new IOException();
+        for (String folder : folders) if (!names.contains(folder + "/config.xml")) throw new IOException();
+        if (index.isEmpty() && folders.equals(skip)) return null;
+        if (index.size() < 2) throw new IOException();
         File root = new File(parent, "hb-preload-" + hex(sha.digest()));
         if (root.exists()) {
-            if (intact(root, folder, index)) return root;
+            if (intact(root, index)) return root;
             // Never mutate possibly mapped files. Allow one independent recovery copy.
             root = new File(parent, root.getName() + "-recovered");
             if (root.exists()) {
-                if (intact(root, folder, index)) return root;
+                if (intact(root, index)) return root;
                 throw new IOException();
             }
         }
         File temp = Files.createTempDirectory(parent.toPath(), "hb-staging-").toFile();
-        File de = new File(temp, folder);
         ArrayList<File> created = new ArrayList<>();
         try {
-            if (!de.mkdir()) throw new IOException();
             long remaining = LIMIT;
             byte[] buffer = new byte[32768];
             for (int i = 0; i < index.size(); i++) {
                 String line = index.get(i);
-                File child = new File(de, line.substring(65));
+                File child = new File(temp, line.substring(65));
+                File de = new File(temp, line.substring(65, line.indexOf('/', 65)));
+                if (!de.isDirectory()) {
+                    if (!de.mkdir()) throw new IOException();
+                    created.add(de);
+                }
                 File dir = child.getParentFile();
                 if (!dir.equals(de) && !dir.isDirectory()) {
                     if (!dir.mkdir()) throw new IOException();
@@ -167,7 +176,7 @@ public final class GermanPreload {
                 }
                 if (!child.createNewFile()) throw new IOException();
                 created.add(child);
-                try (InputStream input = assets.open(i + ".bin");
+                try (InputStream input = assets.open(numbers.get(i) + ".bin");
                      OutputStream output = Files.newOutputStream(child.toPath())) {
                     for (int n; (n = input.read(buffer)) != -1;) {
                         remaining -= n;
@@ -178,11 +187,10 @@ public final class GermanPreload {
                 }
                 if (child.length() == 0 || !hex(sha.digest()).equals(line.substring(0, 64))) throw new IOException();
             }
-            if (!temp.renameTo(root) && !intact(root, folder, index)) throw new IOException();
+            if (!temp.renameTo(root) && !intact(root, index)) throw new IOException();
             return root;
         } finally {
             for (int i = created.size() - 1; i >= 0; i--) created.get(i).delete();
-            de.delete();
             temp.delete();
         }
     }

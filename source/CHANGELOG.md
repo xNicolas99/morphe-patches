@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.9 (15. Dezember 2026)
+
+- **Import Samsung language packs** ersetzt **Import German Samsung model**. Der Import unterstützt eine gemeinsame ZIP mit bis zu 16 eigenen Paketen und 128 MiB entpackter Gesamtgröße. Alte deutsche Einzelarchive bleiben gültig. Vorhandene private Downloads haben pro Sprache Vorrang.
+- Die Versionsprüfung nennt die erkannte Buildnummer bei einem anderen APK-Build. Für den geprüften Scanner die unveränderte APK 5.9.40.75 mit Build 594075400 und 134.890.556 Byte aus dem Speicher wählen.
+- [Sprachpakete](tools/galaxy-transfer/README.md) erkennt auf dem Galaxy ein deutsches Paket in der Testkopie und Englisch (USA) in den Werksdaten. Die Übernahme mehrerer Sprachen wurde mit künstlichen Inhalten getestet. Die native Texterkennung auf HyperOS steht noch aus.
+
 ## 2.11.0-dev.8 (15. Dezember 2026)
 
 - **Import German Samsung model** unterstützt private Galaxy-Exporte mit `de_tf`, den Punktdateien `.config`, den nummerierten Modellteilen und dem getrennten Ordner `emoji_search`. Die Sprachzuordnung bleibt auf den importierten Ordner in Build 594075400 begrenzt.

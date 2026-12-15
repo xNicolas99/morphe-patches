@@ -112,4 +112,4 @@ if __name__ == "__main__":
         export(read_factory(args.adb), args.out)
     except (OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile, RuntimeError) as error:
         sys.exit(f"Export fehlgeschlagen. {error}")
-    print("Privater Export gespeichert. In Morphe bei ‘Import German Samsung model’ auswählen.")
+    print("Privater Export gespeichert. In Morphe bei ‘Import Samsung language packs’ auswählen.")

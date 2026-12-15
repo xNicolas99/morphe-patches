@@ -199,6 +199,16 @@ def run(deps, bundle):
                     output, "useWords", "emoji-" + case)
             print("Emoji selector passed", case)
 
+        # Same version name, different code. Identify the selected build before reading the ZIP.
+        bogus = work / "not-a-model.zip"
+        bogus.write_bytes(b"not a zip")
+        failure = command("java", "-jar", runtime, "patch", "--unsigned", "--exclusive", "-p", bundle,
+                          "--enable=Import Samsung language packs", "-O=germanModel=" + str(bogus),
+                          "-o", work / "unsupported-model.apk", apk, expected=False)
+        assert "Selected APK build 1." in failure and "134890556" in failure, failure[-3600:]
+        assert not (work / "unsupported-model.apk").exists()
+        print("Wrong build identified before opening the language archive")
+
         # No Samsung SPRs or One UI libraries in this test fixture. It must not pass as a supported ROM build.
         failure = command("java", "-jar", deps / "desktop119.jar", "patch", "--unsigned", "--exclusive",
                           "-p", bundle, "--enable=Enable non-One UI ROM support",

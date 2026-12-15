@@ -1,12 +1,12 @@
 # Deutsches Werksmodell lokal übernehmen
 
-Die Vorschau **2.11.0-dev.8** prüft, ob Honeyboard ein vorhandenes Basismodell als vorinstallierte Sprache einlesen kann. Sie enthält kein Samsung-Modell. Ein erfolgreiches Patchprotokoll belegt den Einbau der Dateien. Ob Samsung das Modell im Flugmodus registriert und deutsche Sätze ergänzt, ist noch offen.
+Die Vorschau **2.11.0-dev.9** prüft, ob Honeyboard ein vorhandenes Basismodell als vorinstallierte Sprache einlesen kann. Sie enthält kein Samsung-Modell. Ein erfolgreiches Patchprotokoll belegt den Einbau der Dateien. Ob Samsung das Modell im Flugmodus registriert und deutsche Sätze ergänzt, ist noch offen.
 
 Verwende nur Dateien, die du von deinem eigenen Gerät für diesen Zweck nutzen darfst. ZIP und gepatchte Tastatur enthalten das Modell im Klartext und gehören weder in Git noch in öffentliche Freigaben. Die eigenständige Export-App benötigt keine Android-Berechtigungen, hat keinen Internetzugriff und installiert keine Tastatur.
 
-## Separater DE-Sprachtest auf dem Galaxy
+## Separate Testkopie auf dem Galaxy
 
-Bei `de_tf` in der **Testkopie** zur [Anleitung für den DE-Sprachtest](../galaxy-transfer/README.md) wechseln. Die folgenden Schritte für Werksdateien sind dann entbehrlich. Der Testkopie steht der reguläre Samsung-Sprachdienst zur Verfügung. Beide Varianten verwenden unten dieselbe Importoption.
+Bei `de_tf` in der **Testkopie** zur [Anleitung für Sprachpakete](../galaxy-transfer/README.md) wechseln. Die folgenden Schritte für Werksdateien sind dann entbehrlich. Der Testkopie steht der reguläre Samsung-Sprachdienst zur Verfügung. Beide Varianten verwenden unten dieselbe Importoption.
 
 ## Werksdateien auf dem Galaxy
 
@@ -25,11 +25,11 @@ Falls die Systemordner für Apps gesperrt sind, kann die [ADB-Variante](../expor
 
 ## Auf dem Xiaomi
 
-1. Eine zweite funktionierende Tastatur behalten. In Morphe die [Vorschau](../../README.md#patch-quelle-einrichten) aktualisieren und die Samsung-Originaldatei **5.9.40.75, Build 594075400, 134.890.556 Byte** wählen.
-2. **Enable non-One UI ROM support** einschalten. Für ein Update den bisherigen Paketnamen und Signierschlüssel beibehalten. **Import German Samsung model** einschalten und über das Zahnrad die lokale ZIP wählen. Der Patch akzeptiert keine gewöhnliche Tastatur-APK, kein Benutzerwörterbuch und keine direkt heruntergeladenen Store-Archive.
+1. Eine zweite funktionierende Tastatur behalten. In Morphe die [Vorschau](../../README.md#patch-quelle-einrichten) aktualisieren und die Samsung-Originaldatei **5.9.40.75, Build 594075400, 134.890.556 Byte** direkt aus dem Gerätespeicher wählen. Ein Archiv mit der Original-APK zuerst entpacken.
+2. **Enable non-One UI ROM support** einschalten. Für ein Update den bisherigen Paketnamen und Signierschlüssel beibehalten. **Import Samsung language packs** einschalten und über das Zahnrad unter **Language pack ZIP** die unveränderte `Honeyboard-Sprachen.zip`, `Honeyboard-DE-TF.zip` oder `Honeyboard-DE.zip` wählen. Im Protokoll zeigt `Galaxy language packs embedded` die Anzahl der eingebetteten Pakete. Der Patch akzeptiert keine gewöhnliche Tastatur-APK, kein Benutzerwörterbuch und keine direkt heruntergeladenen Store-Archive.
 3. Zur getrennten Prüfung von Samsung **Local word completion**, **Local autocorrect**, **Personal local dictionary**, **On-device keyboard microphone**, **Paste clipboard images**, **Use bundled typing layouts** und **Hide predictive text download prompt** ausschalten. Eine Aktivierung von **Remove internet permission** ist für den Flugmodustest optional.
 4. Neu patchen und installieren. Flugmodus einschalten, Tastatur öffnen und **Texterkennung → Deutsch** prüfen. In einer lokalen Notiz „Guten Mor“ tippen. Prüfen, ob Deutsch aktivierbar bleibt, ein Vorschlag eingesetzt werden kann und das nach erneutem Öffnen wieder funktioniert. Einen angebotenen Download oder eine Fehlermeldung als offenen Befund festhalten. Keine persönlichen Eingaben teilen.
-5. Ohne passendes Modell **Import German Samsung model** abwählen. Die lokale Wortergänzung funktioniert unabhängig vom Samsung-Dienst. Für die stabilste Anzeige zunächst **Prefer Samsung suggestion bar** ausschalten.
+5. Ohne passendes Modell **Import Samsung language packs** abwählen. Die lokale Wortergänzung funktioniert unabhängig vom Samsung-Dienst. Für die stabilste Anzeige zunächst **Prefer Samsung suggestion bar** ausschalten.
 
 ## Selbst bauen
 
