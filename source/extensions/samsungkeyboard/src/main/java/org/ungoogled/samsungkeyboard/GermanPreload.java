@@ -70,7 +70,7 @@ public final class GermanPreload {
     // scanner still registers the full, unmodified path, reads config.xml and loads the model.
     public static String locale(String root, String folder, String parsed) {
         if (root != null && root.equals(suppliedRoot) && folder != null && folder.equals(parsed)
-                && folder.matches("[a-z]{2}(_[a-z]{2})?_tf") && new File(root, folder).isDirectory()) {
+                && folder.matches("[a-z]{2,5}(_[a-z]{2})?_tf") && new File(root, folder).isDirectory()) {
             return folder.substring(0, folder.length() - 3);
         }
         return parsed;
@@ -125,7 +125,7 @@ public final class GermanPreload {
             if (!"#packs-v1".equals(input.readLine())) throw new IOException();
             int number = 0;
             for (String line; (line = input.readLine()) != null; number++) {
-                if (number >= 1024 || !line.matches("[0-9a-f]{64} [a-z]{2}(_[a-z]{2})?(_tf)?/(emoji_search/)?[A-Za-z0-9._+-]{1,108}")
+                if (number >= 1024 || !line.matches("[0-9a-f]{64} [a-z]{2,5}(_[a-z]{2})?(_tf)?/(emoji_search/)?[A-Za-z0-9._+-]{1,108}")
                         || line.contains("..") || line.endsWith("/.") || !names.add(line.substring(65).toLowerCase(Locale.ROOT))) {
                     throw new IOException();
                 }

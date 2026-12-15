@@ -35,3 +35,7 @@ if __name__ == "__main__":
     aapt2, apk = sys.argv[1:]
     check(subprocess.check_output([aapt2, "dump", "xmltree", apk, "--file", "AndroidManifest.xml"], text=True))
     print("Private Galaxy manifest verified. Both settings screens remain available without system search.")
+    resources = subprocess.check_output([aapt2, "dump", "resources", apk], text=True)
+    if not re.search(r"resource 0x7f12004c raw/language\s+\(\) \(file\) res/[^\s]+\.json", resources):
+        raise ValueError("Unexpected raw/language resource ID")
+    print("Bundled Samsung language catalog resource verified.")

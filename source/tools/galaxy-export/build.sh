@@ -9,7 +9,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 jar="$deps/android-36/android.jar"
 mkdir "$tmp/classes"
-javac --release 8 -encoding UTF-8 -cp "$jar" -d "$tmp/classes" ExportActivity.java Factory.java
+javac --release 8 -encoding UTF-8 -cp "$jar" -d "$tmp/classes" ../../patches/src/main/java/org/ungoogled/honeyboardexport/LanguagePackPolicy.java ExportActivity.java Factory.java
 java -cp "$deps/r8.jar" com.android.tools.r8.D8 --min-api 26 --lib "$jar" --output "$tmp" "$tmp"/classes/org/ungoogled/honeyboardexport/*.class
 "$deps/aapt2" link --manifest AndroidManifest.xml -I "$jar" -o "$tmp/base.apk"
 python3 - "$tmp" "$out" <<'PY'

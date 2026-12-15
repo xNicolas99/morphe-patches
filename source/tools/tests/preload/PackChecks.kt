@@ -1,6 +1,7 @@
 package org.ungoogled.patches.samsungkeyboard.misc
 
 import app.morphe.patcher.patch.PatchException
+import org.ungoogled.honeyboardexport.LanguagePackPolicy
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -8,17 +9,20 @@ import java.util.zip.ZipFile
 
 fun main(args: Array<String>) {
     val root = File(args.single())
+    val catalog = File(root, "language.json").inputStream().use { LanguagePackPolicy.catalog(it) }
+    fun pack(source: File, asset: (String) -> File) = packageGermanModel(source, catalog, asset)
+    check(pack(File(root, "catalog.zip")) { File(root, "catalog-assets/$it") } == 12)
     val expected = File(root, "assets")
-    packageGermanModel(File(root, "export.zip")) { File(expected, it) }
+    pack(File(root, "export.zip")) { File(expected, it) }
     for (pack in listOf("factory", "adb", "alias")) {
-        packageGermanModel(File(root, "$pack.zip")) { File(root, "$pack/$it") }
+        pack(File(root, "$pack.zip")) { File(root, "$pack/$it") }
         for (file in expected.listFiles()!!) check(file.readBytes().contentEquals(File(root, "$pack/${file.name}").readBytes()))
     }
     val config = "<Config><Version>1.3.8</Version></Config>".toByteArray()
-    packageGermanModel(File(root, "tf.zip")) { File(root, "tf-assets/$it") }
-    check(packageGermanModel(File(root, "multi.zip")) { File(root, "multi-assets/$it") } == 3)
-    check(packageGermanModel(File(root, "trio.zip")) { File(root, "trio-assets/$it") } == 3)
-    check(packageGermanModel(File(root, "korean.zip")) { File(root, "ko-assets/$it") } == 1)
+    pack(File(root, "tf.zip")) { File(root, "tf-assets/$it") }
+    check(pack(File(root, "multi.zip")) { File(root, "multi-assets/$it") } == 3)
+    check(pack(File(root, "trio.zip")) { File(root, "trio-assets/$it") } == 3)
+    check(pack(File(root, "korean.zip")) { File(root, "ko-assets/$it") } == 1)
     val korean = ZipFile(File(root, "korean.zip")).use { archive ->
         archive.entries().toList().associate { it.name to archive.getInputStream(it).readBytes() }
     }
@@ -40,7 +44,7 @@ fun main(args: Array<String>) {
             }
         }
         try {
-            packageGermanModel(zip) { File(root, "reject-ko/$it") }
+            pack(zip) { File(root, "reject-ko/$it") }
             error("Unexpected acceptance of $name")
         } catch (_: PatchException) {
             check(!File(root, "reject-ko/index").exists())
@@ -75,7 +79,7 @@ fun main(args: Array<String>) {
         }
         val rejected = File(root, "reject-tf")
         try {
-            packageGermanModel(zip) { File(rejected, it) }
+            pack(zip) { File(rejected, it) }
             error("Unexpected acceptance of $name")
         } catch (_: PatchException) {
             check(!File(rejected, "index").exists())
@@ -96,7 +100,7 @@ fun main(args: Array<String>) {
             it.write(bytes)
         }
         try {
-            packageGermanModel(zip) { File(root, "rejected/$it") }
+            pack(zip) { File(root, "rejected/$it") }
             error("Unexpected acceptance of $name")
         } catch (_: PatchException) {
             check(!File(root, "rejected/index").exists())

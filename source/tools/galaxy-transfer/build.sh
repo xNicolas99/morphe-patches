@@ -12,9 +12,9 @@ mkdir -p "$tmp"/{classes,extension,patch/extensions}
 java -cp "${lib[0]}/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-reflect -no-stdlib -jvm-target 11 \
     -classpath "$deps/desktop119.jar" -d "$tmp/patch" TransferPatch.kt \
     ../../patches/src/main/kotlin/org/ungoogled/patches/samsung/{OneUiMembers,FieldSetter}.kt
-javac --release 11 -encoding UTF-8 -cp "$deps/android-36/android.jar" -d "$tmp/classes" ../galaxy-export/Factory.java *.java
+javac --release 11 -encoding UTF-8 -cp "$deps/android-36/android.jar" -d "$tmp/classes" ../../patches/src/main/java/org/ungoogled/honeyboardexport/LanguagePackPolicy.java ../galaxy-export/Factory.java *.java
 java -cp "$deps/r8.jar" com.android.tools.r8.D8 --min-api 33 --lib "$deps/android-36/android.jar" \
     --output "$tmp/extension" "$tmp"/classes/org/ungoogled/honeyboardexport/*.class
 cp "$tmp/extension/classes.dex" "$tmp/patch/extensions/transfer.mpe"
-printf 'Manifest-Version: 1.0\nName: Galaxy language test\nVersion: 2.2.0\nPatcher-Version: 2.0.0\n\n' > "$tmp/mf"
+printf 'Manifest-Version: 1.0\nName: Galaxy language test\nVersion: 2.3.0\nPatcher-Version: 2.0.0\n\n' > "$tmp/mf"
 jar --create --file "$target" --manifest "$tmp/mf" -C "$tmp/patch" .

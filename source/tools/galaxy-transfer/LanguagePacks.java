@@ -4,21 +4,21 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.Set;
 import java.util.Locale;
 import java.nio.file.LinkOption;
 import java.util.zip.ZipOutputStream;
 
 /** Only scan fixed model directories. Never open a keyboard's private dictionary or an arbitrary path. */
 final class LanguagePacks {
-    static final int MAX_PACKS = 16;
-    static final long MAX_BYTES = 128L * 1024 * 1024;
+    static final int MAX_PACKS = LanguagePackPolicy.MAX_PACKS;
+    static final long MAX_BYTES = LanguagePackPolicy.MAX_BYTES;
     final LinkedHashMap<String, Factory> choices = new LinkedHashMap<>();
     final HashSet<String> factory = new HashSet<>();
     final TreeMap<String, String> rejected = new TreeMap<>();
@@ -27,8 +27,14 @@ final class LanguagePacks {
     private int readableFirmware;
     private boolean readableCopy;
 
-    static LanguagePacks scan(File local, File... firmware) {
-        LanguagePacks packs = new LanguagePacks();
+    private final Set<String> catalog;
+
+    private LanguagePacks(Set<String> catalog) {
+        this.catalog = catalog;
+    }
+
+    static LanguagePacks scan(Set<String> catalog, File local, File... firmware) {
+        LanguagePacks packs = new LanguagePacks(catalog);
         packs.collect(local, false);
         for (File root : firmware) {
             packs.collect(root, true);
@@ -77,8 +83,7 @@ final class LanguagePacks {
         out.append("\nLesbare SwiftKey-Werksordner · ").append(readableFirmware);
         if (!otherLanguages.isEmpty())
             out.append("\n\nNicht unterstützte Kennungen\n").append(String.join(", ", otherLanguages));
-        if (!choices.containsKey("ko") && !rejected.containsKey("ko"))
-            out.append("\n\nKoreanisch · Kein passender SwiftKey-Ordner sichtbar.");
+        out.append("\nSprachkennungen im Samsung-Katalog · ").append(catalog.size());
         for (String id : rejected.keySet()) {
             if (out.length() > 4000) {
                 out.append("\n\nWeitere Einträge gekürzt.");
@@ -105,20 +110,20 @@ final class LanguagePacks {
         // read personal files, and never print unknown directory names.
         HashSet<String> iso = new HashSet<>(Arrays.asList(Locale.getISOLanguages()));
         for (String name : names) {
-            if (Factory.supports(name) || !name.matches("[a-z]{2}(_[a-z]{2})?(_tf|_pp)?")) continue;
+            if (LanguagePackPolicy.supported(name, catalog) || !name.matches("[a-z]{2}(_[a-z]{2})?(_tf|_pp)?")) continue;
             String code = name.substring(0, 2);
             if (iso.contains(code) && Files.isDirectory(new File(root, name).toPath(), LinkOption.NOFOLLOW_LINKS))
                 otherLanguages.add(label(code));
         }
         HashSet<String> known = new HashSet<>(Arrays.asList(names));
         // Prefer a complete download over firmware, then Transformer over a legacy duplicate.
-        for (String id : Factory.LANGUAGES.split(" ")) {
+        for (String id : catalog) {
             if (choices.containsKey(id)) continue;
             for (String folder : new String[]{id + "_tf", id}) {
                 if (!known.contains(folder)) continue;
                 StringBuilder info = new StringBuilder();
                 try {
-                    Factory model = Factory.language(root, folder, info);
+                    Factory model = Factory.language(root, folder, catalog, info);
                     if (model == null) continue;
                     choices.put(id, model);
                     if (preinstalled) factory.add(id);
@@ -131,18 +136,21 @@ final class LanguagePacks {
         }
     }
 
-    void save(List<String> codes, OutputStream output) throws IOException {
-        if (codes.isEmpty() || codes.size() > MAX_PACKS || new HashSet<>(codes).size() != codes.size())
-            throw new IOException();
-        ArrayList<Factory> selection = new ArrayList<>();
+    boolean fits(java.util.Collection<String> codes) {
+        if (codes.isEmpty() || codes.size() > MAX_PACKS) return false;
         long bytes = 0;
         for (String code : codes) {
-            Factory item = choices.get(code);
-            if (item == null || (bytes += item.size()) > MAX_BYTES) throw new IOException();
-            selection.add(item);
+            Factory pack = choices.get(code);
+            if (pack == null || (bytes += pack.size()) > MAX_BYTES) return false;
         }
+        return true;
+    }
+
+    void save(List<String> codes, OutputStream output) throws IOException {
+        if (!fits(codes) || new HashSet<>(codes).size() != codes.size())
+            throw new IOException();
         try (ZipOutputStream zip = new ZipOutputStream(output)) {
-            for (Factory item : selection) item.append(zip);
+            for (String code : codes) choices.get(code).append(zip);
         }
     }
 }

@@ -16,6 +16,7 @@ import org.ungoogled.patches.samsungkeyboard.sboard.isStatic
 import org.ungoogled.patches.samsungkeyboard.sboard.key
 import org.ungoogled.patches.samsungkeyboard.sboard.mutable
 import org.ungoogled.patches.samsungkeyboard.sboard.strings
+import org.ungoogled.honeyboardexport.LanguagePackPolicy
 import java.io.File
 import java.io.IOException
 import java.util.logging.Logger
@@ -92,7 +93,7 @@ private val germanPreloadHook = bytecodePatch(description = "Offers private lang
 @Suppress("unused")
 val germanPreloadPatch = resourcePatch(
     name = "Import Samsung language packs",
-    description = "Choose the original 134890556-byte APK, build 594075400. Imports one or more personal Galaxy language packs. No models included. Experimental.",
+    description = "Choose the original 134890556-byte APK, build 594075400. Imports compatible Galaxy packs together using the APK language catalog. No models included. Experimental.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
@@ -108,7 +109,11 @@ val germanPreloadPatch = resourcePatch(
         val path = source.value?.takeIf { it.isNotBlank() }
             ?: throw PatchException("Select your Language pack ZIP or disable Import Samsung language packs.")
         val count = try {
-            packageGermanModel(File(path)) { get("assets/honeyboard_de/$it") }
+            val catalog = get("res/raw/language.json")
+            if (!catalog.isFile) throw PatchException("The selected APK has no Samsung language catalog.")
+            val languages = catalog.inputStream().use { LanguagePackPolicy.catalog(it) }
+            Logger.getLogger("SamsungKeyboard").info("Samsung language catalog: ${languages.size} identifiers.")
+            packageGermanModel(File(path), languages) { get("assets/honeyboard_de/$it") }
         } catch (_: IOException) {
             throw PatchException("Cannot read the Language pack ZIP or write the private assets. Check file access and space.")
         }

@@ -1,6 +1,14 @@
-# Tests der Vorschau 2.11.0-dev.10
+# Tests der Vorschau 2.11.0-dev.11
 
 Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signatur eines Testprofils wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Samsung-Katalog und gemeinsame Paketprüfung in dev.11
+
+Der Katalog der unveränderten APK 594075400 und der separat signierten Galaxy-Testkopie 2.3 lieferte dieselben 751 Kennungen. Die Ressourcenprüfung bestätigte die Zuordnung von `raw/language`. Mit künstlichen Modellordnern zu allen Kennungen wurden 47 Exportgruppen mit bis zu 16 Sprachen geprüft. Das ist ein Test der Zuordnung von Ordnernamen, keine Aussage über verfügbare Samsung-Modelle.
+
+[Die Regressionstests](tools/tests/preload/run.sh) verwenden einen kleinen eigenen Testkatalog und ein Archiv mit zwölf Paketen. Sie decken regionale Kürzel, drei- und fünfbuchstabige Kennungen, unbekannte Kennungen, einen Ordner mit Metadaten und die bisher an Koreanisch gebundene Variante unter einer anderen Kennung ab. Der private Zielordner behält die Region und lässt belegte Downloads unangetastet. SDK 36 und 37 wurden für die Java-Tests verwendet. Ein Lauf auf einem physischen Gerät mit dieser Version steht aus.
+
+Die Original-APK 594075400 bestand mit Morphe Patcher 2.9.1-dev.10 fünf Profile. Eine ZIP mit zwölf Paketen, eine ZIP mit Deutsch, US-Englisch und Koreanisch sowie die bisherigen Exporte `de_tf` und `de` wurden jeweils mit künstlichen Modelldaten geprüft. Die eingebetteten Dateien stimmten bytegenau mit den Eingaben überein. Das fünfte Profil ohne Import enthielt keine Modelldateien und bestand die Signaturprüfung. In allen fünf Fällen wurden der Patchbericht, das Manifest, die DEX-Verweise und die 46 unveränderten nativen Bibliotheken geprüft. Eine fehlende ZIP und eine als Sprachpaket gewählte Tastatur-APK führten wie erwartet zum Abbruch.
 
 ## Koreanisches SwiftKey-Modell in dev.10
 
@@ -109,7 +117,7 @@ Der zusätzliche Negativtest aus Minimalprofil, Always incognito und Personal lo
 
 Alle zwölf Ergebnisse bestanden die Prüfung von ZIP, Paketname, Internetberechtigung, einmaliger Mikrofondeklaration, optionalen Wortlisten und DEX-Hooks. Schon die Original-APK fordert Mikrofonzugriff an. Die 46 nativen Bibliotheken blieben jeweils bytegleich. Beim signierten Viererprofil und beim Original waren alle unkomprimierten Bibliotheken im ZIP auf 16 KiB ausgerichtet. Die ELF-Segmente haben eine Ausrichtung von mindestens 16 KiB. Ein erfolgreicher Start auf einem Gerät mit 16-KiB-Speicherseiten bleibt zu prüfen.
 
-### Wiederholung mit dev.10
+### Wiederholung mit dev.11
 
 Beispiel für die lokale Wiederholung mit einer eigenen APK und einer separat geprüften MPP. Die temporären Testdateien gehören außerhalb des Repositories. Für jede Option `-O` hinter dem zugehörigen Patchnamen angeben.
 
@@ -135,11 +143,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797326754
+export SOURCE_DATE_EPOCH=1797327513
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.10.mpp build/check2/patches-2.11.0-dev.10.mpp
+cmp build/portable/patches-2.11.0-dev.11.mpp build/check2/patches-2.11.0-dev.11.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -163,7 +171,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.726.209 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.726.353 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP umfasst 12.728.425 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und getrennte Caches. Die signierte MPP hat 12.728.569 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 278 öffentliche Patches für 89 Pakete. 38 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 920 Objekten und 834 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Keyboard-Kompilation gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -172,8 +180,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 
 ```text
 090eb14f17b540e8af107da6538fbcbd13ad2bdfd1eb819a93af7619e8b49d29  patches-2.10.4.mpp
-aa7a4fdaccd392bad1278fbeb9ecda7589b3ac6c515d9c3486162766de57420c  patches-2.11.0-dev.10.mpp (vor der Signatur)
-69c03d74541fca0acf0f02619c4e475c4c9d09c52313001c4fd09fc347aef3c1  patches-2.11.0-dev.10.mpp (signiert)
+088a3661aa2f60ed5bcd895b8fd0a7e9ff7e4b9eca337a8a2bdc0d7e757b9a37  patches-2.11.0-dev.11.mpp (vor der Signatur)
+a622822b82092ef0c89e84bb72a58b18c82e77aef974de4ce86169261a070d9f  patches-2.11.0-dev.11.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
@@ -193,7 +201,7 @@ Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Mor
 | SBoard | Build SBoard, beide Namensänderungen, lokale Ergänzung, alle vier Extras, Diktat und Internetentzug | Bestanden, `org.ungoogled.sboard` hat Vorrang |
 | Nur Non-One-UI | Keine Samsung-SPR-Ressourcen in der Test-APK | Erwarteter Abbruch wegen SPR. Das echte Minimalprofil bestand separat. |
 
-## Manueller Testplan für dev.10 auf dem Xiaomi
+## Manueller Testplan für dev.11 auf dem Xiaomi
 
 Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein Root, entsperrter Bootloader oder Shizuku erforderlich. Nach Möglichkeit dieselben Schritte auf einem zweiten ROM und Android 16 wiederholen.
 

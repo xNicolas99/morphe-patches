@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.11 (15. Dezember 2026)
+
+- **Import Samsung language packs** und [Sprachpakete 2.3](tools/galaxy-transfer/README.md) verwenden den Sprachkatalog aus der Tastatur. Damit entfallen die beiden festen Listen mit je 44 Kennungen und die Sonderregel für Koreanisch.
+- **Alle auswählen** markiert die passenden Pakete auf dem Galaxy. Beim Import bleiben regionale Kennungen und Sprachen mit längeren Kürzeln erhalten. Bestehende ZIPs bleiben lesbar.
+- Die beiden Programme nutzen dieselbe Prüfung für Grundmodelle, Zusatzdateien, nummerierte Modellteile, die Variante mit einer `.vf` und die Emoji-Suche. Für neue Kennungen in einem bekannten Format genügt die gemeinsame ZIP. Andere Engines und unbekannte Dateiformate brauchen weiterhin eine eigene Prüfung.
+
 ## 2.11.0-dev.10 (15. Dezember 2026)
 
 - **Import Samsung language packs** und [Sprachpakete 2.2](tools/galaxy-transfer/README.md) erkennen eine zusätzliche Variante des koreanischen SwiftKey-Modells. Der Ordner `ko` bleibt erhalten. Die Variante enthält eine `.vf` und benötigt keine `.lm1`. Für andere Pakete gelten die bisherigen Dateitypen.
