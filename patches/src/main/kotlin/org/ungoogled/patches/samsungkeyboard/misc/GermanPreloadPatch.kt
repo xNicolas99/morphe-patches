@@ -22,7 +22,7 @@ import java.io.IOException
 import java.util.logging.Logger
 
 // Scope the root and locale mapping to the private preload scan. Keep all availability checks.
-private val germanPreloadHook = bytecodePatch(description = "Offers private language packs to Honeyboard.") {
+internal val germanPreloadHook = bytecodePatch(description = "Offers private language packs to Honeyboard.") {
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
     execute {
         fun unsupported(): Nothing = throw PatchException(

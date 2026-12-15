@@ -20,6 +20,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d "$tmp" tools/tests/emoji/EmojiF
     patches/src/main/java/org/ungoogled/honeyboardexport/EmojiFontFile.java
 java -ea -cp "$tmp" EmojiFontCheck "$tmp"
 bash tools/galaxy-emoji/build.sh "$deps" "$tmp/emoji-unsigned.apk"
+bash tools/honeyboard-backup/build.sh "$deps" "$tmp/backup-unsigned.apk"
+if "$deps/aapt2" dump permissions "$tmp/backup-unsigned.apk" | grep -q 'uses-permission'; then exit 1; fi
 java -ea -cp "$tmp" ClampCheck
 java -ea -cp "$tmp" org.ungoogled.honorweather.WeatherCacheCheck
 java -ea -cp "$tmp" org.ungoogled.samsungnotes.account.EndpointChecks

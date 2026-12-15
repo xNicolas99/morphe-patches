@@ -21,10 +21,20 @@ import java.util.Locale;
 public final class GermanPreload {
     private static final String TAG = "HoneyboardModel";
     private static final String PREFIX = "honeyboard_de/";
-    private static final long LIMIT = 128L * 1024 * 1024;
+    private static final long LIMIT = 384L * 1024 * 1024;
     private static volatile String suppliedRoot;
 
     private GermanPreload() {}
+
+    static PackStore.Snapshot managed(Context context) throws IOException {
+        // Old import-only installations have no marker. Keep their APK fallback.
+        try (InputStream ignored = context.getAssets().open(PackStore.CATALOG)) {
+            if (ignored.read() == -1) return null;
+        } catch (IOException absent) {
+            return null;
+        }
+        return new PackStore(context.getNoBackupFilesDir(), java.util.Collections.emptySet()).current();
+    }
 
     public static String root(Context context, String original) {
         try {
@@ -33,7 +43,10 @@ public final class GermanPreload {
                 return original;
             }
             File downloaded = context.getApplicationContext().getDir("SwiftKey", Context.MODE_PRIVATE);
-            File root = stage(context.getNoBackupFilesDir(), name -> context.getAssets().open(PREFIX + name), downloaded);
+            PackStore.Snapshot current = managed(context);
+            if (current != null && current.sizes().size() == (current.hasFont() ? 1 : 0)) return original;
+            Assets source = current == null ? name -> context.getAssets().open(PREFIX + name) : current::openModel;
+            File root = stage(context.getNoBackupFilesDir(), source, downloaded);
             if (root == null) {
                 Log.i(TAG, "All selected languages already have download directories.");
                 return original;
@@ -125,7 +138,7 @@ public final class GermanPreload {
             if (!"#packs-v1".equals(input.readLine())) throw new IOException();
             int number = 0;
             for (String line; (line = input.readLine()) != null; number++) {
-                if (number >= 1024 || !line.matches("[0-9a-f]{64} [a-z]{2,5}(_[a-z]{2})?(_tf)?/"
+                if (number >= 2048 || !line.matches("[0-9a-f]{64} [a-z]{2,5}(_[a-z]{2})?(_tf)?/"
                         + "(?:emoji_search/[A-Za-z0-9._+-]{1,108}|[\\p{L}\\p{M}\\p{Nd}._+():@=, -]{1,160})")
                         || line.contains("..") || line.contains("/ ") || line.endsWith(" ") || line.endsWith(".")
                         || line.substring(line.lastIndexOf('/') + 1).getBytes(StandardCharsets.UTF_8).length > 240
@@ -135,7 +148,7 @@ public final class GermanPreload {
                 String folder = line.substring(65, line.indexOf('/', 65));
                 if (folders.add(folder)) {
                     String locale = folder.endsWith("_tf") ? folder.substring(0, folder.length() - 3) : folder;
-                    if (folders.size() > 16 || !locales.add(locale)) throw new IOException();
+                    if (folders.size() > 32 || !locales.add(locale)) throw new IOException();
                     if (downloaded != null && (occupied(new File(downloaded, locale))
                             || occupied(new File(downloaded, locale + "_tf")))) skip.add(folder);
                 }

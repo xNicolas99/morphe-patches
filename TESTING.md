@@ -1,6 +1,20 @@
-# Tests der Vorschau 2.11.0-dev.14
+# Tests der Vorschau 2.11.0-dev.15
 
-Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signatur eines Testprofils wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signaturen dreier Testprofile wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+
+## Honeyboard Manager in dev.15
+
+Die eigenständige App [Honeyboard Sicherung](tools/honeyboard-backup/README.md) und die neue Manager-Oberfläche wurden gegen API 36 und 37 kompiliert. Das signierte Installationspaket der Hilfs-App enthält keine Berechtigungen. Der [Dateitest](tools/tests/manager/ManagerChecks.java) prüft in einem temporären Verzeichnis Sicherung und erneutes Einlesen, Abbruch, Auswahl nach erneutem Öffnen, Überschreiben, die Grenze bei 32 Sprachen, einen abgewiesenen 33. Eintrag, den Übergang zum Preload-Verzeichnis, ungültige Archive und das Entfernen aller Pakete. Ein zusätzlicher Durchlauf verwendete die lokal gepatchte dev.14-Test-APK mit künstlichen Modellen und Noto Color Emoji. Die gespeicherte Schrift entsprach dem Original.
+
+Die signierte MPP ließ sich auf die Original-APK 594075400 anwenden. Alle drei Varianten bestanden Signaturprüfung, Überprüfung der Eingriffe im Bytecode sowie Vergleich aller 46 nativen Bibliotheken. Die Manager-Varianten enthalten einen Launcher-Eintrag, 751 Sprachkennungen und keine zusätzlichen Berechtigungen. Die Kennungen sagen nichts über die Anzahl vorhandener Modelle aus.
+
+| Lokales Testprofil | Beobachtung |
+|---|---|
+| 13 Schalter mit Manager | Keine Sprach- oder Schriftdatei im Patchdialog erforderlich. Beide Anbindungen und das Startsymbol vorhanden. |
+| 15 Schalter mit Manager und beiden Dateiimporten | Die drei Testmodelle und die Testschrift stimmen bytegenau mit den Vorlagen überein. Jede Anbindung erscheint einmal. |
+| 14 Schalter mit beiden Dateiimporten | Bestehendes Profil ohne Manager und ohne dessen Katalogmarker. Beide Importe unverändert. |
+
+**Gerätetest offen.** Vor dem ersten Update die bisherige gepatchte APK sichern. In der Hilfs-App die Erkennung der installierten Tastatur, die manuelle APK-Auswahl und das erneute Öffnen der geschriebenen ZIP prüfen. Nach einem Update mit gleicher Signatur den Manager öffnen, die Sicherung importieren und neu starten. Offline Vorschläge und Schrift vergleichen. Danach ein weiteres Update mit aktivem Manager ohne ZIP-Optionen installieren und die Auswahl erneut kontrollieren. Für die Kombination mit beiden alten Importen die automatische Übernahme beim ersten Öffnen separat prüfen. Beim Löschen die Auswahl im Manager und bereits bei Samsung registrierte Sprachen getrennt bewerten.
 
 ## Private Emoji-Schrift in dev.14
 
@@ -169,11 +183,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797335719
+export SOURCE_DATE_EPOCH=1797338235
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.14.mpp build/check2/patches-2.11.0-dev.14.mpp
+cmp build/portable/patches-2.11.0-dev.15.mpp build/check2/patches-2.11.0-dev.15.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -197,8 +211,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP umfasst 12.751.454 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und denselben Erweiterungscache. Die signierte MPP hat 12.751.598 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
-| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 279 öffentliche Patches für 89 Pakete. 39 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 922 Objekten und 835 Kanten ohne Zyklen. |
+| Vorschau | Die unsignierte MPP umfasst 12.774.672 Byte. Build und Vergleichslauf nutzen Temurin 21.0.13+9 und denselben Erweiterungscache. Die signierte MPP hat 12.774.816 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 280 öffentliche Patches für 89 Pakete. 40 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 923 Objekten und 837 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
 | Zwischenablage | Simulierte Zugriffe inklusive erneuter Registrierung, Providerfehler, MIME-Typ, HTML, UID und vertraulicher Clips bestanden. Testdoubles für Bildfreigabe, fehlende Rechte, manipulierte MIME-Angaben, Clipwechsel, falsche Zielverbindung und abgelehntes Einfügen. Keine echte Screenshot- oder URI-Freigabe. |
@@ -208,6 +222,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 090eb14f17b540e8af107da6538fbcbd13ad2bdfd1eb819a93af7619e8b49d29  patches-2.10.4.mpp
 54c9a419267796f7428d794cca1b46df9cfd21a05d216af6833a85e6e83ae950  patches-2.11.0-dev.14.mpp (vor der Signatur)
 59a594c01f381b1c49257036d2a91c517b6177903f156100a00c7209ea9f6adc  patches-2.11.0-dev.14.mpp (signiert)
+22ffb07647e1db6a1d8869fa2044901d858823902f1f93ea539ee1dace2ea926  patches-2.11.0-dev.15.mpp (vor der Signatur)
+a05796472f47fac835388b448ce67799ab23a02668a1a10790a31b286abc5037  patches-2.11.0-dev.15.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.

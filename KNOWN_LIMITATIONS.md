@@ -1,4 +1,10 @@
-# Grenzen der Vorschau 2.11.0-dev.14
+# Grenzen der Vorschau 2.11.0-dev.15
+
+## Honeyboard Manager
+
+Vor dem ersten Update die [Migration](tools/honeyboard-backup/README.md) durchführen. Ein Android-Update ersetzt die alte APK mitsamt eingebetteten Dateien. Die automatische Übernahme beim ersten Öffnen sieht nur die aktuell installierte APK. Geprüfte Sicherungen privat und unabhängig vom Gerät aufbewahren. App-Daten löschen oder deinstallieren entfernt die gespeicherte Auswahl.
+
+Das Entfernen im Manager ändert die Paketauswahl für den nächsten Start. Bestehende Samsung-Downloads haben Vorrang. Bereits registrierte oder zwischengespeicherte Modelle können weiter verfügbar sein und Platz belegen. Ob die Samsung-Engine nach einer Änderung neu einliest, muss auf dem Gerät geprüft werden. Der Manager löst keine Fehler des Samsung-Servers und enthält keine Sprachmodelle oder Emoji-Schriften.
 
 ## Vor dem Einsatz
 

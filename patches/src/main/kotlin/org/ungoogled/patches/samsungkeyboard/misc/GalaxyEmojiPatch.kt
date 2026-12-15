@@ -25,7 +25,7 @@ private const val VIEWS = "Lcom/samsung/android/honeyboard/textboard/friends/emo
 private const val STYLE = "Lorg/ungoogled/samsungkeyboard/GalaxyEmoji;->apply"
 private const val STYLE_VIEW = "invoke-static {v0}, ${STYLE}(Landroid/widget/TextView;)V"
 
-private val galaxyEmojiViews = bytecodePatch(description = "Use a private font in Samsung emoji views.") {
+internal val galaxyEmojiViews = bytecodePatch(description = "Use a private font in Samsung emoji views.") {
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
     execute {
         fun unsupported(): Nothing = throw PatchException(

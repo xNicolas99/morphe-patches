@@ -38,7 +38,8 @@ for title, patch in keyboard.items():
     assert matrix.count(f"| {title} | {expected} |") == 1, title
 font, = keyboard["Galaxy emoji style"]["options"]
 assert font["key"] == "galaxyEmoji" and font["title"] == "Emoji font ZIP"
-for opt_in in ("Galaxy emoji style", "Import Samsung language packs", "Emoji 17 picker", "Local word completion", "Local autocorrect", "Personal local dictionary",
+assert not keyboard["Honeyboard Manager"]["options"]
+for opt_in in ("Honeyboard Manager", "Galaxy emoji style", "Import Samsung language packs", "Emoji 17 picker", "Local word completion", "Local autocorrect", "Personal local dictionary",
                "On-device keyboard microphone", "Paste clipboard images", "Use bundled typing layouts", "On-device dictation for selected text",
                "Hide predictive text download prompt", "Remove internet permission", "Always incognito", "Build SBoard"):
     assert not keyboard[opt_in]["default"]
