@@ -165,7 +165,7 @@ public final class TransferActivity extends Activity {
                     status.setText("Modell gefunden · " + found);
                     details.setText(result.toString() + (found.equals("de") ?
                             "ZIP lokal speichern und privat auf das Xiaomi übertragen." :
-                            "Transformer-Variante. Getrennt speichern. Der Import in dev.7 unterstützt diese Variante noch nicht."));
+                            "Transformer-Variante. ZIP privat speichern. Für den Import ist dev.8 oder neuer erforderlich."));
                     save.setVisibility(View.VISIBLE);
                 } else if (result.length() > 0) {
                     status.setText("Dateiprüfung");
@@ -231,7 +231,7 @@ public final class TransferActivity extends Activity {
                 status.setText(saved ? "ZIP gespeichert" : "Speichern fehlgeschlagen");
                 details.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
                         name.equals("de") ? "Privat auf das Xiaomi kopieren und in Morphe bei „Import German Samsung model“ auswählen." :
-                        "Die Variante de_tf bitte privat aufbewahren. Noch nicht in dev.7 importieren.");
+                        "Privat auf das Xiaomi kopieren. Für de_tf wird „Import German Samsung model“ ab dev.8 benötigt.");
             });
         });
     }

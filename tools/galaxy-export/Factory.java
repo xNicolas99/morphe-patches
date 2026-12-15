@@ -222,10 +222,15 @@ final class Factory {
         return new IOException(BAD);
     }
 
-    // No contents, paths or basenames in the diagnostic. Never descend into subdirectories.
+    // No contents, paths or basenames in the diagnostic. Count at most one level of TF metadata.
     private static void inventory(File dir, StringBuilder report) throws IOException {
+        inventory(dir, report, dir.getName().equals("de_tf"));
+    }
+
+    private static void inventory(File dir, StringBuilder report, boolean tf) throws IOException {
         if (!dir.getCanonicalFile().equals(dir)) return;
         TreeMap<String, long[]> totals = new TreeMap<>();
+        File sub = null;
         int count = 0;
         try (DirectoryStream<Path> entries = Files.newDirectoryStream(dir.toPath())) {
             for (Path path : entries) {
@@ -237,7 +242,10 @@ final class Factory {
                 String name = path.getFileName().toString();
                 BasicFileAttributes attr = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
                 String type;
-                if (attr.isDirectory()) type = "Unterordner";
+                if (attr.isDirectory()) {
+                    type = "Unterordner";
+                    if (tf && safeFolder(name)) sub = path.toFile();
+                }
                 else if (!attr.isRegularFile()) type = "Verweis oder Sonderdatei";
                 else if (personal(name)) type = "Ausgeschlossene Datei";
                 else if (name.equals("config.xml")) type = "config.xml";
@@ -257,12 +265,48 @@ final class Factory {
             long[] stats = totals.get(type);
             report.append(stats[0]).append(" × ").append(type).append(" · ").append(stats[1]).append(" B\n");
         }
+        if (sub != null) {
+            report.append("Im Unterordner\n");
+            inventory(sub, report, false);
+        }
     }
 
     private static boolean personal(String name) {
         String lower = name.toLowerCase(Locale.ROOT);
         return lower.contains("dynamic") || lower.contains("learned") || lower.contains("personal")
-                || lower.contains("user") || lower.equals("original.lm");
+                || lower.contains("user") || lower.contains("history") || lower.contains("backup")
+                || lower.contains("original.lm") || lower.contains("account") || lower.contains("private");
+    }
+
+    private static boolean safeFolder(String name) {
+        return name.matches("[A-Za-z0-9_-][A-Za-z0-9._+-]{0,63}") && !name.contains("..") && !personal(name);
+    }
+
+    private static void collect(TreeMap<String, ZipEntry> files, File dir, boolean tf, String prefix,
+                                StringBuilder report) throws IOException {
+        if (!dir.getCanonicalFile().equals(dir)) throw rejected(report, "Unerwarteter Ordnerpfad.");
+        String[] names = dir.list();
+        if (names == null) throw rejected(report, "Ordner nicht lesbar.");
+        if (names.length == 0 && prefix.isEmpty()) throw rejected(report, "Ordner ist leer.");
+        if (names.length > 65) throw rejected(report, "Dateilimit erreicht.");
+        Arrays.sort(names);
+        int folders = 0;
+        for (String name : names) {
+            File child = new File(dir, name);
+            BasicFileAttributes attr = Files.readAttributes(child.toPath(), BasicFileAttributes.class,
+                    LinkOption.NOFOLLOW_LINKS);
+            if (attr.isDirectory() && tf && prefix.isEmpty() && safeFolder(name)) {
+                // Android compilation profiles and unused factory alternatives are not model files.
+                if ("dexopt".equals(name) || "small_lm".equals(name) || "origin_lm".equals(name)) continue;
+                if (++folders > 1) throw rejected(report, "Mehrere Modellunterordner.");
+                collect(files, child, true, name + "/", report);
+                continue;
+            }
+            if (!attr.isRegularFile()) throw rejected(report, "Unterordner oder Verweis im Paket.");
+            if (tf && name.endsWith(".json") && attr.size() > 65536)
+                throw rejected(report, "JSON-Metadaten größer als 64 KiB.");
+            add(files, prefix + name, null, report, tf);
+        }
     }
 
     void export(OutputStream dest) throws IOException {
@@ -283,18 +327,10 @@ final class Factory {
                     String name = entry.getName();
                     if (entry.isDirectory() || !name.startsWith("assets/") ||
                             name.startsWith("assets/origin_lm/") || name.startsWith("assets/small_lm/")) continue;
-                    add(files, name.substring(7), entry, report);
+                    add(files, name.substring(7), entry, report, false);
                 }
             } else {
-                String[] names = source.list();
-                if (names == null) throw rejected(report, "Ordner nicht lesbar.");
-                if (names.length == 0) throw rejected(report, "Ordner ist leer.");
-                Arrays.sort(names);
-                for (String name : names) {
-                    if (!Files.isRegularFile(new File(source, name).toPath(), LinkOption.NOFOLLOW_LINKS))
-                        throw rejected(report, "Unterordner oder Verweis im Paket.");
-                    add(files, name, null, report);
-                }
+                collect(files, source, source.getName().equals("de_tf"), "", report);
             }
             if (!files.keySet().stream().anyMatch("config.xml"::equals)) throw rejected(report, "config.xml fehlt.");
             if (files.size() < 2) throw rejected(report, "Nur config.xml vorhanden.");
@@ -332,16 +368,25 @@ final class Factory {
                 if (dest != null) dest.closeEntry();
             }
             if (!binary) throw rejected(report, "Keine Binärdatei ab 4096 B mit Nullbyte.");
+            if (!packed && source.getName().equals("de_tf")) {
+                for (String suffix : new String[]{".config", ".lm", ".lm1", ".lm2", ".lm3", ".json"}) {
+                    if (files.keySet().stream().noneMatch(n -> n.indexOf('/') < 0 && n.endsWith(suffix)))
+                        throw rejected(report, "Modellteil fehlt · " + suffix);
+                }
+            }
             report.append(files.size()).append(" Dateien im passenden Format.\n");
         }
     }
 
-    private static void add(TreeMap<String, ZipEntry> files, String name, ZipEntry entry, StringBuilder report) throws IOException {
+    private static void add(TreeMap<String, ZipEntry> files, String name, ZipEntry entry, StringBuilder report,
+                            boolean tf) throws IOException {
         String lower = name.toLowerCase(Locale.ROOT);
         if (personal(name)) throw rejected(report, "Mögliche persönliche Daten ausgeschlossen.");
         if (files.size() >= 64) throw rejected(report, "Dateilimit erreicht.");
         if (files.containsKey(name)) throw rejected(report, "Doppelter Dateiname.");
-        if (!name.matches("config\\.xml|[A-Za-z0-9._-]{1,100}\\.(lm|config|bin|dat|model)") || lower.contains(".."))
+        String pattern = tf ? "(?:[A-Za-z0-9_-][A-Za-z0-9._+-]{0,63}/)?[A-Za-z0-9._+-]{1,100}\\.(lm[123]?|config|bin|dat|model|json)"
+                : "[A-Za-z0-9._-]{1,100}\\.(lm|config|bin|dat|model)";
+        if ((!name.equals("config.xml") && !name.matches(pattern)) || lower.contains(".."))
             throw rejected(report, "Unbekannter Dateityp oder unzulässiger Name.");
         files.put(name, entry);
     }

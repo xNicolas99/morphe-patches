@@ -6,6 +6,11 @@ import java.nio.file.Path;
 import java.util.zip.ZipFile;
 
 public final class TransferChecks {
+    private static void sidecars(Path dir) throws IOException {
+        for (String extension : new String[]{"config", "lm1", "lm2", "lm3", "json", "a.json", "b.json"})
+            Files.writeString(dir.resolve("mock." + extension), "{}");
+    }
+
     private static String rejected(Path root, String reason) throws Exception {
         var info = new StringBuilder();
         try {
@@ -33,6 +38,19 @@ public final class TransferChecks {
         Files.writeString(model, "secret".repeat(1500));
         rejected(root, "Keine Binärdatei");
         Files.write(model, new byte[16384]);
+        rejected(root, "Modellteil fehlt");
+        sidecars(de);
+        var sub = Files.createDirectory(de.resolve("meta"));
+        var extra = Files.writeString(sub.resolve("private.json"), "{}");
+        rejected(root, "persönliche Daten");
+        Files.delete(extra);
+        extra = Files.createSymbolicLink(sub.resolve("words.lm2"), model);
+        rejected(root, "Unterordner oder Verweis");
+        Files.delete(extra);
+        extra = Files.writeString(sub.resolve("secret.unknown"), "{}");
+        assert rejected(root, "Unbekannter Dateityp").contains("1 × .unknown · 2 B");
+        Files.delete(extra);
+        Files.writeString(sub.resolve("metadata.json"), "{}");
         var alias = Files.createSymbolicLink(work.resolve("alias"), root.getParent());
         assert Factory.localBase(alias.resolve("SwiftKey").toFile(), "de_tf", new StringBuilder()) != null;
         var other = Files.createDirectory(work.resolve("other"));
@@ -59,11 +77,20 @@ public final class TransferChecks {
             var dir = Files.createDirectory(root.resolve(id));
             Files.writeString(dir.resolve("config.xml"), "<Config><Version>3.1</Version></Config>");
             Files.write(dir.resolve("test.lm"), new byte[16384]);
+            boolean tf = id.equals("de_tf");
+            if (tf) {
+                sidecars(dir);
+                Files.writeString(Files.createDirectory(dir.resolve("meta")).resolve("x.json"), "{}");
+            }
             Factory files = Factory.localBase(root.toFile(), id, new StringBuilder());
             var target = root.resolve(id + ".zip");
             files.export(Files.newOutputStream(target));
             try (var zip = new ZipFile(target.toFile())) {
-                assert zip.size() == 2;
+                assert zip.size() == (tf ? 10 : 2);
+                if (tf) {
+                    assert zip.getEntry("de_tf/meta/x.json") != null;
+                    assert zip.getEntry("de_tf/mock.lm3") != null;
+                }
                 assert zip.getEntry(id + "/config.xml") != null;
                 assert zip.getEntry(id + "/test.lm").getSize() == 16384;
             }
