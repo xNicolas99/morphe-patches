@@ -1,5 +1,11 @@
 # Nicolas Keyboard Patches
 
+## 2.11.0-dev.10 (15. Dezember 2026)
+
+- **Import Samsung language packs** und [Sprachpakete 2.2](tools/galaxy-transfer/README.md) erkennen eine zusätzliche Variante des koreanischen SwiftKey-Modells. Der Ordner `ko` bleibt erhalten. Die Variante enthält eine `.vf` und benötigt keine `.lm1`. Für andere Pakete gelten die bisherigen Dateitypen.
+- Das Galaxy meldete zehn Dateien im Hauptordner und einen Unterordner. Die Modellprüfung zeigt nun auch bei Koreanisch eine Übersicht der Dateitypen im Unterordner. Unbekannte Ordner werden weiterhin abgelehnt.
+- Die Prüfung mit nachgestellten Daten umfasst Koreanisch allein sowie gemeinsam mit Deutsch und Englisch (USA). Der Test mit dem Originalmodell auf dem Gerät bleibt offen.
+
 ## 2.11.0-dev.9 (15. Dezember 2026)
 
 - **Import Samsung language packs** ersetzt **Import German Samsung model**. Der Import unterstützt eine gemeinsame ZIP mit bis zu 16 eigenen Paketen und 128 MiB entpackter Gesamtgröße. Alte deutsche Einzelarchive bleiben gültig. Vorhandene private Downloads haben pro Sprache Vorrang.
