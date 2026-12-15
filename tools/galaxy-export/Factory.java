@@ -190,6 +190,16 @@ final class Factory {
         }
     }
 
+    // Only the separate Galaxy test build calls this with its own Context.getDir("SwiftKey", 0).
+    static Factory localBase(File root, String name, StringBuilder info) throws IOException {
+        if (!"de".equals(name) && !"de_tf".equals(name)) throw new IOException(BAD);
+        File file = new File(root, name);
+        if (!file.isDirectory()) return null;
+        Factory result = new Factory(file, false);
+        result.process(null, info);
+        return result;
+    }
+
     void export(OutputStream dest) throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(dest)) {
             process(zip, new StringBuilder());
@@ -224,7 +234,7 @@ final class Factory {
                 if (!packed && (!file.isFile() || !file.getCanonicalFile().equals(file))) throw new IOException(BAD);
                 boolean config = name.equals("config.xml");
                 ByteArrayOutputStream xml = new ByteArrayOutputStream();
-                if (dest != null) dest.putNextEntry(new ZipEntry("de/" + name));
+                if (dest != null) dest.putNextEntry(new ZipEntry((source.getName().equals("de_tf") ? "de_tf/" : "de/") + name));
                 int total = 0;
                 boolean zero = false;
                 try (InputStream input = packed ? apk.getInputStream(files.get(name)) : new FileInputStream(file)) {

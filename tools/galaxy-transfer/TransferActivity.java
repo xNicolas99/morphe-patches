@@ -1,0 +1,231 @@
+package org.ungoogled.honeyboardexport;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** A launcher for the isolated Galaxy test build. No background transfers or access to the stock keyboard. */
+public final class TransferActivity extends Activity {
+    private static final String COPY = "org.ungoogled.galaxytest";
+    private static final String SETTINGS = "com.samsung.android.honeyboard.settings.";
+    private static final int SKY = 0xff9fceff, INK = 0xff0f1723;
+    private static final int SAVE = 41;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private LinearLayout body;
+    private Button save, open, check;
+    private TextView status, details;
+    private int generation;
+    private String ready, selected;
+    private boolean writing, permitted;
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
+    private TextView text(String value, int size, int color, int margin) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setLineSpacing(0, 1.15f);
+        view.setPadding(0, dp(margin), 0, 0);
+        body.addView(view);
+        return view;
+    }
+
+    private Button button(String value, boolean primary, View.OnClickListener action) {
+        Button view = new Button(this);
+        view.setText(value);
+        view.setAllCaps(false);
+        view.setTextSize(16);
+        view.setTextColor(primary ? INK : SKY);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(primary ? SKY : 0xff203247);
+        bg.setCornerRadius(dp(26));
+        view.setBackground(bg);
+        view.setFilterTouchesWhenObscured(true);
+        view.setOnClickListener(action);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+        lp.topMargin = dp(14);
+        body.addView(view, lp);
+        return view;
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (state != null) selected = state.getString("variant");
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(INK);
+        scroll.setFitsSystemWindows(true);
+        body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(24), dp(40), dp(24), dp(64));
+        scroll.addView(body);
+        text("GALAXY    /    5.9.40.75", 13, SKY, 0).setLetterSpacing(.10f);
+        text("DE-Sprachtest", 32, Color.WHITE, 16).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Öffne die Eingabesprachen dieser Kopie. Lade Deutsch über Samsung und kehre dann hierher zurück.", 17, 0xffd5dfeb, 12);
+        open = button("Sprachen öffnen", true, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
+        check = button("Erneut prüfen", false, v -> scan());
+        status = text("", 20, SKY, 26);
+        details = text("", 15, 0xffd5dfeb, 10);
+        details.setTextIsSelectable(true);
+        save = button("ZIP speichern", true, v -> choose());
+        save.setVisibility(View.GONE);
+        text("Nur für deinen privaten Gebrauch", 16, Color.WHITE, 24).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Die installierte Samsung-Tastatur bleibt getrennt. Diese Kopie kann nicht als Tastatur verwendet werden. Speichere nur Sprachdaten, die du auf deinem anderen Gerät nutzen darfst.", 15, 0xffacbed2, 8);
+        Button alternate = button("Einstellungen der Kopie", false, v -> launch("common.HoneyBoardSettingsActivity"));
+        permitted = COPY.equals(getPackageName()) && "samsung".equalsIgnoreCase(Build.MANUFACTURER);
+        if (!permitted) {
+            open.setEnabled(false);
+            check.setEnabled(false);
+            alternate.setEnabled(false);
+            status.setText("Bitte die separate Test-App auf dem Galaxy verwenden.");
+        }
+        setContentView(scroll);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("variant", selected);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (permitted && selected == null && !writing) scan();
+    }
+
+    private void launch(String page) {
+        if (!permitted || writing || selected != null) return;
+        DownloadStatus.reset();
+        try {
+            startActivity(new Intent().setClassName(this, SETTINGS + page));
+        } catch (RuntimeException unavailable) {
+            status.setText("Sprachseite nicht erreichbar");
+            details.setText("Probiere unten die Einstellungen der Kopie.");
+        }
+    }
+
+    private File root() {
+        return getApplicationContext().getDir("SwiftKey", MODE_PRIVATE);
+    }
+
+    private void scan() {
+        if (!permitted || writing || selected != null) return;
+        final int request = ++generation;
+        ready = null;
+        save.setVisibility(View.GONE);
+        check.setEnabled(false);
+        status.setText("Prüfe den Speicher dieser Kopie …");
+        details.setText("");
+        worker.execute(() -> {
+            String variant = null;
+            StringBuilder result = new StringBuilder();
+            try {
+                File base = root();
+                for (String name : new String[]{"de", "de_tf"}) {
+                    StringBuilder info = new StringBuilder();
+                    try {
+                        if (Factory.localBase(base, name, info) != null) {
+                            variant = name;
+                            result.append(info);
+                            break;
+                        }
+                    } catch (IOException e) {
+                        result.append(name).append(" gefunden. Format unvollständig oder ungeeignet.\n").append(info);
+                    }
+                }
+            } catch (RuntimeException unavailable) {
+                result.append("Speicher der Test-App nicht lesbar.");
+            }
+            String label = DownloadStatus.label();
+            String found = variant;
+            runOnUiThread(() -> {
+                if (isDestroyed() || request != generation) return;
+                check.setEnabled(true);
+                ready = found;
+                if (found != null) {
+                    status.setText("Modell gefunden · " + found);
+                    details.setText(result.toString() + (found.equals("de") ?
+                            "ZIP lokal speichern und privat auf das Xiaomi übertragen." :
+                            "Transformer-Variante. Getrennt speichern. Der Import in dev.7 unterstützt diese Variante noch nicht."));
+                    save.setVisibility(View.VISIBLE);
+                } else {
+                    status.setText(label.isEmpty() ? "Kein exportierbares Modell" : label);
+                    details.setText(result.length() > 0 ? result.toString().trim() :
+                            "Bisher ist hier kein vollständiges deutsches Paket angekommen. Prüfe nach Ende des Downloads erneut.");
+                }
+            });
+        });
+    }
+
+    private void choose() {
+        if (!permitted || writing || ready == null || selected != null) return;
+        selected = ready;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip")
+                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,
+                            selected.equals("de") ? "Honeyboard-DE.zip" : "Honeyboard-DE-TF.zip"), SAVE);
+        } catch (RuntimeException e) {
+            selected = null;
+            status.setText("Keine lokale Dateiauswahl verfügbar");
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != SAVE || !permitted) return;
+        String name = selected;
+        selected = null;
+        if (result != RESULT_OK || data == null || data.getData() == null || name == null) return;
+        if (!"content".equals(data.getData().getScheme())) return;
+        writing = true;
+        generation++;
+        status.setText("Speichere …");
+        save.setVisibility(View.GONE);
+        check.setEnabled(false);
+        open.setEnabled(false);
+        worker.execute(() -> {
+            boolean ok = false;
+            try {
+                Factory files = Factory.localBase(root(), name, new StringBuilder());
+                if (files == null) throw new IOException();
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                    if (out == null) throw new IOException();
+                    files.export(out);
+                }
+                ok = true;
+            } catch (IOException | RuntimeException ignored) {
+                // No paths or model contents in logs.
+            }
+            boolean saved = ok;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                writing = false;
+                check.setEnabled(true);
+                open.setEnabled(true);
+                status.setText(saved ? "ZIP gespeichert" : "Speichern fehlgeschlagen");
+                details.setText(!saved ? "Unvollständige ZIP verwerfen und erneut prüfen." :
+                        name.equals("de") ? "Privat auf das Xiaomi kopieren und in Morphe bei „Import German Samsung model“ auswählen." :
+                        "Die Variante de_tf bitte privat aufbewahren. Noch nicht in dev.7 importieren.");
+            });
+        });
+    }
+
+    @Override protected void onDestroy() {
+        worker.shutdown();
+        super.onDestroy();
+    }
+}

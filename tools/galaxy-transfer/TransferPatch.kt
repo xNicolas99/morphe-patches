@@ -1,0 +1,94 @@
+package org.ungoogled.galaxytransfer
+
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.patch.*
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import org.w3c.dom.Element
+
+private const val OBSERVER = "Lorg/ungoogled/honeyboardexport/DownloadStatus;"
+private const val ACTIVITY = "org.ungoogled.honeyboardexport.TransferActivity"
+
+private val monitor = bytecodePatch(description = "Show numeric language download results in the private Galaxy test copy.") {
+    extendWith("extensions/transfer.mpe")
+    execute {
+        if (packageMetadata.versionCode != "594075400" || packageMetadata.versionName != "5.9.40.75")
+            throw PatchException("Only Honeyboard 594075400 is supported")
+        val owner = mutableClassDefBy("Lo50/c;")
+        val result = owner.methods.single { it.name == "r" && it.parameterTypes.isEmpty() && it.returnType == "Z" }
+        val code = result.implementation!!.instructions
+        val read = (code[5] as? ReferenceInstruction)?.reference as? MethodReference
+        if (read?.definingClass != "Lkl/c;" || read.name != "c" || read.returnType != "Ljava/lang/String;" ||
+            code[6].opcode != Opcode.MOVE_RESULT_OBJECT || (code[6] as OneRegisterInstruction).registerA != 1)
+            throw PatchException("Language response getter not found")
+        result.addInstruction(7, "invoke-static {v1}, $OBSERVER->answer(Ljava/lang/String;)V")
+        val errors = owner.methods.single { it.name == "y" && it.returnType == "V" &&
+            it.parameterTypes.map(CharSequence::toString) == listOf("I", "Ljava/lang/String;") }
+        errors.addInstruction(0, "invoke-static/range {p1 .. p1}, $OBSERVER->failure(I)V")
+    }
+}
+
+@Suppress("unused")
+val transferPatch = resourcePatch(
+    name = "Galaxy language test",
+    description = "Private standalone settings and export test. Disables both input services in this copy.",
+    default = false,
+) {
+    compatibleWith(Compatibility(name = "Samsung Keyboard", packageName = "com.samsung.android.honeyboard",
+        apkFileType = ApkFileType.APK, targets = listOf(AppTarget(version = "5.9.40.75", minSdk = 33))))
+    dependsOn(monitor)
+    execute {
+        document("AndroidManifest.xml").use { xml ->
+            val app = xml.getElementsByTagName("application").item(0) as Element
+            // This build is used for language settings only. Do not expose keyboard providers
+            // or request access to the user's contacts, mic, camera, media or accounts.
+            val keep = setOf(
+                "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
+                "android.permission.ACCESS_WIFI_STATE", "android.permission.WAKE_LOCK",
+                "android.permission.FOREGROUND_SERVICE", "android.permission.VIBRATE",
+                "com.sec.android.inputmethod.permission.RESOURCEMANAGER_LANGUAGE_UPDATE",
+                "com.sec.android.app.samsungapps.accesspermisson.UPDATE_EXISTS",
+                "com.samsung.android.settings.permission.MANAGE_LANGUAGE_PACK"
+            )
+            val own = xml.getElementsByTagName("permission")
+            val local = (0 until own.length).map { (own.item(it) as Element).getAttribute("android:name") }.toSet()
+            for (tag in listOf("uses-permission", "uses-permission-sdk-23")) {
+                val uses = xml.getElementsByTagName(tag)
+                for (i in uses.length - 1 downTo 0) {
+                    val node = uses.item(i) as Element
+                    val name = node.getAttribute("android:name")
+                    if (name !in keep && name !in local) node.parentNode.removeChild(node)
+                }
+            }
+            for (tag in listOf("activity", "activity-alias", "receiver", "service", "provider")) {
+                val components = app.getElementsByTagName(tag)
+                for (i in 0 until components.length) {
+                    (components.item(i) as Element).setAttribute("android:exported", "false")
+                }
+            }
+            val services = app.getElementsByTagName("service")
+            var disabled = 0
+            for (i in 0 until services.length) {
+                val component = services.item(i) as Element
+                if (component.getAttribute("android:permission") == "android.permission.BIND_INPUT_METHOD") {
+                    component.setAttribute("android:enabled", "false")
+                    disabled++
+                }
+            }
+            if (disabled != 2) throw PatchException("Unexpected input services")
+            val activity = xml.createElement("activity")
+            activity.setAttribute("android:name", ACTIVITY)
+            activity.setAttribute("android:exported", "true")
+            activity.setAttribute("android:label", "DE-Sprachtest")
+            activity.setAttribute("android:theme", "@android:style/Theme.Material.NoActionBar")
+            val filter = xml.createElement("intent-filter")
+            for ((type, name) in listOf("action" to "android.intent.action.MAIN", "category" to "android.intent.category.LAUNCHER")) {
+                filter.appendChild(xml.createElement(type).apply { setAttribute("android:name", name) })
+            }
+            activity.appendChild(filter)
+            app.appendChild(activity)
+        }
+    }
+}
