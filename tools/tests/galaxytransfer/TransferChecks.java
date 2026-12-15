@@ -6,8 +6,54 @@ import java.nio.file.Path;
 import java.util.zip.ZipFile;
 
 public final class TransferChecks {
+    private static String rejected(Path root, String reason) throws Exception {
+        var info = new StringBuilder();
+        try {
+            Factory.localBase(root.toFile(), "de_tf", info);
+            throw new AssertionError("Unexpected export");
+        } catch (IOException expected) {
+            String report = info.toString();
+            assert report.contains(reason) : report;
+            assert !report.contains("secret") && !report.contains(root.toString()) : report;
+            return report;
+        }
+    }
+
+    private static void diagnostics(Path work) throws Exception {
+        var root = Files.createDirectories(work.resolve("app/SwiftKey"));
+        var de = Files.createDirectory(root.resolve("de_tf"));
+        rejected(root, "Ordner ist leer");
+        var model = de.resolve("secret.lm");
+        Files.write(model, new byte[16384]);
+        assert rejected(root, "config.xml fehlt").contains("1 × .lm · 16384 B");
+        var xml = de.resolve("config.xml");
+        Files.writeString(xml, "<Version>10 beta</Version>");
+        rejected(root, "Versionsformat");
+        Files.writeString(xml, "<Version>1.2</Version>");
+        Files.writeString(model, "secret".repeat(1500));
+        rejected(root, "Keine Binärdatei");
+        Files.write(model, new byte[16384]);
+        var alias = Files.createSymbolicLink(work.resolve("alias"), root.getParent());
+        assert Factory.localBase(alias.resolve("SwiftKey").toFile(), "de_tf", new StringBuilder()) != null;
+        var other = Files.createDirectory(work.resolve("other"));
+        Files.createSymbolicLink(other.resolve("de_tf"), de);
+        rejected(other, "Verknüpfter Sprachordner");
+        Path symlink = Files.createSymbolicLink(de.resolve("secret.bin"), xml);
+        rejected(root, "Unterordner oder Verweis");
+        Files.delete(symlink);
+        for (String invalid : new String[]{"dynamic.lm", "original.lm", "personal.lm", "user.bin"}) {
+            Path file = Files.writeString(de.resolve(invalid), "secret");
+            assert !rejected(root, "persönliche Daten").contains(invalid);
+            Files.delete(file);
+        }
+        Files.writeString(de.resolve("secret.abc"), "secret");
+        assert rejected(root, "Unbekannter Dateityp").contains("1 × .abc · 6 B");
+        System.out.println("TF format diagnostics, redaction, app aliases and link rejection verified.");
+    }
+
     public static void main(String[] args) throws Exception {
         var root = Path.of(args[0]);
+        diagnostics(Files.createDirectory(root.resolve("diagnostics")));
         assert Factory.localBase(root.toFile(), "de", new StringBuilder()) == null;
         for (String id : new String[]{"de", "de_tf"}) {
             var dir = Files.createDirectory(root.resolve(id));

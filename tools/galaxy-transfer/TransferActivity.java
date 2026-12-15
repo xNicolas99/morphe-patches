@@ -75,16 +75,16 @@ public final class TransferActivity extends Activity {
         scroll.addView(body);
         text("GALAXY    /    TEST " + TransferFactory.VERSION, 13, SKY, 0).setLetterSpacing(.10f);
         text("DE-Sprachtest", 32, Color.WHITE, 16).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Öffne die Texterkennung und schalte Deutsch ein, falls es aus ist. Warte auf den Download und kehre dann hierher zurück.", 17, 0xffd5dfeb, 12);
-        open = button("Texterkennung öffnen", true, v -> launch("smarttyping.predictivetext.PredictiveTextSettings"));
-        check = button("Erneut prüfen", false, v -> scan());
+        text("Das vorhandene deutsche Paket wird direkt geprüft. Ist Deutsch schon aktiv, lass den Schalter eingeschaltet.", 17, 0xffd5dfeb, 12);
+        check = button("Erneut prüfen", true, v -> scan());
         status = text("", 20, SKY, 26);
         details = text("", 15, 0xffd5dfeb, 10);
         details.setTextIsSelectable(true);
         save = button("ZIP speichern", true, v -> choose());
         save.setVisibility(View.GONE);
+        open = button("Texterkennung öffnen", false, v -> launch("smarttyping.predictivetext.PredictiveTextSettings"));
         text("Nur für deinen privaten Gebrauch", 16, Color.WHITE, 24).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Die Samsung-Tastatur bleibt getrennt. Die Diagnose speichert nur technische Fehlerdaten des letzten Versuchs auf diesem Gerät. Sie wird beim nächsten Öffnen der Sprachseite ersetzt.", 15, 0xffacbed2, 8);
+        text("Die Dateiübersicht zeigt nur Typen, Anzahl und Größen. Die Fehlerdiagnose bleibt auf diesem Gerät. Modell und ZIP bitte privat aufbewahren.", 15, 0xffacbed2, 8);
         Button alternate = button("Eingabesprachen öffnen", false, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
         permitted = TransferFactory.COPY.equals(getPackageName()) && "samsung".equalsIgnoreCase(Build.MANUFACTURER);
         if (permitted) StartupTrace.use(getNoBackupFilesDir());
@@ -142,11 +142,12 @@ public final class TransferActivity extends Activity {
                     try {
                         if (Factory.localBase(base, name, info) != null) {
                             variant = name;
+                            result.setLength(0);
                             result.append(info);
                             break;
                         }
                     } catch (IOException e) {
-                        result.append(name).append(" gefunden. Format unvollständig oder ungeeignet.\n").append(info);
+                        result.append(name).append(" · ").append(info);
                     }
                 }
             } catch (RuntimeException unavailable) {
@@ -166,14 +167,17 @@ public final class TransferActivity extends Activity {
                             "ZIP lokal speichern und privat auf das Xiaomi übertragen." :
                             "Transformer-Variante. Getrennt speichern. Der Import in dev.7 unterstützt diese Variante noch nicht."));
                     save.setVisibility(View.VISIBLE);
+                } else if (result.length() > 0) {
+                    status.setText("Dateiprüfung");
+                    details.setText(result.toString().trim() + (label.isEmpty() ? "" : "\n" + label)
+                            + (diagnosis.isEmpty() ? "" : "\n\n" + diagnosis));
                 } else if (!diagnosis.isEmpty()) {
                     status.setText("Startdiagnose");
                     details.setText(diagnosis + (label.isEmpty() ? "" : "\n" + label));
                 } else {
                     status.setText(label.isEmpty() ? "Kein exportierbares Modell" : label);
-                    String hint = result.length() > 0 ? result.toString().trim() : prediction;
-                    details.setText(hint.isEmpty() ?
-                            "Deutsch als Eingabesprache reicht allein nicht aus. Prüfe oben die Texterkennung für Deutsch." : hint);
+                    details.setText(prediction.isEmpty() ?
+                            "Deutsch als Eingabesprache reicht allein nicht aus. Prüfe die Texterkennung für Deutsch." : prediction);
                 }
             });
         });
