@@ -13,6 +13,7 @@ private const val OBSERVER = "Lorg/ungoogled/honeyboardexport/DownloadStatus;"
 private const val TRACE = "Lorg/ungoogled/honeyboardexport/StartupTrace;"
 private const val APPLICATION = "com.samsung.android.honeyboard.app.HoneyBoardApplication"
 private const val ACTIVITY = "org.ungoogled.honeyboardexport.TransferActivity"
+private const val SEARCH_PROVIDER = "com.samsung.android.honeyboard.settings.search.provider.HoneyIndexableSearchProvider"
 
 private val monitor = bytecodePatch(description = "Show numeric language download results in the private Galaxy test copy.") {
     extendWith("extensions/transfer.mpe")
@@ -66,6 +67,15 @@ val transferPatch = resourcePatch(
                 app.getAttribute("android:appComponentFactory") != "androidx.core.app.CoreComponentFactory")
                 throw PatchException("Unexpected test package or application")
             app.setAttribute("android:appComponentFactory", "org.ungoogled.honeyboardexport.TransferFactory")
+            // Samsung's search indexer requires exported=true in attachInfo. The private
+            // copy has no system search integration, so omit only that registration.
+            val providers = app.getElementsByTagName("provider")
+            val indexer = (0 until providers.length).map { providers.item(it) as Element }
+                .singleOrNull { it.getAttribute("android:name") == SEARCH_PROVIDER }
+                ?: throw PatchException("Expected one Samsung settings search provider")
+            if (indexer.getAttribute("android:permission") != "android.permission.READ_SEARCH_INDEXABLES")
+                throw PatchException("Unexpected settings search provider permission")
+            app.removeChild(indexer)
             // This build is used for language settings only. Do not expose keyboard providers
             // or request access to the user's contacts, mic, camera, media or accounts.
             val keep = setOf(

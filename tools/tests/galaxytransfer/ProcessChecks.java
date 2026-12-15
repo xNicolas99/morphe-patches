@@ -40,9 +40,16 @@ public class ProcessChecks {
         assert app.getClass() == Application.class;
         StartupTrace.use(root);
         if (args[1].equals("prepare")) {
+            // An in-place update inherits the last attempt and crash from test 1.1.
+            var old = Files.createDirectories(root.toPath().resolve("galaxy-test-v11"));
+            Files.writeString(old.resolve("attempt"), Long.toString(System.currentTimeMillis()));
+            Files.writeString(old.resolve("crash"), "Initialisierung · java.lang.SecurityException");
+            Files.writeString(old.resolve("result"), "1004");
+            assert StartupTrace.diagnosis(app).isEmpty();
             DownloadStatus.answer("1004");
             assert DownloadStatus.label().isEmpty();
             StartupTrace.begin();
+            assert StartupTrace.diagnosis(app).isEmpty();
             return;
         }
         String report = StartupTrace.diagnosis(app);
@@ -56,7 +63,7 @@ public class ProcessChecks {
         assert StartupTrace.diagnosis(app).isEmpty();
         assert DownloadStatus.label().isEmpty();
         DownloadStatus.answer("1004");
-        Files.writeString(root.toPath().resolve("galaxy-test-v11/attempt"), "1");
+        Files.writeString(root.toPath().resolve("galaxy-test-v11/attempt"), TransferFactory.VERSION + "/1");
         assert DownloadStatus.label().isEmpty();
         System.out.println("Isolated launcher, settings crash, handler delegation, privacy, reset and timeout verified.");
     }

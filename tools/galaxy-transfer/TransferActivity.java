@@ -73,7 +73,7 @@ public final class TransferActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(24), dp(40), dp(24), dp(64));
         scroll.addView(body);
-        text("GALAXY    /    TEST 1.1", 13, SKY, 0).setLetterSpacing(.10f);
+        text("GALAXY    /    TEST " + TransferFactory.VERSION, 13, SKY, 0).setLetterSpacing(.10f);
         text("DE-Sprachtest", 32, Color.WHITE, 16).setTypeface(Typeface.DEFAULT_BOLD);
         text("Öffne die Eingabesprachen dieser Kopie. Lade Deutsch über Samsung und kehre dann hierher zurück.", 17, 0xffd5dfeb, 12);
         open = button("Sprachen öffnen", true, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));

@@ -17,6 +17,7 @@ public final class StartupTrace {
     private static volatile File directory;
     private static volatile String stage = "Initialisierung";
     private static final String START = "attempt", CRASH = "crash", CODE = "result";
+    private static final String PREFIX = TransferFactory.VERSION + "/";
     private static final int LIMIT = 2048;
 
     private StartupTrace() {}
@@ -73,12 +74,15 @@ public final class StartupTrace {
     static void begin() {
         write(CRASH, "");
         write(CODE, "");
-        write(START, Long.toString(System.currentTimeMillis()));
+        write(START, PREFIX + System.currentTimeMillis());
     }
 
     private static long started() {
         try {
-            long start = Long.parseLong(read(START));
+            // An update keeps the app's data. Do not display a crash from an older test.
+            String attempt = read(START);
+            if (!attempt.startsWith(PREFIX)) return 0L;
+            long start = Long.parseLong(attempt.substring(PREFIX.length()));
             long now = System.currentTimeMillis();
             return start > now - 86400000L && start <= now ? start : 0L;
         } catch (NumberFormatException ignored) {
