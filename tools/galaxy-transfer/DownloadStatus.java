@@ -1,29 +1,19 @@
 package org.ungoogled.honeyboardexport;
 
-/** Only numeric results, in memory. Never save a request, a response body or editor input. */
+/** Only numeric results pass to the launcher. Never save a request, a response body or editor input. */
 public final class DownloadStatus {
-    private static volatile int service = -1;
-    private static volatile int job;
-
     public static void answer(String result) {
-        service = result != null && result.matches("[0-9]{1,6}") ? Integer.parseInt(result) : -1;
-        job = 0;
+        StartupTrace.record(result != null && result.matches("[0-9]{1,6}") ? Integer.parseInt(result) : 0);
     }
 
     public static void failure(int error) {
-        job = error < 0 && error >= -100 ? error : 0;
-    }
-
-    static void reset() {
-        service = -1;
-        job = 0;
+        if (error < 0 && error >= -100) StartupTrace.record(error);
     }
 
     static String label() {
-        int code = service;
-        int failure = job;
+        int code = StartupTrace.result();
         if (code > 0) return "Samsung meldet Code " + code + ".";
-        switch (failure) {
+        switch (code) {
             case -10: return "Die Signaturprüfung ist fehlgeschlagen.";
             case -14: return "Samsung hat den Dateipfad abgelehnt.";
             case -15: return "Das Kopieren ist fehlgeschlagen.";
@@ -31,7 +21,7 @@ public final class DownloadStatus {
             case -17: return "Download abgebrochen.";
             case -18: return "Keine Dateiinformationen vom Dienst.";
             case -19: return "Zeitüberschreitung beim Download.";
-            default: return failure == 0 ? "" : "Downloadfehler " + failure + ".";
+            default: return code == 0 ? "" : "Downloadfehler " + code + ".";
         }
     }
 }

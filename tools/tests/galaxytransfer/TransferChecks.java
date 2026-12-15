@@ -33,6 +33,8 @@ public final class TransferChecks {
                 throw new AssertionError("Invalid source accepted");
             } catch (IOException expected) {}
         }
+        StartupTrace.use(root.toFile());
+        StartupTrace.begin();
         DownloadStatus.answer("1004");
         DownloadStatus.failure(-18);
         assert DownloadStatus.label().contains("1004");
@@ -42,7 +44,7 @@ public final class TransferChecks {
         assert DownloadStatus.label().contains("Signatur");
         DownloadStatus.answer("1234secret");
         assert DownloadStatus.label().isEmpty();
-        DownloadStatus.reset();
+        StartupTrace.begin();
         assert DownloadStatus.label().isEmpty();
         System.out.println("Both DE variants isolated, personal files and invalid paths rejected, numeric results verified.");
     }

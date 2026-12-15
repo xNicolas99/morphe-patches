@@ -4,9 +4,9 @@ Dies ist ein separater privater Test mit Honeyboard 5.9.40.75, Build 594075400. 
 
 ## Auf dem Galaxy
 
-1. **DE-Sprachtest.apk** auf dem Galaxy als separate App installieren. Paketname `org.ungoogled.galaxytest`. Bei einer Aufforderung zum Ersetzen der Samsung-Tastatur abbrechen. Die Test-App hat einen eigenen Schlüssel und ersetzt weder die Systemtastatur noch die frühere Export-App.
+1. **DE-Sprachtest-1.1.apk** auf dem Galaxy installieren. Eine vorhandene Testkopie kann mit demselben Schlüssel aktualisiert werden. Der Paketname bleibt `org.ungoogled.galaxytest`. Bei einer Aufforderung zum Ersetzen der Samsung-Tastatur abbrechen. Die Samsung-Versionsnummer bleibt erhalten. Der neue Startbildschirm zeigt **TEST 1.1**.
 2. **DE-Sprachtest** bei bestehender Internetverbindung starten und **Sprachen öffnen** wählen. Über **Eingabesprachen verwalten** nach Deutsch suchen und in der Testkopie regulär herunterladen. Bei Bedarf über **Einstellungen der Kopie** gehen. Beide Eingabedienste sind in dieser Kopie deaktiviert.
-3. Zurück zum DE-Sprachtest gehen. **Erneut prüfen** zeigt den Status. Der letzte beobachtete Zahlencode im Prozess kann auch zu einem anderen Sprachabruf der Testkopie gehören. Keine Gerätekennungen, Eingaben oder kompletten Protokolle weitergeben.
+3. Zurück zum DE-Sprachtest gehen. Falls die Sprachseite abstürzt, die Test-App bei Bedarf neu starten und **Erneut prüfen** wählen. Nur den Bereich **Startdiagnose** als Screenshot teilen. Beim erneuten Öffnen der Sprachseite wird das Ergebnis zurückgesetzt. Der letzte Zahlencode kann auch zu einem anderen Sprachabruf der Testkopie gehören.
 4. Bei **Modell gefunden · de** nur dann **ZIP speichern** wählen, wenn du die Sprachdaten für diesen Zweck verwenden darfst. Lokal in Downloads speichern und privat auf das Xiaomi übertragen. ZIP und Test-APK nicht veröffentlichen. Bei **de_tf** bleibt der andere Ordnername erhalten. Diese ZIP passt noch nicht zu dev.7. Bei 1004 oder fehlender Datei ist die Übernahme offen.
 5. Die Testkopie kann nach erfolgreicher lokaler Sicherung deinstalliert werden. Dabei werden nur ihre eigenen App-Daten entfernt. Die vorherige App „Deutsch für Honeyboard“ bleibt davon unabhängig.
 
@@ -18,7 +18,11 @@ Mit dev.7 die Originaldatei 594075400 neu patchen und **Import German Samsung mo
 
 Die Test-App basiert auf einer separat signierten Kopie der vom Nutzer bereitgestellten Samsung-APK. Sie besitzt Netzwerkzugriff für den originalen Samsung-Dienst. Der Patch „Disable telemetry“ schränkt bestimmte Analysedienste ein. Eine vollständige Kontrolle aller Verbindungen der Samsung-App ist damit nicht gewährleistet. Es gibt keine Änderung der Geräteidentität oder der Dienstentscheidung. Die von Samsung ermittelte aufrufende Paketkennung gehört zur Kopie. Dienst oder System können die Kopie ablehnen.
 
-Die Zusatzfunktion zeigt ausschließlich numerische Ergebnisse im Arbeitsspeicher. Sie sucht unter dem eigenen Android-Verzeichnis `getDir("SwiftKey", 0)` nach `de` und `de_tf`. Das Verzeichnis der Originaltastatur ist nicht zugänglich. Nur die geprüften statischen Dateiformate können nach Auswahl eines Speicherziels in eine ZIP gelangen. Der Export beansprucht keine Speicherberechtigung. Änderungen der Werksdateisuche in der eigenständigen Export-App sind für diesen Weg nicht erforderlich.
+Die Startseite läuft ab Test 1.1 im eigenen Prozess `:report` mit einer einfachen Android-Application. Die Sprachseite läuft weiter im Hauptprozess der Kopie. Für Samsungs Android-Erweiterungen verwendet sie den vorhandenen Adapter für One-UI-Methoden und Felder. Die engere Auswahl lässt die Prüfungen der Anbieter und den Ablauf der Samsung-Anfrage unverändert.
+
+Die Diagnose speichert für einen Versuch die Startzeit, einen numerischen Ergebniscode und gegebenenfalls den letzten Java-Fehler im privaten Ordner ohne Datensicherung. Zugelassen sind Startphase, Fehlerklasse und höchstens sieben Methoden mit Zeilennummern. Meldungstexte, Dateinamen und Eingaben werden ausgelassen. Android erhält den Fehler wie gewohnt. Steht kein Java-Bericht zur Verfügung, kann Android für den eigenen Hauptprozess einen Beendigungsgrund liefern. Die Anzeige berücksichtigt einen Versuch höchstens 24 Stunden. Der nächste Aufruf der Sprachseite oder der Einstellungen überschreibt die Daten. Die Diagnose wird weder versendet noch mit dem Modell exportiert.
+
+Der Export sucht unter dem eigenen Android-Verzeichnis `getDir("SwiftKey", 0)` nach `de` und `de_tf`. Das Verzeichnis der Originaltastatur ist nicht zugänglich. Nur die geprüften statischen Dateiformate können nach Auswahl eines Speicherziels in eine ZIP gelangen. Der Export beansprucht keine Speicherberechtigung.
 
 ## Lokaler Build
 
@@ -30,7 +34,7 @@ morphe patch --unsigned --exclusive --validate \
   -p "$DEV7" --enable="Change package name" "-O=packageName=org.ungoogled.galaxytest" \
   --enable="Change app name" "-O=appName=DE-Sprachtest" --enable="Disable telemetry" \
   -p "$PWD/build/test.mpp" --enable="Galaxy language test" -o "$PWD/build/unsigned.apk" "$APK"
-apksigner sign --ks "$KEYSTORE" --out "$PWD/build/DE-Sprachtest.apk" "$PWD/build/unsigned.apk"
-apksigner verify --verbose "$PWD/build/DE-Sprachtest.apk"
+apksigner sign --ks "$KEYSTORE" --out "$PWD/build/DE-Sprachtest-1.1.apk" "$PWD/build/unsigned.apk"
+apksigner verify --verbose "$PWD/build/DE-Sprachtest-1.1.apk"
 ANDROID_JAR="$PWD/build/deps/android-36/android.jar" bash tools/tests/galaxytransfer/run.sh
 ```

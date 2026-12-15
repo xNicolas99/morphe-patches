@@ -21,7 +21,6 @@ import java.util.concurrent.Executors;
 
 /** A launcher for the isolated Galaxy test build. No background transfers or access to the stock keyboard. */
 public final class TransferActivity extends Activity {
-    private static final String COPY = "org.ungoogled.galaxytest";
     private static final String SETTINGS = "com.samsung.android.honeyboard.settings.";
     private static final int SKY = 0xff9fceff, INK = 0xff0f1723;
     private static final int SAVE = 41;
@@ -74,7 +73,7 @@ public final class TransferActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(24), dp(40), dp(24), dp(64));
         scroll.addView(body);
-        text("GALAXY    /    5.9.40.75", 13, SKY, 0).setLetterSpacing(.10f);
+        text("GALAXY    /    TEST 1.1", 13, SKY, 0).setLetterSpacing(.10f);
         text("DE-Sprachtest", 32, Color.WHITE, 16).setTypeface(Typeface.DEFAULT_BOLD);
         text("Öffne die Eingabesprachen dieser Kopie. Lade Deutsch über Samsung und kehre dann hierher zurück.", 17, 0xffd5dfeb, 12);
         open = button("Sprachen öffnen", true, v -> launch("languagesandtypes.ui.LanguagesAndTypesActivity"));
@@ -85,9 +84,10 @@ public final class TransferActivity extends Activity {
         save = button("ZIP speichern", true, v -> choose());
         save.setVisibility(View.GONE);
         text("Nur für deinen privaten Gebrauch", 16, Color.WHITE, 24).setTypeface(Typeface.DEFAULT_BOLD);
-        text("Die installierte Samsung-Tastatur bleibt getrennt. Diese Kopie kann nicht als Tastatur verwendet werden. Speichere nur Sprachdaten, die du auf deinem anderen Gerät nutzen darfst.", 15, 0xffacbed2, 8);
+        text("Die Samsung-Tastatur bleibt getrennt. Die Diagnose speichert nur technische Fehlerdaten des letzten Versuchs auf diesem Gerät. Sie wird beim nächsten Öffnen der Sprachseite ersetzt.", 15, 0xffacbed2, 8);
         Button alternate = button("Einstellungen der Kopie", false, v -> launch("common.HoneyBoardSettingsActivity"));
-        permitted = COPY.equals(getPackageName()) && "samsung".equalsIgnoreCase(Build.MANUFACTURER);
+        permitted = TransferFactory.COPY.equals(getPackageName()) && "samsung".equalsIgnoreCase(Build.MANUFACTURER);
+        if (permitted) StartupTrace.use(getNoBackupFilesDir());
         if (!permitted) {
             open.setEnabled(false);
             check.setEnabled(false);
@@ -109,7 +109,7 @@ public final class TransferActivity extends Activity {
 
     private void launch(String page) {
         if (!permitted || writing || selected != null) return;
-        DownloadStatus.reset();
+        StartupTrace.begin();
         try {
             startActivity(new Intent().setClassName(this, SETTINGS + page));
         } catch (RuntimeException unavailable) {
@@ -151,6 +151,7 @@ public final class TransferActivity extends Activity {
                 result.append("Speicher der Test-App nicht lesbar.");
             }
             String label = DownloadStatus.label();
+            String diagnosis = StartupTrace.diagnosis(this);
             String found = variant;
             runOnUiThread(() -> {
                 if (isDestroyed() || request != generation) return;
@@ -162,6 +163,9 @@ public final class TransferActivity extends Activity {
                             "ZIP lokal speichern und privat auf das Xiaomi übertragen." :
                             "Transformer-Variante. Getrennt speichern. Der Import in dev.7 unterstützt diese Variante noch nicht."));
                     save.setVisibility(View.VISIBLE);
+                } else if (!diagnosis.isEmpty()) {
+                    status.setText("Startdiagnose");
+                    details.setText(diagnosis + (label.isEmpty() ? "" : "\n" + label));
                 } else {
                     status.setText(label.isEmpty() ? "Kein exportierbares Modell" : label);
                     details.setText(result.length() > 0 ? result.toString().trim() :
