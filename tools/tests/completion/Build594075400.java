@@ -27,7 +27,7 @@ public class Build594075400 {
         var missing = new HashSet<>(Set.of("🫪", "🫯", "🫈", "🧑‍🩰", "🫍", "🛘", "🪊", "🪎"));
         int selectors = 0, categoryMethods = 0;
         int facePairs = 0;
-        int mic = 0, stop = 0, samsung = 0, holders = 0;
+        int preload = 0, begin = 0, mic = 0, stop = 0, samsung = 0, holders = 0;
         String local = "Lorg/ungoogled/samsungkeyboard/";
         for (String file : container.getDexEntryNames()) {
             for (var c : container.getEntry(file).getDexFile().getClasses()) {
@@ -50,7 +50,7 @@ public class Build594075400 {
                 boolean tables = type.equals("Llc0/a;");
                 boolean voice = type.endsWith("/icecone/multimodal/component/MultiModalVoiceComponent;");
                 if (!voice && !selector && !tables && !service && !type.equals(local + "SamsungCandidates;") &&
-                        !Set.of("Lo50/c;", "Lo50/h;", "Lkl/e;", "Lm70/a;").contains(type)) continue;
+                        !Set.of("Lo50/u;", "Lo50/c;", "Lo50/h;", "Lkl/e;", "Lm70/a;").contains(type)) continue;
                 for (var m : c.getMethods()) {
                     if (m.getImplementation() == null) continue;
                     var code = m.getImplementation().getInstructions();
@@ -98,6 +98,20 @@ public class Build594075400 {
                         if (!(instruction instanceof ReferenceInstruction ref) ||
                                 !(ref.getReference() instanceof MethodReference call)) continue;
                         String key = call.getDefiningClass() + "->" + call.getName();
+                        if (type.equals("Lo50/u;") && key.equals(local + "GermanPreload;->root")) {
+                            if (!m.getName().equals("S")) throw new AssertionError(m);
+                            var args2 = (FiveRegisterInstruction) instruction;
+                            expect("Preload context", args2.getRegisterC(), 2);
+                            expect("Preload path", args2.getRegisterD(), 0);
+                            preload++;
+                        }
+                        if (service && key.equals(local + "LocalSuggestions;->begin")) {
+                            if (!m.getName().equals("onStartInput")) throw new AssertionError(m);
+                            var range = (RegisterRangeInstruction) instruction;
+                            expect("Begin argument count", range.getRegisterCount(), 3);
+                            expect("Begin arguments", range.getStartRegister(), m.getImplementation().getRegisterCount() - 3);
+                            begin++;
+                        }
                         if (type.equals("Lkl/e;")) {
                             if (key.equals(local + "Downloads;->downloadAnswer")) {
                                 if (!m.getName().equals("a")) throw new AssertionError(m);
@@ -127,6 +141,8 @@ public class Build594075400 {
             }
         }
         if (!missing.isEmpty()) throw new AssertionError("Missing Emoji 17 base entries " + missing);
+        expect("Preload hook", preload, options.contains("preload") ? 1 : 0);
+        expect("Restart hook", begin, options.contains("row") ? 1 : 0);
         expect("Emoji version methods", selectors, 1);
         expect("Emoji 17 category methods", categoryMethods, 9);
         expect("Pleading face followed by face holding back tears", facePairs, 1);
