@@ -20,6 +20,10 @@ Für Rückfragen genügen Code und Meldung, Patchversion, Buildnummer und gewäh
 | HB-KS-033 | Die Zeichenroutine hat eine abweichende Struktur. | Unveränderte APK wählen. Bei gleichem Build den Code melden. |
 | HB-KS-040 / 041 / 042 | Die Erweiterung ist nicht lesbar, der Aufruf oder die Konfiguration fehlt. | Signierte Quelle neu laden. Doppelte Quellen ausschließen. |
 | HB-KS-050 / 051 | Der Aufruf lässt sich nicht einfügen oder die Abschlussprüfung schlägt fehl. | Original-APK und Patchversion prüfen. Falls nötig das Design vorübergehend abwählen. |
+| HB-KS-061 | Der Code für die Verfügbarkeit des Menüpunkts „Theme“ weicht ab. | Build 594075400 aus dem Speicher wählen. |
+| HB-KS-062 | Der Hinweis zur Theme-Auswahl weicht ab. | Änderungen durch weitere Designpatches ausschließen und die Original-APK prüfen. |
+| HB-KS-063 | Die Fokusprüfung der Theme-Seite weicht ab. | Den Original-Build und die Patchversion prüfen. |
+| HB-KS-064 | Die Änderung für den Dunkelmodus konnte nicht bestätigt werden. | Die im Protokoll genannte Stelle zusammen mit der Patchversion melden. |
 
 ## Sprachpakete und Emoji-Schrift
 

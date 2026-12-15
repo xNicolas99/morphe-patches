@@ -1,6 +1,8 @@
-# Grenzen der Vorschau 2.11.0-dev.16
+# Grenzen der Vorschau 2.11.0-dev.17
 
 ## Kosmic Shimmer
+
+Seit dev.17 bleibt die Theme-Auswahl im Android-Dunkelmodus geöffnet. Eine andere aktive Eingabemethode, ein laufender Einrichtungsassistent, hoher Kontrast oder ein Energiesparmodus können die Auswahl weiterhin einschränken. Samsung ordnet im Dunkelmodus die normalen und einfarbigen Tasten ihren dunklen Varianten zu. Eine helle Auswahl kann deshalb wieder dunkel erscheinen. Die globale Android-Einstellung bleibt unverändert.
 
 Die Farbwerte sind für die dunkle und die einfarbig dunkle Samsung-Tastatur in Build 594075400 vorgesehen. Helle und spezielle Kontrastpaletten behalten ihre Ressourcen. Die lokale Vorschlagszeile folgt dem Android-Nachtmodus. Kosmic Shimmer färbt Tasten, Leiste und Akzente. Die dekorativen Sterne der Entwurfsvorschau sind nicht enthalten.
 

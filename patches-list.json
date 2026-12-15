@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.16",
+  "version": "2.11.0-dev.17",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -8256,7 +8256,7 @@
     },
     {
       "name": "Kosmic Shimmer",
-      "description": "Purple keys with individual press feedback in Dark and Solid dark. Select design, glow and duration. Build 594075400 only.",
+      "description": "Purple keys with individual press feedback in Dark and Solid dark. Choose themes with Android Dark mode on. Build 594075400 only.",
       "default": false,
       "category": null,
       "dependencies": [
@@ -8334,7 +8334,7 @@
         {
           "key": "kosmicDesign",
           "title": "Design",
-          "description": "Samsung-Tastatur auf Dunkel oder Einfarbig dunkel stellen.",
+          "description": "Dark Mode kann anbleiben. Unter „Theme“ die Variante „Dunkel“ oder „Ganz dunkel“ wählen.",
           "required": true,
           "type": "kotlin.Int",
           "default": 1,

@@ -1,6 +1,8 @@
 package org.ungoogled.patches.samsungkeyboard.misc
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.intOption
@@ -40,10 +42,47 @@ private inline fun <T> checked(code: String, step: String, action: () -> T): T =
     fail(code, "$step (${e.javaClass.simpleName}). $ORIGINAL")
 }
 
+private const val NIGHT = "Lml/o0;->a(Landroid/content/Context;)Z"
+private const val THEMES = "Lcom/samsung/android/honeyboard/settings/styleandlayout/theme/KeyboardThemesSettings;"
+
+// Only the three UI restrictions use the daytime path. Do not change Android's Configuration,
+// the shared night helper or Samsung's selection of the dark and solid dark palettes.
+private fun BytecodePatchContext.allowNightThemePicker() {
+    fun unlock(
+        code: String, step: String, methodKey: String, size: Int, index: Int, result: Int,
+        branch: Opcode, anchor: String,
+    ) = checked(code, step) {
+        val owner = methodKey.substringBefore("->")
+        val method = classDefByOrNull(owner)?.methods?.singleOrNull { it.key() == methodKey && !it.isStatic }
+            ?: fail(code, "$step fehlt. $ORIGINAL")
+        val ins = method.instructions()
+        if (ins.size != size || ins.count { it.call() == NIGHT } != 1 ||
+            ins[index].opcode != Opcode.INVOKE_STATIC || ins[index].call() != NIGHT ||
+            ins[index + 1].opcode != Opcode.MOVE_RESULT ||
+            (ins[index + 1] as? OneRegisterInstruction)?.registerA != result ||
+            ins[index + 2].opcode != branch || (ins[index + 2] as? OneRegisterInstruction)?.registerA != result ||
+            ins.none { it.call() == anchor })
+            fail(code, "$step weicht vom geprüften Build ab. $ORIGINAL")
+
+        // Replace the result, not the method's return. Other checks (IME, power, contrast)
+        // and the branch labels remain intact. The invoke's unused result is discarded by ART.
+        val target = mutable(method)
+        target.replaceInstruction(index + 1, "const/4 v$result, 0x0")
+        if (target.instructions()[index + 1].opcode != Opcode.CONST_4)
+            fail("064", "Änderung für $step konnte nicht bestätigt werden. $ORIGINAL")
+    }
+    unlock("061", "Verfügbarkeit der Designauswahl", "Lx60/a;->R(Landroid/content/Context;)Z",
+        33, 6, 2, Opcode.IF_NEZ, "Lml/u;->e(Landroid/content/Context;)Z")
+    unlock("062", "Hinweis zur Designauswahl", "Lx60/d;->q(Landroid/content/Context;Z)Lx60/c;",
+        52, 34, 2, Opcode.IF_EQZ, "Lsk/f;->W()Ljava/lang/String;")
+    unlock("063", "Fokus der Designseite", "$THEMES->onWindowFocusChanged(Z)V",
+        7, 1, 1, Opcode.IF_EQZ, "Lcom/samsung/android/honeyboard/settings/common/CommonSettingsActivity;->finish()V")
+}
+
 @Suppress("unused")
 val kosmicShimmerPatch = bytecodePatch(
     name = "Kosmic Shimmer",
-    description = "Purple keys with individual press feedback in Dark and Solid dark. Select design, glow and duration. Build 594075400 only.",
+    description = "Purple keys with individual press feedback in Dark and Solid dark. Choose themes with Android Dark mode on. Build 594075400 only.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
@@ -51,7 +90,7 @@ val kosmicShimmerPatch = bytecodePatch(
 
     val design = intOption(
         key = "kosmicDesign", title = "Design", default = 1, required = true,
-        description = "Samsung-Tastatur auf Dunkel oder Einfarbig dunkel stellen.",
+        description = "Dark Mode kann anbleiben. Unter „Theme“ die Variante „Dunkel“ oder „Ganz dunkel“ wählen.",
         values = mapOf("Kosmic Shimmer" to 1, "Deep Purple" to 2, "Klare Nacht" to 3),
     )
     val light = intOption(
@@ -127,6 +166,7 @@ val kosmicShimmerPatch = bytecodePatch(
                 fail("033", "Tastenzeichnung weicht vom geprüften Build ab. $ORIGINAL")
             method
         }
+        allowNightThemePicker()
         checked("040", "Erweiterung nicht lesbar") {
             val helper = mutableClassDefBy(KOSMIC)
             if (helper.methods.none { it.key() == APPLY && it.isStatic })
@@ -142,6 +182,6 @@ val kosmicShimmerPatch = bytecodePatch(
             if (method.instructions().getOrNull(40)?.call() != APPLY)
                 fail("051", "Prüfung der geänderten Tastenzeichnung fehlgeschlagen. $ORIGINAL")
         }
-        Logger.getLogger("SamsungKeyboard").info("Kosmic Shimmer: design=${design.value}, light=${light.value}, mode=${mode.value}, rim=${duration.value} ms")
+        Logger.getLogger("SamsungKeyboard").info("Kosmic Shimmer: dark-mode theme picker enabled, design=${design.value}, light=${light.value}, mode=${mode.value}, rim=${duration.value} ms")
     }
 }
