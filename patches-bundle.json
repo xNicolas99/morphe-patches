@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-15T12:02:16",
+  "description": "Optional Galaxy emoji style for the keyboard grid and previews. Import your own emoji font ZIP on build 594075400. No fonts or language packs included.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/ea0ff573a5cb21d61d578a1d14e5816c12e210b6/patches-2.11.0-dev.14.mpp",
+  "version": "2.11.0-dev.14",
+  "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
+  "page_url": "https://github.com/xNicolas99/morphe-patches/tree/honeyboard-preview"
+}
