@@ -160,6 +160,9 @@ def run(deps, bundle):
             assert f'package="{package}"' in manifest, manifest[:600]
             assert (package + ".provider.t0") in manifest
             assert ((package + ".hb.clipimages") in manifest) == (IMAGE in patches)
+            assert ("org.ungoogled.samsungkeyboard.ClipPicker" in manifest) == (IMAGE in patches)
+            assert "android.permission.READ_MEDIA_IMAGES" not in manifest
+            assert "android.permission.MANAGE_EXTERNAL_STORAGE" not in manifest
             assert ("org.ungoogled.samsungkeyboard.ClipProvider" in manifest) == (IMAGE in patches)
             if package != PKG:
                 assert (PKG + ".TestReceiver") in manifest

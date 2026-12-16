@@ -121,4 +121,37 @@ public final class ClipUiTest {
             ClipboardImages.stop(ime);
         }
     }
+
+    @Test public void screenshotConsentAndExpiry() throws Exception {
+        Uri folder = android.provider.DocumentsContract.buildTreeDocumentUri(
+                "com.android.externalstorage.documents", "primary:DCIM/Screenshots");
+        assertTrue(ClipPicker.allowed(folder));
+        assertFalse(ClipPicker.allowed(android.provider.DocumentsContract.buildTreeDocumentUri(
+                folder.getAuthority(), "primary:DCIM")));
+        assertFalse(ClipPicker.allowed(folder.buildUpon().authority("cloud.example").build()));
+        assertFalse(ClipPicker.allowed(folder.buildUpon().appendPath("subfolder").build()));
+
+        ClipStore store = new ClipStore(RuntimeEnvironment.getApplication());
+        Uri source = sample(store);
+        long now = System.currentTimeMillis();
+        assertFalse(store.saveShot(source, "image/png", now, () -> true));
+        store.prefs.edit().putString("tree", folder.toString()).putLong("shotSince", now - 10000).apply();
+        assertFalse(store.saveShot(source, "image/png", now - 20000, () -> true));
+        assertTrue(store.saveShot(source, "image/png", now - 4000, () -> true));
+        File preview = store.latest();
+        assertTrue(preview.isFile());
+        assertTrue(store.list().isEmpty());
+        assertEquals(preview, store.find(store.uri(preview)));
+        store.prefs.edit().putLong("lastShot", now - ClipScreens.RECENT).apply();
+        assertNull(store.latest());
+        assertNull(store.find(store.uri(preview)));
+        store.prefs.edit().putLong("since", now - 2000).apply();
+        assertTrue(store.saveShot(source, "image/png", now - 1000, () -> true));
+        assertFalse(preview.exists());
+        assertEquals(store.latest(), store.list().get(0));
+        assertFalse(store.saveShot(source, "image/png", now - 1000, () -> true));
+        store.prefs.edit().remove("shotSince").apply();
+        assertNull(store.latest());
+        assertEquals(1, store.list().size());
+    }
 }

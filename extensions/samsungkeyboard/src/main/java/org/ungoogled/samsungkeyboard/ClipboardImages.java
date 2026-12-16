@@ -128,6 +128,11 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         return session.shelf.tool();
     }
 
+    static boolean supported(String type) {
+        for (String format : FORMATS) if (format.equals(type)) return true;
+        return false;
+    }
+
     static boolean compatible(EditorInfo editor, String type) {
         if (editor == null) return true; // capture only, no destination
         if (editor.contentMimeTypes == null) return false;
@@ -143,7 +148,9 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             InputConnection connection = service.getCurrentInputConnection();
             if (session == null || session.owner.get() != service || connection == null || info == null
                     || !service.isInputViewShown() || !allowed(info)) return null;
-            if (session.shelf == null) session.shelf = new ClipShelf(service);
+            if (session.shelf == null) session.shelf = new ClipShelf(service, () -> {
+                if (active == session) session.refresh.accept(service);
+            });
             boolean store = session.shelf.history();
             if (!store && (info.contentMimeTypes == null || info.contentMimeTypes.length == 0)) return null;
             // Word suggestions can redraw for every keystroke. Read the clip only once per change.
@@ -159,7 +166,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                     session.retry();
                 }
             }
-            return session.current == null ? null : new Paste(service, session, info, connection);
+            return session.current == null ? session.shelf.quick() : new Paste(service, session, info, connection);
         } catch (RuntimeException ignored) {
             return null;
         }

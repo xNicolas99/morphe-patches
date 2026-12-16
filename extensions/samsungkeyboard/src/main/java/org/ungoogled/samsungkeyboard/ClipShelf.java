@@ -2,6 +2,7 @@ package org.ungoogled.samsungkeyboard;
 
 import android.app.Dialog;
 import android.content.ClipDescription;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.inputmethodservice.InputMethodService;
 import android.net.Uri;
@@ -37,14 +38,23 @@ final class ClipShelf {
     final ClipStore store;
     final Handler main = new Handler(Looper.getMainLooper());
     private Panel panel;
+    private ClipScreens screens;
+    private final Runnable refresh;
+    private File recent;
     private volatile boolean closed;
 
-    ClipShelf(InputMethodService service) {
+    ClipShelf(InputMethodService service, Runnable refresh) {
+        this.refresh = refresh;
         this.service = service;
         editor = service.getCurrentInputEditorInfo();
         connection = service.getCurrentInputConnection();
         store = new ClipStore(service);
-        ClipStore.run(store::list);
+        String folder = store.prefs.getString("tree", null);
+        if (folder != null && ClipPicker.allowed(Uri.parse(folder))) screens = new ClipScreens(this, Uri.parse(folder));
+        ClipStore.run(() -> {
+            store.list();
+            if (folder != null) changed();
+        });
     }
 
     static String text(String de, String en) {
@@ -60,6 +70,8 @@ final class ClipShelf {
 
     void close() {
         closed = true;
+        if (screens != null) screens.stop();
+        main.removeCallbacks(expire);
         if (panel != null) panel.dismiss();
     }
 
@@ -74,6 +86,48 @@ final class ClipShelf {
 
     private void update() {
         if (valid() && panel != null && panel.isShowing()) panel.render();
+    }
+
+    private final Runnable expire = this::expireShot;
+
+    private void expireShot() {
+        ClipStore.run(() -> {
+            store.list();
+            changed();
+        });
+    }
+
+    void changed() {
+        File file = store.latest();
+        main.post(() -> {
+            if (!valid()) return;
+            recent = file;
+            main.removeCallbacks(expire);
+            if (file != null) {
+                long remaining = store.prefs.getLong("lastShot", 0) + ClipScreens.RECENT - System.currentTimeMillis();
+                main.postDelayed(expire, Math.max(1, remaining));
+            }
+            update();
+            refresh.run();
+        });
+    }
+
+    View quick() {
+        File file = recent;
+        if (file == null || !compatibleShot(file)) return null;
+        ImageButton button = new ImageButton(service);
+        button.setImageResource(android.R.drawable.ic_menu_camera);
+        button.setContentDescription(text("Screenshot einfügen", "Paste screenshot"));
+        button.setFilterTouchesWhenObscured(true);
+        button.setOnClickListener(v -> {
+            if (v.isShown() && file.equals(recent) && compatibleShot(file)) paste(file);
+        });
+        return button;
+    }
+
+    private boolean compatibleShot(File file) {
+        return store.shotSince() > 0 && ClipboardImages.compatible(editor, ClipStore.mime(file))
+                && System.currentTimeMillis() - store.prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
     }
 
     View tool() {
@@ -184,6 +238,25 @@ final class ClipShelf {
             }
         }
 
+        void screenshots() {
+            if (store.shotSince() > 0) {
+                if (screens != null) screens.stop();
+                screens = null;
+                recent = null;
+                main.removeCallbacks(expire);
+                ClipPicker.disable(store);
+                refresh.run();
+                render();
+            } else {
+                try {
+                    service.startActivity(new Intent(service, ClipPicker.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    dismiss();
+                } catch (RuntimeException unavailable) {
+                    Toast.makeText(service, text("Ordnerauswahl nicht verfügbar.", "Folder picker unavailable."), Toast.LENGTH_LONG).show();
+                }
+            }
+        }
+
         void render() {
             int id = ++renderId;
             body.removeAllViews();
@@ -203,23 +276,29 @@ final class ClipShelf {
                         "Tap again to turn off and delete all images."));
                 label(text("Speichert neue kopierte Bilder nur lokal. Max. 12 MiB je Bild und 48 MiB insgesamt. Angeheftete Bilder bleiben bis zum Löschen.",
                         "Stores new copied images locally. Up to 12 MiB each and 48 MiB total. Pinned images stay until deleted."));
+                button(body, text("Screenshots automatisch erkennen", "Detect screenshots automatically")
+                        + (store.shotSince() > 0 ? text(" · An", " · On") : text(" · Aus", " · Off")), this::screenshots);
+                label(text("Wähle nur den lokalen Ordner Screenshots. Die Tastatur bietet das neueste Bild fünf Minuten lang an. Mit Verlauf wird es dort gespeichert.",
+                        "Select the local Screenshots folder only. The newest image is offered for five minutes. With history on, it is saved there."));
                 label(text("Höchstzahl inkl. angehefteter Bilder", "Maximum including pins"));
                 choices("count", store.limit(), new int[]{5, 10, 20}, new String[]{"5", "10", "20"});
                 label(text("Automatisch löschen beim nächsten Aufruf nach", "Delete on next use after"));
                 choices("hours", store.hours(), new int[]{1, 24, 168}, new String[]{"1 h", "24 h", text("7 Tage", "7 days")});
-            } else if (!history()) {
+            } else if (!history() && recent == null) {
                 label(text("Der Bildverlauf ist aus. Du kannst ihn in den Einstellungen aktivieren.",
                         "Image history is off. Enable it in Settings."));
             } else {
                 ClipStore.run(() -> {
                     List<File> files = store.list();
+                    File shot = store.latest();
+                    if (shot != null && !files.contains(shot)) files.add(0, shot);
                     List<Bitmap> thumbs = new ArrayList<>();
                     for (File file : files) {
                         if (closed) return;
                         thumbs.add(ClipStore.thumbnail(file, ClipStore.mime(file)));
                     }
                     main.post(() -> {
-                        if (id != renderId || panel != this || !isShowing() || !valid() || !history()) return;
+                        if (id != renderId || panel != this || !isShowing() || !valid()) return;
                         if (files.isEmpty()) label(text("Noch keine Bilder.", "No images yet."));
                         for (int i = 0; i < files.size(); i++) entry(files.get(i), thumbs.get(i));
                     });
@@ -238,10 +317,10 @@ final class ClipShelf {
             image.setEnabled(thumb != null && ClipboardImages.compatible(editor, ClipStore.mime(file)));
             image.setOnClickListener(v -> { if (panel == this && isShowing()) paste(file); });
             row.addView(image, dp(72), dp(72));
-            button(row, store.pinned(file) ? text("Lösen", "Unpin") : text("Anheften", "Pin"), () ->
+            if (!file.getName().startsWith("s")) button(row, store.pinned(file) ? text("Lösen", "Unpin") : text("Anheften", "Pin"), () ->
                     ClipStore.run(() -> { store.pin(file); main.post(ClipShelf.this::update); }));
             button(row, text("Löschen", "Delete"), () ->
-                    ClipStore.run(() -> { store.remove(file); main.post(ClipShelf.this::update); }));
+                    ClipStore.run(() -> { store.remove(file); changed(); }));
         }
     }
 }

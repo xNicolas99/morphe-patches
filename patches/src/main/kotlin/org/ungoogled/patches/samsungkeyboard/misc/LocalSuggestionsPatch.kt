@@ -223,6 +223,12 @@ val imageClipPatch = bytecodePatch(
                 val root = manifest.documentElement
                 val app = root.getElementsByTagName("application").item(0)
                     ?: throw PatchException("[HB-CL-001] Missing keyboard application")
+                app.appendChild(manifest.createElement("activity").apply {
+                    setAttribute("android:name", "org.ungoogled.samsungkeyboard.ClipPicker")
+                    setAttribute("android:exported", "false")
+                    setAttribute("android:excludeFromRecents", "true")
+                    setAttribute("android:theme", "@android:style/Theme.Translucent.NoTitleBar")
+                })
                 app.appendChild(manifest.createElement("provider").apply {
                     setAttribute("android:name", "org.ungoogled.samsungkeyboard.ClipProvider")
                     setAttribute("android:authorities", root.getAttribute("package") + ".hb.clipimages")

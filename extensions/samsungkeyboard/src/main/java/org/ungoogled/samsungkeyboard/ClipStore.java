@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 final class ClipStore {
     private static final long FILE_LIMIT = 12L << 20;
     private static final long TOTAL_LIMIT = 48L << 20;
-    private static final Pattern NAME = Pattern.compile("[0-9]{13}-[a-f0-9-]{36}\\.(png|jpeg|webp|gif|heif|heic|avif|bmp)");
+    private static final Pattern NAME = Pattern.compile("s?[0-9]{13}-[a-f0-9-]{36}\\.(png|jpeg|webp|gif|heif|heic|avif|bmp)");
     private static final ThreadPoolExecutor IO = new ThreadPoolExecutor(0, 1, 15, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(24));
     final Context app;
@@ -43,6 +43,16 @@ final class ClipStore {
     }
 
     long since() { return prefs.getLong("since", 0); }
+    long shotSince() { return prefs.getLong("shotSince", 0); }
+
+    File latest() {
+        String name = prefs.getString("latest", "");
+        if (!NAME.matcher(name).matches() || shotSince() == 0
+                || System.currentTimeMillis() - prefs.getLong("lastShot", 0) >= ClipScreens.RECENT) return null;
+        File file = new File(directory(), name);
+        return file.isFile() && live(file) ? file : null;
+    }
+
     int limit() { return prefs.getInt("count", 10); }
     int hours() { return prefs.getInt("hours", 24); }
     boolean pinned(File file) { return prefs.getBoolean(file.getName(), false); }
@@ -69,6 +79,10 @@ final class ClipStore {
     }
 
     private boolean live(File file) {
+        if (file.getName().startsWith("s")) {
+            return shotSince() > 0 && file.getName().equals(prefs.getString("latest", ""))
+                    && System.currentTimeMillis() - prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
+        }
         long time = Long.parseLong(file.getName().substring(0, 13));
         long since = since();
         return since > 0 && time >= since && (pinned(file) || System.currentTimeMillis() - time < hours() * 3600000L);
@@ -98,8 +112,8 @@ final class ClipStore {
             if ("incoming.tmp".equals(file.getName())) {
                 file.delete();
             } else if (NAME.matcher(file.getName()).matches()) {
-                if (live(file)) files.add(file);
-                else remove(file);
+                if (!live(file)) remove(file);
+                else if (!file.getName().startsWith("s")) files.add(file);
             }
         }
         files.sort((a, b) -> b.getName().compareTo(a.getName()));
@@ -127,10 +141,21 @@ final class ClipStore {
     }
 
     boolean save(Uri source, String type, long time, BooleanSupplier valid) throws IOException {
-        if (since() == 0 || time < since() || time <= prefs.getLong("last", 0) || !valid.getAsBoolean()) return false;
+        return save(source, type, time, valid, false);
+    }
+
+    boolean saveShot(Uri source, String type, long time, BooleanSupplier valid) throws IOException {
+        return save(source, type, time, valid, true);
+    }
+
+    private boolean save(Uri source, String type, long time, BooleanSupplier valid, boolean shot) throws IOException {
+        long consent = shot ? shotSince() : since();
+        boolean preview = shot && (since() == 0 || time < since());
+        String key = shot ? "lastShot" : "last";
+        if (consent == 0 || time < consent || time <= prefs.getLong(key, 0) || !valid.getAsBoolean()) return false;
         File root = directory();
         if (!root.isDirectory() && !root.mkdirs()) throw new IOException();
-        File file = new File(root, time + "-" + UUID.randomUUID() + "." + type.substring(6));
+        File file = new File(root, (preview ? "s" : "") + time + "-" + UUID.randomUUID() + "." + type.substring(6));
         if (!NAME.matcher(file.getName()).matches()) throw new IOException();
         List<File> files = list();
         File stage = new File(root, "incoming.tmp");
@@ -147,9 +172,13 @@ final class ClipStore {
                 }
             }
             if (thumbnail(stage, type) == null) throw new IOException();
-            if (!valid.getAsBoolean() || since() == 0 || time < since()) return false;
-            if (!trim(files, 1, stage.length()) || !stage.renameTo(file)) throw new IOException();
-            prefs.edit().putLong("last", time).apply();
+            if (!valid.getAsBoolean() || (shot ? shotSince() : since()) != consent
+                    || !preview && (since() == 0 || time < since())) return false;
+            if ((!preview && !trim(files, 1, stage.length())) || !stage.renameTo(file)) throw new IOException();
+            SharedPreferences.Editor edit = prefs.edit().putLong(key, time);
+            if (shot) edit.putString("latest", file.getName());
+            edit.apply();
+            if (preview) list();
             return true;
         } finally {
             if (stage.exists()) stage.delete();
