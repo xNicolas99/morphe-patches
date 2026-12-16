@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.ungoogled.honeyboardexport" android:versionCode="3" android:versionName="1.2">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+    <queries>
+        <package android:name="com.samsung.android.honeyboard" />
+        <package android:name="com.sec.android.lm.swiftkey.de" />
+        <package android:name="com.sec.android.lm.swiftkey.de_tf" />
+    </queries>
+    <application android:allowBackup="false" android:label="Deutsch für Honeyboard"
+        android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+        <activity android:name=".ExportActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
