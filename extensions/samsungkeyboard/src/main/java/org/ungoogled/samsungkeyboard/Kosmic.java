@@ -88,7 +88,12 @@ public final class Kosmic {
                 outlined.put(shape, Boolean.TRUE);
             }
             if (down && key.isAttachedToWindow() && key.getWidth() > 0 && key.getHeight() > 0
-                    && ValueAnimator.areAnimatorsEnabled() && KosmicScene.allowPulse(key)) pulse(key, shape, density, palette, glow);
+                    && ValueAnimator.areAnimatorsEnabled() && KosmicScene.allowPulse(key)) {
+                // A reused background can still have the previous key's bounds until View.draw().
+                // Size the parent first so the halo also respects Samsung's inset fill.
+                layers.setBounds(0, 0, key.getWidth(), key.getHeight());
+                pulse(key, shape, density, palette, glow);
+            }
         } catch (RuntimeException | LinkageError ignored) {
             // OEM drawable or animation not available. The static pressed colors still work.
         }

@@ -37,6 +37,9 @@ stubs = {
         public class LayerDrawable extends Drawable {
             Drawable[] items;
             public LayerDrawable(Drawable... items) { this.items=items; }
+            public void setBounds(int left,int top,int right,int bottom) {
+                assert left==0 && top==0 && right==40 && bottom==60;
+            }
             public int getNumberOfLayers() { return items.length; }
             public Drawable getDrawable(int i) { return items[i]; }
         }""",

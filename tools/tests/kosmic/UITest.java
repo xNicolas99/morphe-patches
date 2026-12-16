@@ -1,5 +1,9 @@
 package org.ungoogled.samsungkeyboard;
 import android.content.Context;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.widget.*;
 import android.view.*;
 import android.app.*;
@@ -30,6 +34,39 @@ public class UITest {
     }
     private static void tap(View v,String name){
         View b=find(v,name);assertNotNull(name,b);assertTrue(b.performClick());
+    }
+    @Test public void glowFollowsReusedKeyBackground() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout board = new FrameLayout(activity);
+        activity.setContentView(board);
+        waitFor(100);
+        for (int effect : new int[]{KosmicPalette.FILL, KosmicPalette.EDGE}) {
+            KosmicPalette palette = new KosmicPalette(KosmicPalette.encode(1, 1, effect, 140));
+            for (int width : new int[]{244, 52}) {
+                for (boolean inset : new boolean[]{false, true}) {
+                    FrameLayout key = new FrameLayout(activity);
+                    board.addView(key, new FrameLayout.LayoutParams(width, 52));
+                    key.layout(0, 0, width, 52);
+                    GradientDrawable fill = new GradientDrawable();
+                    fill.setCornerRadius(6);
+                    fill.setColor(palette.functionDown);
+                    LayerDrawable layers = new LayerDrawable(inset
+                            ? new Drawable[]{new GradientDrawable(), fill} : new Drawable[]{fill});
+                    if (inset) layers.setLayerInset(1, 2, 1, 3, 1);
+                    // Binding precedes View.draw(), so the drawable still has the previous key's size.
+                    layers.setBounds(0, 0, width == 244 ? 52 : 244, 52);
+                    key.setBackground(layers);
+                    Kosmic.paint(key, layers, palette);
+                    Object overlay = org.robolectric.util.ReflectionHelpers.getField(key.getOverlay(), "mOverlayViewGroup");
+                    java.util.List<Drawable> drawables = org.robolectric.util.ReflectionHelpers.getField(overlay, "mDrawables");
+                    assertNotNull("Missing glow for width=" + width + ", inset=" + inset + ", effect=" + effect, drawables);
+                    assertEquals(1, drawables.size());
+                    Rect expected = inset ? new Rect(2, 1, width - 3, 51) : new Rect(0, 0, width, 52);
+                    assertEquals(expected, drawables.get(0).getBounds());
+                    board.removeView(key);
+                }
+            }
+        }
     }
     @Test public void realResources() throws Exception {
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
