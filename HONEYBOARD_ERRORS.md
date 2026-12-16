@@ -6,7 +6,7 @@ Für Rückfragen genügen Code und Meldung, Patchversion, Buildnummer und gewäh
 
 ## Paste clipboard images
 
-Beim Patchen erscheint der Code im Morphe-Protokoll. Zur Laufzeit findest du ihn über **Zwischenablage → Uhrsymbol → Einstellungen → Lokale Diagnose**. Die Meldungen gelten für das aktuelle Eingabefeld und enthalten keine Bildinhalte.
+Beim Patchen erscheint der Code im Morphe-Protokoll. Ab dev.22 in der Tastatur die Überschrift **Zwischenablage** gedrückt halten und zu **Lokale Diagnose** gehen. Die Meldungen gelten für das aktuelle Eingabefeld und enthalten keine Bildinhalte. Samsung übernimmt Bildeinträge asynchron. Die Diagnose kann die tatsächliche Anzeige im Samsung-Raster nicht bestätigen.
 
 | Code | Was wurde erkannt? | Was hilft? |
 |---|---|---|
@@ -18,8 +18,8 @@ Beim Patchen erscheint der Code im Morphe-Protokoll. Zur Laufzeit findest du ihn
 | HB-CL-107 | Bild oder Eingabefeld hat gewechselt. | Auswahl im gewünschten Chat wiederholen. |
 | HB-CL-109 / 203 | Bild ist bereit oder wurde lokal gespeichert. | Auf Bildsymbol oder Vorschau tippen. |
 | HB-CL-201 / 202 | Speichern fehlgeschlagen oder Verlauf voll. | Leserecht, Größe, freien Platz und angeheftete Bilder prüfen. |
-| HB-CL-301 / 302 | Ordnerzugriff fehlt oder die Aufnahme ist noch nicht lesbar. | Speichervorgang abwarten, bei Bedarf Screenshot-Erkennung aus- und wieder einschalten. |
-| HB-CL-303 | Ordner wurde geprüft. | Bei Bedarf eine neue Aufnahme nach der Freigabe erstellen. |
+| HB-CL-301 / 302 | Die Bildquelle fehlt oder die Aufnahme ist noch nicht lesbar. | Speichervorgang abwarten. Bei vorhandener Ordnerfreigabe deren Gültigkeit prüfen, sonst den Fotozugriff. |
+| HB-CL-303 | Die Quelle wurde geprüft. | Bei Bedarf einen neuen Test-Screenshot in einem unterstützten Ordner erstellen. |
 | HB-CL-401 | Tastaturfenster nicht verfügbar. | Tastatur erneut öffnen. |
 
 ## Kosmic Shimmer

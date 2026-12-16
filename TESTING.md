@@ -1,8 +1,16 @@
-# Tests der Vorschau 2.11.0-dev.21
+# Tests der Vorschau 2.11.0-dev.22
 
 Stand 16. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
 
-## Bilder in der Samsung-Leiste in dev.21
+## Native Zwischenablage in dev.22
+
+Das bisherige Profil mit 14 Patches ließ sich mit der signierten MPP auf Samsung Keyboard 5.9.40.75, Build 594075400, anwenden. Die angeforderten Android-Berechtigungen sind identisch zu dev.21. Die umbenannte APK enthält den Samsung-Provider unter der neuen Paket-ID. Die APK blieb unsigniert. Alle 44 Robolectric-Tests auf API 33 und 35 bestanden, davon 22 für die Zwischenablage. Als Vergleich bestanden vor der Änderung 40 Tests. Neun synthetische APK-Profile bestanden die Prüfung.
+
+[ClipUiTest](tools/tests/clipboard/ClipUiTest.java) nutzt nachgebildete Ansichten sowie lokale Testanbieter für MediaStore und den Samsung-Verlauf. Die Tests prüfen unter anderem wiederholte Wechsel zwischen Tastatur und Raster, leeren und befüllten Verlauf, Rückbau der Abstände und Listener, doppelte Einträge, das Abschalten der Erkennung sowie alte, gelöschte oder unvollständige Aufnahmen. Der Samsung-Testanbieter gibt wie der untersuchte Build nach Annahme eines Auftrags `null` zurück. Die Anzeige im echten Samsung-Raster und die Übergabe an eine Chat-App auf HyperOS sind offen.
+
+[Der Katalogtest](tools/tests/catalog.py) prüft in der gebauten Erweiterung den neuen Übergabepfad sowie Reste beider alten Bedienelemente auf Deutsch und Englisch. Die Dokumentationsprüfung meldet veraltete Anweisungen, Katalogdaten und automatisch ermittelte Projektdaten. Bei Bedarf `python3 -B .github/scripts/generate_patches_readme.py xNicolas99/morphe-patches main` ausführen. `--check` prüft nur.
+
+## Bilder in der Samsung-Leiste in dev.21 (historisch)
 
 Die signierte MPP ließ sich mit denselben 14 Patches auf Build 594075400 anwenden. Die APK fordert dieselben Android-Berechtigungen wie dev.20. Der Test für **Paste clipboard images** ohne lokale Wortergänzung prüft, dass beim Starten, Kopieren und Tippen die Android-Inset-Werte unverändert bleiben und keine eigene Zeile entsteht.
 
@@ -251,11 +259,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797435222
+export SOURCE_DATE_EPOCH=1797438693
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.21.mpp build/check2/patches-2.11.0-dev.21.mpp
+cmp build/portable/patches-2.11.0-dev.22.mpp build/check2/patches-2.11.0-dev.22.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -279,7 +287,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP von dev.21 umfasst 13.901.519 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.21 hat 13.901.663 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP von dev.22 umfasst 13.902.938 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.22 hat 13.903.082 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 926 Objekten und 839 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -304,6 +312,8 @@ c5a0f6d46a8e06cf30508497041a1c621e7f6060c6b45339a4268d02a8866ec1  patches-2.11.0
 5e3288d0f0800a7f0d2e8e60734779486315ad2b7976db2fb7a9e1774ac8406b  patches-2.11.0-dev.20.mpp (signiert)
 7df7489b2347b4bcec482876f17219554966317d8e483814fa9797fd4032db73  patches-2.11.0-dev.21.mpp (vor der Signatur)
 b4753c04be0bd9f3f0e8d588294a1c7ebd73cbfd46999448a85522cbe1dbf313  patches-2.11.0-dev.21.mpp (signiert)
+7af88c5aad85faebd830aa77183a403f3272cabe7ab5550feb95b9c9b7ab0372  patches-2.11.0-dev.22.mpp (vor der Signatur)
+decf370a4dc5a461103f0beef071693c59afcacc4e4e6deda3885258eaee932b  patches-2.11.0-dev.22.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
@@ -348,9 +358,9 @@ Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein R
 - **Sprache und Korrektur.** Nach „Ich gehe heute “ und „thank you “ auf „Abend“ und „very“ prüfen. Im normalen Feld „HAllo“ und „Tastaur“ erst ohne, dann mit `Local autocorrect` schreiben. Mit aktiviertem Patch kurz vor der Leertaste warten. „Hallo “ und „Tastatur “ sowie die Wiederherstellung des Originals über ↶ kontrollieren. Bei einer Auswahl, einem eingefügten Satz oder einem Cursorwechsel darf keine alte Änderung übernommen werden. Auto-Ersetzen von Samsung für diesen Vergleich ausschalten.
 - **Persönliche Wörter.** Ein erfundenes einzelnes Wort mit + speichern. Nach Neustart Ergänzung aus dem Präfix prüfen. Mit − wieder löschen. Ohne explizite Auswahl darf das neue Wort nicht in der persönlichen Liste stehen. Bei gleichzeitiger Auswahl von Always incognito und persönlichem Wörterbuch wird ein Patchfehler erwartet.
 - **Tastaturmikrofon.** Ohne Textauswahl über das neue Symbol in der Zusatzleiste testen. Bei verweigerter Freigabe den Weg zu den Systemeinstellungen prüfen. Vor der Sprachwahl darf keine Aufnahme erfolgen. Nach Bestätigung muss der Text im ursprünglichen Feld erscheinen. Verbindungswechsel, Fokusverlust und Timeout prüfen. Der Originalknopf bleibt unabhängig.
-- **Bilder.** Mit `Paste clipboard images` ein einzelnes zum Lesen freigegebenes PNG kopieren und über das Bildsymbol einfügen. Ohne Leserecht, bei Clipwechsel während des Einfügens, abgelaufenem Clip und in reinen Textfeldern muss die Übernahme ausbleiben. Uhrsymbol auch bei deaktivierten Wortvorschlägen prüfen. In Passwortfeldern dürfen keine Bildaktionen erscheinen.
-- **Bildverlauf.** Über Uhrsymbol → Einstellungen aktivieren. Neue Testbilder kopieren, Verlauf erneut öffnen, Vorschau antippen und Empfänger prüfen. Ein Bild anheften und fünf weitere mit Limit 5 kopieren. Das angeheftete Bild bleibt. Nach zweifach bestätigtem Ausschalten muss der Verlauf leer sein.
-- **Screenshots.** Ohne Verlauf den lokalen Screenshot-Ordner wählen. Ein neues, unkritisches Bildschirmfoto ohne Kopieren erstellen, Chat öffnen, Kamerasymbol antippen. Keine automatische Übernahme. Nach fünf Minuten darf die Vorschau nicht mehr abrufbar sein. Mit Verlauf wiederholen, dann Ordnerzugriff deaktivieren und neue Aufnahmen ausschließen. Bei verweigertem Zugriff die lokale Diagnose prüfen.
+- **Bilder.** Mit `Paste clipboard images` ein einzelnes zum Lesen freigegebenes PNG kopieren und über das Bildsymbol einfügen. Ohne Leserecht, bei Clipwechsel während des Einfügens, abgelaufenem Clip und in reinen Textfeldern muss die Übernahme ausbleiben. Im leeren und gefüllten Raster genau einen neuen Eintrag prüfen. Auch ohne aktive Wortvorschläge dürfen keine zusätzlichen Schaltflächen, Zeilen oder Abstände entstehen. In Passwortfeldern dürfen keine Bildaktionen erscheinen.
+- **Bildverlauf.** Die Überschrift **Zwischenablage** gedrückt halten und das Zusatzarchiv aktivieren. Neue Testbilder kopieren, Verlauf erneut öffnen, Vorschau antippen und Empfänger prüfen. Ein Bild anheften und fünf weitere mit Limit 5 kopieren. Das angeheftete Bild bleibt. Nach zweifach bestätigtem Ausschalten muss der Verlauf leer sein.
+- **Screenshots.** Update mit vorhandenem Fotozugriff installieren. Ohne weitere Einrichtung einen neuen Test-Screenshot aufnehmen und in ein Chatfeld wechseln. Die Vorschau muss innerhalb der Leiste erscheinen und der Verlauf einen Bildeintrag enthalten. Erst Antippen darf einfügen. Nach fünf Minuten muss die Schnellvorschau verschwinden. Samsung-Eintrag unabhängig löschen. Mit verweigertem Fotozugriff, optionaler Ordnerfreigabe und expliziter Abschaltung wiederholen. Keine alte Vorschau nach dem Wechsel in ein Passwortfeld.
 
 ### Protokoll pro Versuch
 

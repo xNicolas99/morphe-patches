@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-16T16:01:53",
-  "description": "Nicolas Patches covers 281 patches for 89 Android packages. Samsung Keyboard shows image previews in the existing toolbar and clipboard. Allow the Screenshots folder once for new captures.",
-  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/c3f780ac03172dd3a7dcd4bab5d354ec1d9b424d/patches-2.11.0-dev.21.mpp",
-  "version": "2.11.0-dev.21",
+  "created_at": "2026-12-16T16:31:33",
+  "description": "Nicolas Patches covers 281 patches for 89 Android packages. Samsung Keyboard sends images to the native clipboard grid and detects new screenshots with existing photo access.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/82f785847dbbc3f70e222e3925146ee727ed25be/patches-2.11.0-dev.22.mpp",
+  "version": "2.11.0-dev.22",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
   "page_url": "https://github.com/xNicolas99/morphe-patches/tree/main"
 }

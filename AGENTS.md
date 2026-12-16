@@ -5,7 +5,7 @@ Gilt für dieses Repository. Die Sammlung erweitert Android-Apps über Morphe. D
 ## Projektstand
 
 <!-- PROJECT_STATE_START -->
-- `2.11.0-dev.21` · 281 Patches für 89 Android-Pakete und 83 Erweiterungsmodule.
+- `2.11.0-dev.22` · 281 Patches für 89 Android-Pakete und 83 Erweiterungsmodule.
 - CI mit Java 21, Gradle 9.9.4 und Morphe Patcher 2.0.0.
 - Workflows in `.github/workflows/` · open_pull_request.yml, release.yml
 - Testbereiche in `tools/tests/` · clamp, clipboard, completion, emoji, galaxytransfer, kosmic, languages, manager, png, preload, samsung, sboard, voice, weather

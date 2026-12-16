@@ -80,6 +80,18 @@ with ZipFile(generated / name) as archive:
     assert b"Website: https://github.com/xNicolas99/morphe-patches" in archive.read("META-INF/MANIFEST.MF")
     for module in (ROOT / "extensions").glob("*/build.gradle.kts"):
         assert f"extensions/{module.parent.name}.mpe" in archive.namelist()
+    # Check what Manager actually installs. A stale cached extension can pass source-only tests.
+    dex = archive.read("extensions/samsungkeyboard.mpe")
+    for marker in (b"Lorg/ungoogled/samsungkeyboard/ClipBridge;", b"RichcontentProvider/clipboard",
+                   b"clip_uri", b"android.permission.READ_MEDIA_IMAGES"):
+        assert marker in dex, f"Native image clipboard missing from the built keyboard: {marker!r}"
+    for label in (b"Screenshots zulassen", b"Allow screenshots",
+                  b"Bildverlauf und Einstellungen", b"Image history and settings"):
+        assert label not in dex, f"Obsolete clipboard control shipped in the keyboard: {label!r}"
+    for guide in ("README.md", "HONEYBOARD_ERRORS.md", "PATCH_COMPATIBILITY.md", "TESTING.md"):
+        contents = (ROOT / guide).read_text(encoding="utf-8")
+        for action in ("Screenshots zulassen", "Uhrsymbol → Einstellungen"):
+            assert action not in contents, f"Obsolete clipboard instruction in {guide}: {action}"
     scenes = list((ROOT / "patches/src/main/resources/samsungkeyboard/kosmic").glob("*.webp"))
     assert len(scenes) == 19
     for path in scenes:

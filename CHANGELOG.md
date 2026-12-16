@@ -1,5 +1,11 @@
 # Nicolas Patches
 
+## 2.11.0-dev.22 (16. Dezember 2026)
+
+- **Paste clipboard images** übergibt Bilder an Samsungs Zwischenablage. Die zusätzliche Uhr und die Ordner-Schaltfläche entfallen. Die neueste Vorschau bleibt innerhalb der Samsung-Leiste.
+- Bei bestehendem Fotozugriff werden frische Screenshots automatisch berücksichtigt. Zum Anpassen die Überschrift **Zwischenablage** gedrückt halten. Der Samsung-Verlauf kann Bilder länger als die fünfminütige Vorschau speichern.
+- Die App-Übersicht im README und der Projektstand in `AGENTS.md` werden gemeinsam mit dem Katalog aktualisiert und in der CI geprüft.
+
 ## 2.11.0-dev.21 (16. Dezember 2026)
 
 - **Paste clipboard images** zeigt das aktuelle Bild in der bestehenden Samsung-Leiste. Die zusätzliche Uhrzeile entfällt. In Samsungs Zwischenablage erscheinen die Bilder zusammen mit den Texten, auch bei leerem Textverlauf.
