@@ -37,6 +37,7 @@ public final class ImageChecks {
         clipboard.set(image);
         assert ClipboardImages.create(ime) == null;
         assert clipboard.reads == 0;
+        assert ClipShelf.instance.status == ClipStatus.SENSITIVE;
         image.description.sensitive = false;
         for (String invalid : new String[]{null, "content:///x", "file:///x", "content://10@photos/x", "https://x/y"}) {
             clipboard.set(new ClipData("image/png", invalid));
@@ -53,6 +54,7 @@ public final class ImageChecks {
         ime.granted = false;
         clipboard.set(image);
         assert ClipboardImages.create(ime) == null;
+        assert ClipShelf.instance.status == ClipStatus.GRANT;
         Runnable staleRetry = android.os.Handler.main.timeout;
         ime.granted = true;
         staleRetry.run();
@@ -122,6 +124,7 @@ public final class ImageChecks {
         next.performClick();
         next.handler.complete();
         assert field.writes == 2 && Toast.errors == errors + 1;
+        assert ClipShelf.instance.status == ClipStatus.REJECTED;
         field.accept = true;
         next.performClick();
         ClipboardImages.stop(ime);
@@ -140,6 +143,18 @@ public final class ImageChecks {
         assert ClipboardImages.create(ime) == null;
         android.os.Handler.main.complete();
         assert ClipboardImages.create(ime) == null;
+        assert ClipShelf.instance.status == ClipStatus.TYPE;
+        ime.resolver.type = null;
+        clipboard.set(new ClipData("text/uri-list", URI));
+        for (int attempt = 0; attempt < 3; attempt++) {
+            assert ClipboardImages.create(ime) == null;
+            android.os.Handler.main.complete();
+            assert ClipShelf.instance.status == ClipStatus.BUSY;
+            android.os.Handler.main.timeout.run();
+        }
+        int readsAfterRetries = clipboard.reads;
+        assert ClipboardImages.create(ime) == null;
+        assert readsAfterRetries == clipboard.reads;
         ime.resolver.type = "image/png";
         clipboard.set(new ClipData("text/uri-list", URI));
         assert ClipboardImages.create(ime) == null;

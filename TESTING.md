@@ -2,6 +2,12 @@
 
 Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signaturen von vier Testprofilen wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
 
+## Bildverlauf und Screenshot-Erkennung
+
+[ImageChecks](tools/tests/clipboard/ImageChecks.java) prüft in `tools/check.sh` unter anderem die Erkennung allgemeiner URIs, zwei begrenzte Wiederholungen, gesperrte Eingabefelder und den Wechsel der Vorschlagsleiste während eines Fingertipps. Die APK-Tests vergleichen die Manifest-Einträge mit und ohne Bildpatch und mit umbenanntem Paket.
+
+[ClipUiTest](tools/tests/clipboard/ClipUiTest.java) läuft über `tools/tests/kosmic/run-ui.sh` auf API 33 und 35. Künstliche Bilder und ein lokaler Testanbieter prüfen Menü, Speicherdauer, Anheften, Löschen, die Aufnahme eines kopierten Bildes in einem reinen Textfeld und die Auswahl der jüngsten passenden Aufnahme. Der Test für den Zwischenablagenwechsel setzt den in Robolectric als Geräte-Laufzeit gelieferten Zeitstempel entsprechend [Androids ClipboardService](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/services/core/java/com/android/server/clipboard/ClipboardService.java#L1039) auf die Systemzeit. Der echte Android-Ordnerdialog, HyperOS und die Übernahme durch eine externe Chat-App bleiben Gerätetests.
+
 ## Animation und Akku in dev.19
 
 [EnergyChecks](tools/tests/kosmic/EnergyChecks.java) prüft beide Reihenfolgen mit synthetischen Zählerwerten, ungültige Samples, Streuung und Profilwechsel. Die Farbprüfung kontrolliert die Lesbarkeit der primären Schrift auf dem RGB-Druckzustand. Die MPP enthält 19 eigene WebP-Grafiken. Nur eine mit Kosmic Shimmer gepatchte Tastatur erhält diese Dateien.
@@ -324,7 +330,9 @@ Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein R
 - **Sprache und Korrektur.** Nach „Ich gehe heute “ und „thank you “ auf „Abend“ und „very“ prüfen. Im normalen Feld „HAllo“ und „Tastaur“ erst ohne, dann mit `Local autocorrect` schreiben. Mit aktiviertem Patch kurz vor der Leertaste warten. „Hallo “ und „Tastatur “ sowie die Wiederherstellung des Originals über ↶ kontrollieren. Bei einer Auswahl, einem eingefügten Satz oder einem Cursorwechsel darf keine alte Änderung übernommen werden. Auto-Ersetzen von Samsung für diesen Vergleich ausschalten.
 - **Persönliche Wörter.** Ein erfundenes einzelnes Wort mit + speichern. Nach Neustart Ergänzung aus dem Präfix prüfen. Mit − wieder löschen. Ohne explizite Auswahl darf das neue Wort nicht in der persönlichen Liste stehen. Bei gleichzeitiger Auswahl von Always incognito und persönlichem Wörterbuch wird ein Patchfehler erwartet.
 - **Tastaturmikrofon.** Ohne Textauswahl über das neue Symbol in der Zusatzleiste testen. Bei verweigerter Freigabe den Weg zu den Systemeinstellungen prüfen. Vor der Sprachwahl darf keine Aufnahme erfolgen. Nach Bestätigung muss der Text im ursprünglichen Feld erscheinen. Verbindungswechsel, Fokusverlust und Timeout prüfen. Der Originalknopf bleibt unabhängig.
-- **Bilder.** In einem kompatiblen Editor mit `Paste clipboard images` ein einzelnes zum Lesen freigegebenes PNG kopieren, auf das Bildsymbol tippen und Inhalt prüfen. Nach Widerruf, Clipwechsel, automatischer Löschung und in reinen Textfeldern muss die Übernahme ausbleiben. Screenshots jeweils mit und ohne Kopieren vergleichen.
+- **Bilder.** Mit `Paste clipboard images` ein einzelnes zum Lesen freigegebenes PNG kopieren und über das Bildsymbol einfügen. Ohne Leserecht, bei Clipwechsel während des Einfügens, abgelaufenem Clip und in reinen Textfeldern muss die Übernahme ausbleiben. Uhrsymbol auch bei deaktivierten Wortvorschlägen prüfen. In Passwortfeldern dürfen keine Bildaktionen erscheinen.
+- **Bildverlauf.** Über Uhrsymbol → Einstellungen aktivieren. Neue Testbilder kopieren, Verlauf erneut öffnen, Vorschau antippen und Empfänger prüfen. Ein Bild anheften und fünf weitere mit Limit 5 kopieren. Das angeheftete Bild bleibt. Nach zweifach bestätigtem Ausschalten muss der Verlauf leer sein.
+- **Screenshots.** Ohne Verlauf den lokalen Screenshot-Ordner wählen. Ein neues, unkritisches Bildschirmfoto ohne Kopieren erstellen, Chat öffnen, Kamerasymbol antippen. Keine automatische Übernahme. Nach fünf Minuten darf die Vorschau nicht mehr abrufbar sein. Mit Verlauf wiederholen, dann Ordnerzugriff deaktivieren und neue Aufnahmen ausschließen. Bei verweigertem Zugriff die lokale Diagnose prüfen.
 
 ### Protokoll pro Versuch
 

@@ -59,7 +59,13 @@ final class ClipScreens {
             boolean changed = false;
             try {
                 if (!stopped) changed = newest();
+                shelf.scanStatus = ClipStatus.SCANNED;
+            } catch (ClipStore.Full full) {
+                shelf.scanStatus = ClipStatus.LIMIT;
+            } catch (SecurityException denied) {
+                shelf.scanStatus = ClipStatus.FOLDER;
             } catch (RuntimeException | IOException ignored) {
+                shelf.scanStatus = ClipStatus.SCAN;
                 // A just-created document can still be incomplete. Recheck on the next notification/use.
             } finally {
                 boolean refresh = changed;

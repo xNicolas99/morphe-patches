@@ -69,7 +69,7 @@ Alle nachfolgenden Tabellen beschreiben den Quellcode. „An“ und „Aus“ be
 | Local autocorrect | Aus | Ab Android 14 nach einem einzelnen neuen Leerzeichen am Feldende. Bei eindeutigem Treffer mit bekannter Cursorposition. Über ↶ rückgängig machen. |
 | Personal local dictionary | Aus | Unbekanntes Wort mit + speichern, mit − wieder entfernen. Bis zu 256 private Wörter. `Always incognito` ist damit nicht kombinierbar. |
 | On-device keyboard microphone | Aus | Mikrofon direkt in der Zusatzleiste, DE/EN lokal mit Vorschau und Bestätigung. Erfordert den Android-Offline-Dienst und Mikrofonfreigabe. |
-| Paste clipboard images | Aus | Das aktuelle kopierte Bild in passenden Editoren nach Antippen einfügen. Benötigt eine gültige Leseerlaubnis. Keine dauerhafte Bildspeicherung. |
+| Paste clipboard images | Aus | Bild einfügen per Antippen in kompatiblen Editoren. Uhrsymbol für optionalen privaten Verlauf und automatische Erkennung neuer Screenshots im gewählten lokalen Ordner. Beide Schalter sind anfangs aus. |
 | No GIF tracking | An | Zielt auf GIPHY-Pingbacks und Tenor-Registrierungsaufrufe. Suchen und Bildabrufe können weiter Netzwerkdaten senden. |
 | Remove internet permission | Aus | Entfernt `android.permission.INTERNET`. Direkte Downloads, Online-GIFs und netzabhängige Übersetzung können so nicht funktionieren. Bereits vorhandene lokale Modelle separat prüfen. |
 | Show GIFs in every region | Aus | Ändert den regionalen Samsung-Schalter. Anbieter, Erreichbarkeit und Plattformvoraussetzungen bleiben eigenständig. |

@@ -107,7 +107,13 @@ Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK 
 | Local autocorrect | Ab Android 14 „Tastaur“ oder „HAllo“ im normalen Textfeld tippen und mit einem Leerzeichen abschließen. Für ausgewählte eindeutige Treffer erscheint nach dem Ersetzen eine Schaltfläche ↶ zum Rückgängigmachen. |
 | Personal local dictionary | Ein unbekanntes Wort mit **+** speichern und später mit **−** entfernen. Nur ausdrücklich gespeicherte Wörter werden behalten. Nicht mit Always incognito kombinieren. |
 | On-device keyboard microphone | Mikrofon in der Zusatzleiste antippen, ggf. in den App-Einstellungen freigeben, Sprache auswählen und die Vorschau bestätigen. Lokaler Android-Erkennungsdienst mit Offline-Sprachpaket erforderlich. |
-| Paste clipboard images | Ein Bild oder einen Screenshot **kopieren** und im bildfähigen Editor auf das Bildsymbol tippen. Nur als Datei gespeicherte Screenshots werden nicht überwacht. |
+| Paste clipboard images | Bildsymbol zum Einfügen antippen. Unter **Uhrsymbol → Einstellungen** Bildverlauf und automatische Screenshot-Erkennung getrennt einschalten. Beide sind anfangs aus. |
+
+**Bilder auf der Tastatur.** Die Einstellungen gelten sofort, auch ohne Wortergänzung. Das Bildsymbol setzt ein kopiertes Bild mit Android-Leserecht und ein bildfähiges Textfeld voraus. Das Uhrsymbol öffnet den eigenen Bildverlauf der Tastatur. Tippe auf eine Vorschau zum Einfügen. Du kannst einzelne Bilder anheften, lösen oder löschen. Wähle 5, 10 oder 20 Einträge und eine Frist von 1 Stunde, 24 Stunden oder 7 Tagen. Beim nächsten Zugriff entfernt die Tastatur abgelaufene Einträge. Angeheftete Bilder bleiben erhalten und belegen Plätze. Ausschalten mit Bestätigung löscht auch angeheftete Bilder.
+
+**Screenshots.** Wähle in Android einmal den lokalen Ordner **Screenshots** oder **Bildschirmfotos**. Bei sichtbarer Tastatur wird die neueste Aufnahme nach Freigabe bis zu fünf Minuten angeboten. Das Kamerasymbol erscheint, wenn kein kopiertes Bild Vorrang hat. Ohne Verlauf bleibt nur eine vorübergehende Vorschau. Mit Verlauf landet die Aufnahme darin. Die Erkennung erfasst auch private Aufnahmen in diesem Ordner. Ausschalten beendet den Ordnerzugriff. Bereits archivierte Bilder kannst du im Verlauf löschen. Eingefügt wird nur durch Antippen.
+
+**Fehlersuche.** Unter **Uhrsymbol → Einstellungen → Lokale Diagnose** steht der Grund, wenn ein Bild fehlt. Bei `HB-CL-103` das Bild erneut kopieren, bei `HB-CL-106` ein bildfähiges Chatfeld auswählen, bei `HB-CL-301` den Zugriff aus- und wieder einschalten. Die Diagnose speichert keine Inhalte.
 
 Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zusätzlich **Remove internet permission** wählen. Andere Systemdienste behalten ihre eigenen Zugriffsrechte. Die ältere Aktion **On-device dictation for selected text** bleibt separat verfügbar.
 
@@ -643,7 +649,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | [Local word completion](#local-word-completion) | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
 | [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |
 | [On-device keyboard microphone](#on-device-keyboard-microphone) | Adds a keyboard microphone for offline German or US English dictation with confirmation. Requires a local speech service and microphone access. | • Use Samsung navigation microphone |
-| [Paste clipboard images](#paste-clipboard-images) | Offers the current image clip, including copied screenshots, in compatible editors. Tap to paste. No image history or gallery access. |  |
+| [Paste clipboard images](#paste-clipboard-images) | Tap to paste copied images in compatible editors. The keyboard history button offers optional local image history and screenshot detection from a selected folder. Both start off. |  |
 | [Personal local dictionary](#personal-local-dictionary) | Tap + to save individual words on this device or − to remove them. Includes Local word completion. Incompatible with Always incognito. |  |
 | [Remove internet permission](#remove-internet-permission) | Keeps the keyboard offline. GIFs, stickers, translation, AI tools and language downloads stop working. |  |
 | [Show GIFs in every region](#show-gifs-in-every-region) | Shows the GIF board where the phone's region turns it off. |  |

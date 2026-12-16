@@ -4,6 +4,24 @@ In **Morphe → Fehlerprotokoll → Technische Details** nach `[HB-` suchen. Auc
 
 Für Rückfragen genügen Code und Meldung, Patchversion, Buildnummer und gewählte Schalter. ZIP-Dateien, private Speicherpfade und Schlüssel bleiben auf dem eigenen Gerät.
 
+## Paste clipboard images
+
+Beim Patchen erscheint der Code im Morphe-Protokoll. Zur Laufzeit findest du ihn über **Uhrsymbol → Einstellungen → Lokale Diagnose**. Die Meldungen gelten für das aktuelle Eingabefeld und enthalten keine Bildinhalte.
+
+| Code | Was wurde erkannt? | Was hilft? |
+|---|---|---|
+| HB-CL-001 | Der Eintrag für die Anwendung fehlt im Manifest. | Original-APK prüfen. |
+| HB-CL-101 / 102 | Kein Bild vorhanden oder als sensibel gekennzeichnet. | Ein unkritisches Bild über „Bild kopieren“ testen. |
+| HB-CL-103 | Leserecht für das kopierte Bild fehlt. | Bild erneut kopieren und direkt das Chatfeld öffnen. |
+| HB-CL-104 / 105 | Format ungeeignet oder Bildquelle nicht erreichbar. | Einzelnes PNG oder JPEG aus einer anderen App testen. |
+| HB-CL-106 / 108 | Eingabefeld unterstützt das Format nicht oder die App hat das Bild abgelehnt. | In einem bildfähigen Chatfeld testen. |
+| HB-CL-107 | Bild oder Eingabefeld hat gewechselt. | Auswahl im gewünschten Chat wiederholen. |
+| HB-CL-109 / 203 | Bild ist bereit oder wurde lokal gespeichert. | Auf Bildsymbol oder Vorschau tippen. |
+| HB-CL-201 / 202 | Speichern fehlgeschlagen oder Verlauf voll. | Leserecht, Größe, freien Platz und angeheftete Bilder prüfen. |
+| HB-CL-301 / 302 | Ordnerzugriff fehlt oder die Aufnahme ist noch nicht lesbar. | Speichervorgang abwarten, bei Bedarf Screenshot-Erkennung aus- und wieder einschalten. |
+| HB-CL-303 | Ordner wurde geprüft. | Bei Bedarf eine neue Aufnahme nach der Freigabe erstellen. |
+| HB-CL-401 | Tastaturfenster nicht verfügbar. | Tastatur erneut öffnen. |
+
 ## Kosmic Shimmer
 
 | Code | Was wurde erkannt? | Was hilft? |

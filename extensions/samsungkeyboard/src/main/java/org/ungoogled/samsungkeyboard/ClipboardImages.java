@@ -72,9 +72,8 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         if (active != null) active.detach();
         try {
             ClipboardImages session = new ClipboardImages(service, refresh);
-            if (session.clipboard == null) return;
-            session.clipboard.addPrimaryClipChangedListener(session);
             active = session;
+            if (session.clipboard != null) session.clipboard.addPrimaryClipChangedListener(session);
         } catch (RuntimeException ignored) {
             // Missing clipboard service or listener permission. Retry on the next input view.
         }
@@ -152,7 +151,10 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                 if (active == session) session.refresh.accept(service);
             });
             boolean store = session.shelf.history();
-            if (!store && (info.contentMimeTypes == null || info.contentMimeTypes.length == 0)) return null;
+            if (!store && (info.contentMimeTypes == null || info.contentMimeTypes.length == 0)) {
+                session.shelf.status = ClipStatus.EDITOR;
+                return null;
+            }
             // Word suggestions can redraw for every keystroke. Read the clip only once per change.
             if (!session.checked) {
                 session.checked = true;
@@ -163,6 +165,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                         if (candidate.generic || store) session.identify(service, info, connection, candidate);
                     }
                 } catch (RuntimeException unavailable) {
+                    session.shelf.status = ClipStatus.BUSY;
                     session.retry();
                 }
             }
@@ -189,6 +192,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             probe = null;
             try {
                 if (type == null) {
+                    shelf.status = ClipStatus.BUSY;
                     retry();
                     return;
                 }
@@ -199,6 +203,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                         && accepts(image.description, null, type)) {
                     int ticket = revision;
                     shelf.capture(image.uri, type, image.time, () -> ticket == revision);
+                    if (!compatible(info, type)) shelf.status = ClipStatus.EDITOR;
                     if (image.generic && compatible(info, type)) {
                         current = image;
                         refresh.accept(service);
@@ -241,28 +246,45 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         }
     }
 
+    private Image reject(ClipDescription description, EditorInfo editor, String type) {
+        if (description.getExtras() != null && description.getExtras().getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+            shelf.status = ClipStatus.SENSITIVE;
+        else if (accepts(description, null, type)) shelf.status = ClipStatus.EDITOR;
+        else shelf.status = description.hasMimeType("image/*") || generic(description) ? ClipStatus.TYPE : ClipStatus.EMPTY;
+        return null;
+    }
+
     private Image read(InputMethodService service, EditorInfo editor, String actual) {
+        shelf.status = ClipStatus.EMPTY;
+        if (clipboard == null) {
+            shelf.status = ClipStatus.BUSY;
+            return null;
+        }
         ClipDescription description = clipboard.getPrimaryClipDescription();
         if (description == null) {
             retry();
             return null;
         }
-        if (!accepts(description, editor, actual)) return null;
+        if (!accepts(description, editor, actual)) return reject(description, editor, actual);
         ClipData clip = clipboard.getPrimaryClip();
         if (clip == null) {
             retry();
             return null;
         }
-        if (clip.getItemCount() != 1 || !accepts(clip.getDescription(), editor, actual)) return null;
+        shelf.status = ClipStatus.TYPE;
+        if (clip.getItemCount() != 1) return null;
+        if (!accepts(clip.getDescription(), editor, actual)) return reject(clip.getDescription(), editor, actual);
         Uri uri = clip.getItemAt(0).getUri();
         if (uri == null || !"content".equals(uri.getScheme()) || uri.getAuthority() == null
                 || uri.getAuthority().isEmpty() || uri.getUserInfo() != null) return null;
         // Only re-grant an explicit read grant from Android. Never rely on broader app permissions.
         if (service.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 != PackageManager.PERMISSION_GRANTED) {
+            shelf.status = ClipStatus.GRANT;
             retry();
             return null;
         }
+        shelf.status = ClipStatus.READY;
         return new Image(uri, clip.getDescription());
     }
 
@@ -290,6 +312,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             setOnClickListener(v -> {
                 try {
                     if (session.pending != null) return;
+                    session.shelf.status = ClipStatus.CHANGED;
                     if (!isShown() || !valid(null)) {
                         failed();
                         return;
@@ -304,6 +327,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                     });
                 } catch (RuntimeException ignored) {
                     session.pending = null;
+                    session.shelf.status = ClipStatus.BUSY;
                     failed();
                 }
             });
@@ -313,18 +337,25 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             if (!service.isInputViewShown() || session != active || image != session.current
                     || editor != service.getCurrentInputEditorInfo() || connection != service.getCurrentInputConnection()
                     || !allowed(editor)) return false;
-            return image.matches(session.read(service, editor, actual));
+            Image now = session.read(service, editor, actual);
+            if (now != null && !image.matches(now)) session.shelf.status = ClipStatus.CHANGED;
+            return image.matches(now);
         }
 
         private void insert(String type) {
             setEnabled(true);
             try {
+                session.shelf.status = type == null ? ClipStatus.BUSY : ClipStatus.CHANGED;
                 if (type != null && valid(type)) {
                     // Discard the source label, text, extras, intents and any link metadata.
                     InputContentInfo content = new InputContentInfo(image.uri,
                             new ClipDescription("Image", new String[]{type}));
+                    session.shelf.status = ClipStatus.REJECTED;
                     if (connection.commitContent(content, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
-                            null)) return;
+                            null)) {
+                        session.shelf.status = ClipStatus.READY;
+                        return;
+                    }
                 }
             } catch (RuntimeException ignored) {}
             failed();
@@ -334,7 +365,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             setEnabled(true);
             if (!service.isInputViewShown() || session != active) return;
             try {
-                Toast.makeText(service, german ? "Bild nicht verfügbar." : "Image unavailable.",
+                Toast.makeText(service, session.shelf.status.toString(),
                         Toast.LENGTH_SHORT).show();
             } catch (RuntimeException ignored) {}
         }

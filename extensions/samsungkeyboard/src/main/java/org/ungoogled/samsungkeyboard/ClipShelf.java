@@ -37,6 +37,8 @@ final class ClipShelf {
     final InputConnection connection;
     final ClipStore store;
     final Handler main = new Handler(Looper.getMainLooper());
+    ClipStatus status = ClipStatus.EMPTY;
+    volatile ClipStatus storageStatus, scanStatus;
     private Panel panel;
     private ClipScreens screens;
     private final Runnable refresh;
@@ -79,8 +81,14 @@ final class ClipShelf {
         if (!history() || !valid()) return;
         ClipStore.run(() -> {
             try {
-                if (store.save(source, type, time, () -> !closed && current.getAsBoolean())) main.post(this::update);
-            } catch (IOException | RuntimeException ignored) {}
+                if (!store.save(source, type, time, () -> !closed && current.getAsBoolean())) return;
+                storageStatus = ClipStatus.SAVED;
+            } catch (ClipStore.Full full) {
+                storageStatus = ClipStatus.LIMIT;
+            } catch (IOException | RuntimeException unavailable) {
+                storageStatus = ClipStatus.STORAGE;
+            }
+            main.post(this::update);
         });
     }
 
@@ -144,6 +152,7 @@ final class ClipShelf {
                 panel.render();
             } catch (RuntimeException unavailable) {
                 panel = null;
+                Toast.makeText(service, ClipStatus.PANEL.toString(), Toast.LENGTH_SHORT).show();
             }
         });
         return button;
@@ -161,7 +170,8 @@ final class ClipShelf {
                 return;
             }
         } catch (RuntimeException ignored) {}
-        Toast.makeText(service, text("Bild hier nicht verfügbar.", "Image unavailable here."), Toast.LENGTH_SHORT).show();
+        status = ClipStatus.REJECTED;
+        Toast.makeText(service, status.toString(), Toast.LENGTH_SHORT).show();
     }
 
     private final class Panel extends Dialog {
@@ -252,7 +262,7 @@ final class ClipShelf {
                     service.startActivity(new Intent(service, ClipPicker.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     dismiss();
                 } catch (RuntimeException unavailable) {
-                    Toast.makeText(service, text("Ordnerauswahl nicht verfügbar.", "Folder picker unavailable."), Toast.LENGTH_LONG).show();
+                    Toast.makeText(service, ClipStatus.FOLDER.toString(), Toast.LENGTH_LONG).show();
                 }
             }
         }
@@ -284,6 +294,11 @@ final class ClipShelf {
                 choices("count", store.limit(), new int[]{5, 10, 20}, new String[]{"5", "10", "20"});
                 label(text("Automatisch löschen beim nächsten Aufruf nach", "Delete on next use after"));
                 choices("hours", store.hours(), new int[]{1, 24, 168}, new String[]{"1 h", "24 h", text("7 Tage", "7 days")});
+                label(text("Lokale Diagnose · aktuelles Eingabefeld", "Local diagnostics · current field"));
+                label(status.toString());
+                if (history() && storageStatus != null) label(storageStatus.toString());
+                if (store.shotSince() > 0 && scanStatus != null) label(scanStatus.toString());
+                button(body, text("Anzeige aktualisieren", "Refresh status"), this::render);
             } else if (!history() && recent == null) {
                 label(text("Der Bildverlauf ist aus. Du kannst ihn in den Einstellungen aktivieren.",
                         "Image history is off. Enable it in Settings."));
@@ -299,6 +314,7 @@ final class ClipShelf {
                     }
                     main.post(() -> {
                         if (id != renderId || panel != this || !isShowing() || !valid()) return;
+                        if (editor.contentMimeTypes == null || editor.contentMimeTypes.length == 0) label(ClipStatus.EDITOR.toString());
                         if (files.isEmpty()) label(text("Noch keine Bilder.", "No images yet."));
                         for (int i = 0; i < files.size(); i++) entry(files.get(i), thumbs.get(i));
                     });

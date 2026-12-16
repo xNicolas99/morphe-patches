@@ -154,4 +154,164 @@ public final class ClipUiTest {
         assertNull(store.latest());
         assertEquals(1, store.list().size());
     }
+
+    private View find(View view, String prefix) {
+        if (view instanceof android.widget.TextView
+                && ((android.widget.TextView) view).getText().toString().startsWith(prefix)) return view;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = find(group.getChildAt(i), prefix);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    @Test public void inKeyboardSettings() {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ClipStore store = new ClipStore(ime);
+        assertEquals(0, store.since());
+        assertEquals(0, store.shotSince());
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        ClipboardImages.watch(ime, s -> {});
+        try {
+            // A plain editor without image support still exposes settings, never a paste action.
+            assertNull(ClipboardImages.create(ime));
+            View tool = ClipboardImages.tool(ime);
+            host.setContentView(tool);
+            assertTrue(tool.performClick());
+            android.app.Dialog dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            assertNotNull(dialog);
+            assertTrue(dialog.isShowing());
+            View panel = dialog.getWindow().getDecorView();
+            find(panel, ClipShelf.text("Einstellungen", "Settings")).performClick();
+            assertNotNull(find(panel, "HB-CL-106"));
+            String history = ClipShelf.text("Bildverlauf", "Image history");
+            find(panel, history).performClick();
+            assertTrue(store.since() > 0);
+            find(panel, "20").performClick();
+            find(panel, "1 h").performClick();
+            assertEquals(20, store.limit());
+            assertEquals(1, store.hours());
+            find(panel, history).performClick();
+            assertTrue(store.since() > 0);
+            find(panel, history).performClick();
+            assertEquals(0, store.since());
+            assertEquals(0, store.shotSince());
+            ClipboardImages.stop(ime);
+            assertFalse(dialog.isShowing());
+        } finally {
+            ClipboardImages.stop(ime);
+            host.finish();
+        }
+    }
+
+    public static class Shots extends android.content.ContentProvider {
+        File png;
+        @Override public boolean onCreate() { return true; }
+        @Override public String getType(Uri uri) { return "image/png"; }
+        @Override public android.database.Cursor query(Uri uri, String[] columns, String selection, String[] args, String sort) {
+            android.database.MatrixCursor result = new android.database.MatrixCursor(columns);
+            String directory = "primary:DCIM/Screenshots/";
+            long now = System.currentTimeMillis();
+            result.addRow(new Object[]{directory + "old.png", "image/png", now - 900000, 20});
+            result.addRow(new Object[]{directory + "new.png", "image/png", now - 3000, 20});
+            result.addRow(new Object[]{directory + "older.png", "image/png", now - 5000, 20});
+            result.addRow(new Object[]{directory + "incomplete.png", "image/png", now - 1000, 0});
+            result.addRow(new Object[]{directory + "nested/other.png", "image/png", now - 1000, 20});
+            result.addRow(new Object[]{"primary:DCIM/other.png", "image/png", now - 1000, 20});
+            result.addRow(new Object[]{directory + "note.txt", "text/plain", now - 1000, 20});
+            return result;
+        }
+        @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            assertEquals("primary:DCIM/Screenshots/new.png", android.provider.DocumentsContract.getDocumentId(uri));
+            return ParcelFileDescriptor.open(png, ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+        @Override public Uri insert(Uri uri, android.content.ContentValues values) { throw new AssertionError(); }
+        @Override public int delete(Uri uri, String s, String[] a) { throw new AssertionError(); }
+        @Override public int update(Uri uri, android.content.ContentValues values, String s, String[] a) { throw new AssertionError(); }
+    }
+
+    @Test public void visibleSessionScansAndRequiresTap() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        java.util.List<Uri> commits = new java.util.ArrayList<>();
+        ime.connection = new BaseInputConnection(new View(ime), false) {
+            @Override public boolean commitContent(android.view.inputmethod.InputContentInfo content, int flags, android.os.Bundle opts) {
+                assertEquals(InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, flags);
+                commits.add(content.getContentUri());
+                return true;
+            }
+        };
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.editor.contentMimeTypes = new String[]{"image/png"};
+        Uri folder = android.provider.DocumentsContract.buildTreeDocumentUri(
+                "com.android.externalstorage.documents", "primary:DCIM/Screenshots");
+        ClipStore store = new ClipStore(ime);
+        Shots source = Robolectric.setupContentProvider(Shots.class, folder.getAuthority());
+        source.png = new File(sample(store).getPath());
+        store.prefs.edit().putString("tree", folder.toString())
+                .putLong("shotSince", System.currentTimeMillis() - 15000).apply();
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        ClipboardImages.watch(ime, s -> {});
+        try {
+            assertNull(ClipboardImages.create(ime));
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(350));
+            for (int i = 0; i < 150 && ClipboardImages.create(ime) == null; i++) {
+                Thread.sleep(10);
+                shadowOf(Looper.getMainLooper()).idle();
+            }
+            View quick = ClipboardImages.create(ime);
+            assertNotNull(quick);
+            host.setContentView(quick);
+            assertTrue(commits.isEmpty());
+            assertTrue(quick.performClick());
+            assertEquals(java.util.Collections.singletonList(store.uri(store.latest())), commits);
+            ClipPicker.disable(store);
+            assertNull(ClipboardImages.create(ime));
+            quick.performClick();
+            assertEquals(1, commits.size());
+        } finally {
+            ClipboardImages.stop(ime);
+            host.finish();
+        }
+    }
+
+    @Test public void copiedImageSurvivesClipboardChange() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        // The current field is text-only. History is still useful for the next field.
+        ClipStore store = new ClipStore(ime);
+        Shots source = Robolectric.setupContentProvider(Shots.class, "synthetic.images");
+        source.png = new File(sample(store).getPath());
+        Uri image = android.provider.DocumentsContract.buildDocumentUri("synthetic.images",
+                "primary:DCIM/Screenshots/new.png");
+        store.prefs.edit().putLong("since", System.currentTimeMillis() - 15000).apply();
+        ClipboardManager clipboard = ime.getApplicationContext().getSystemService(ClipboardManager.class);
+        clipboard.setPrimaryClip(ClipData.newRawUri("test", image));
+        // ShadowClipboardManager uses uptimeMillis. ClipboardService on API 33 and 35 stamps
+        // new clips with System.currentTimeMillis, the clock used for consent and expiry.
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(clipboard.getPrimaryClipDescription(), "setTimestamp",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class, System.currentTimeMillis()));
+        assertTrue(clipboard.getPrimaryClipDescription().getTimestamp() >= store.since());
+        ClipboardImages.watch(ime, s -> {});
+        try {
+            assertNull(ClipboardImages.create(ime));
+            for (int i = 0; i < 150 && store.prefs.getLong("last", 0) == 0; i++) {
+                Thread.sleep(10);
+                shadowOf(Looper.getMainLooper()).idle();
+            }
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", "example"));
+            assertNull(ClipboardImages.create(ime));
+            assertEquals(1, store.list().size());
+            File kept = store.list().get(0);
+            assertNotNull(ClipStore.thumbnail(kept, "image/png"));
+            assertEquals(kept, store.find(store.uri(kept)));
+        } finally {
+            ClipboardImages.stop(ime);
+        }
+    }
 }

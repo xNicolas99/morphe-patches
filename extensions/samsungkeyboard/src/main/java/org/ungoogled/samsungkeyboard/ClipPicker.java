@@ -71,7 +71,6 @@ public final class ClipPicker extends Activity {
     }
 
     private void error() {
-        Toast.makeText(this, ClipShelf.text("Bitte den lokalen Ordner Screenshots freigeben.",
-                "Choose the local Screenshots folder."), Toast.LENGTH_LONG).show();
+        Toast.makeText(this, ClipStatus.FOLDER.toString(), Toast.LENGTH_LONG).show();
     }
 }

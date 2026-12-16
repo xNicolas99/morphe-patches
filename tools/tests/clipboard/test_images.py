@@ -12,8 +12,10 @@ SDK = Path(os.getenv("ANDROID_JAR", os.getenv("ANDROID_HOME", "") + "/platforms/
 
 STUBS = {
     "org.ungoogled.samsungkeyboard.ClipShelf": """
-        ClipShelf(android.inputmethodservice.InputMethodService service, Runnable refresh) {}
+        static ClipShelf instance;
+        ClipShelf(android.inputmethodservice.InputMethodService service, Runnable refresh) { instance = this; }
         android.view.View quick() { return null; }
+        ClipStatus status;
         boolean history() { return false; }
         boolean valid() { return true; }
         android.view.View tool() { return null; }

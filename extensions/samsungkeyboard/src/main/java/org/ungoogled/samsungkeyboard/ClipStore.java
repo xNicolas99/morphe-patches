@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 
 /** Serial, app-private storage. No source URI, label, editor or clipboard text is recorded. */
 final class ClipStore {
+    static final class Full extends IOException {}
     private static final long FILE_LIMIT = 12L << 20;
     private static final long TOTAL_LIMIT = 48L << 20;
     private static final Pattern NAME = Pattern.compile("s?[0-9]{13}-[a-f0-9-]{36}\\.(png|jpeg|webp|gif|heif|heic|avif|bmp)");
@@ -131,7 +132,7 @@ final class ClipStore {
             bytes -= old.length();
             evict.add(old);
         }
-        if (files.size() - evict.size() + reserve > limit() || bytes > TOTAL_LIMIT) return false;
+        if (reserve > 0 && (files.size() - evict.size() + reserve > limit() || bytes > TOTAL_LIMIT)) return false;
         for (File old : evict) {
             remove(old);
             if (old.exists()) return false;
@@ -174,7 +175,8 @@ final class ClipStore {
             if (thumbnail(stage, type) == null) throw new IOException();
             if (!valid.getAsBoolean() || (shot ? shotSince() : since()) != consent
                     || !preview && (since() == 0 || time < since())) return false;
-            if ((!preview && !trim(files, 1, stage.length())) || !stage.renameTo(file)) throw new IOException();
+            if (!preview && !trim(files, 1, stage.length())) throw new Full();
+            if (!stage.renameTo(file)) throw new IOException();
             SharedPreferences.Editor edit = prefs.edit().putLong(key, time);
             if (shot) edit.putString("latest", file.getName());
             edit.apply();

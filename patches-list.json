@@ -9831,11 +9831,12 @@
     },
     {
       "name": "Paste clipboard images",
-      "description": "Offers the current image clip, including copied screenshots, in compatible editors. Tap to paste. No image history or gallery access.",
+      "description": "Tap to paste copied images in compatible editors. The keyboard history button offers optional local image history and screenshot detection from a selected folder. Both start off.",
       "default": false,
       "category": null,
       "dependencies": [
-        "BytecodePatch"
+        "BytecodePatch",
+        "ResourcePatch"
       ],
       "compatiblePackages": [
         {
