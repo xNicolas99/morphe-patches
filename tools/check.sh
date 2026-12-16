@@ -4,6 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 deps=$(realpath "${1:?Pass the directory from tools/fetch_build_inputs.py --linux-tests}")
 out=${2:-build/portable}
+version=$(python3 -B -c 'import json; print(json.load(open("patches-bundle.json"))["version"])')
+bundle="$out/patches-$version.mpp"
+if [[ ! -f "$bundle" ]]; then
+    echo "Missing configured patch bundle: $bundle" >&2
+    exit 1
+fi
 export ANDROID_JAR="$deps/android-36/android.jar" MORPHE_JAR="$deps/desktop119.jar"
 export MORPHE_CLASSPATH="$MORPHE_JAR"
 lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-9.7.1-bin/*/gradle-9.7.1/lib)
@@ -38,8 +44,8 @@ java -cp "${lib[0]}/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-reflect -n
     -classpath "$MORPHE_JAR" -d "$tmp" patches/src/main/kotlin/org/ungoogled/patches/shared/Png.kt tools/tests/png/PngChecks.kt
 java -cp "$tmp:$MORPHE_JAR" org.ungoogled.patches.shared.PngChecksKt
 java -m jdk.compiler/com.sun.tools.javac.Main -cp "$MORPHE_JAR" -d "$tmp" tools/tests/PatchGraph.java
-java -cp "$tmp:$MORPHE_JAR" PatchGraph "$out"/patches-*.mpp
+java -cp "$tmp:$MORPHE_JAR" PatchGraph "$bundle"
 python3 -B tools/tests/catalog.py "$out"
 python3 -B tools/tests/kosmic/render.py
 python3 -B tools/tests/completion/candidates.py
-python3 -B tools/tests/completion/fixture.py "$deps" "$out"/patches-*.mpp
+python3 -B tools/tests/completion/fixture.py "$deps" "$bundle"
