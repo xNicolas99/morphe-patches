@@ -188,6 +188,46 @@ public class UITest {
         a.setContentView(new View(a));waitFor(100);
         assertSame(original,board.getBackground());
     }
+    @Test public void closingAtComparisonDeadline() throws Exception {
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        var battery=Shadows.shadowOf(a.getSystemService(android.os.BatteryManager.class));
+        a.getApplicationContext().sendStickyBroadcast(new android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED)
+                .putExtra("status",android.os.BatteryManager.BATTERY_STATUS_DISCHARGING).putExtra("plugged",0));
+        android.provider.Settings.System.putInt(a.getContentResolver(),"screen_brightness",120);
+        battery.setIntProperty(4,80);
+        KosmicProfile p=new KosmicProfile(9);
+        p.idle=5;
+        assertTrue(KosmicRuntime.save(a,p));
+        LinearLayout board=new LinearLayout(a);
+        Button key=new Button(a);
+        board.addView(key,new LinearLayout.LayoutParams(55,80));
+        a.setContentView(board,new ViewGroup.LayoutParams(355,240));
+        waitFor(200);
+        KosmicScene.key(key,p.palette(),false);
+        KosmicScene scene=KosmicScene.find(board);
+        assertNotNull(scene);
+        KosmicMeter meter=new KosmicMeter(a,p);
+        for(long second : new long[]{119999,125001,120000,120012}) {
+            scene.setVisible(false,false);
+            meter.reset();
+            battery.setIntProperty(1,4000000);
+            meter.toggle();
+            scene.setVisible(true,false);
+            scene.run();
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(119999));
+            scene.run();
+            battery.setIntProperty(1,3990000);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1));
+            scene.run();
+            battery.setIntProperty(1,3979000);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(second));
+            scene.setVisible(false,false);
+            String report=meter.report(true);
+            assertFalse(meter.armed());
+            assertEquals(second+" ms: "+report,second>=120000 && second<=125000,report.contains("Vergleiche   1"));
+        }
+    }
+
     @Test public void measurements() throws Exception {
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
         org.robolectric.shadows.ShadowBatteryManager battery=org.robolectric.shadow.api.Shadow.extract(a.getSystemService(android.os.BatteryManager.class));

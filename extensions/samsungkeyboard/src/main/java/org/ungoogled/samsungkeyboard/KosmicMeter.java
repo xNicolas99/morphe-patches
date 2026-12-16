@@ -134,6 +134,10 @@ final class KosmicMeter {
     boolean control() { return running && ((middle == 0) == firstStill); }
     boolean testing() { return running; }
 
+    long nextCheckDelay() {
+        return Math.max(0, Math.min(2000, KosmicEnergy.WINDOW - (SystemClock.elapsedRealtime() - phase)));
+    }
+
     // Called every few seconds only during an explicitly requested comparison.
     void check(boolean saving) {
         if (owner != this || !running) return;

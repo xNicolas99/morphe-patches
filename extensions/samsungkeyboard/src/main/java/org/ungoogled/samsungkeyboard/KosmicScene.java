@@ -209,7 +209,10 @@ final class KosmicScene extends Drawable implements View.OnAttachStateChangeList
 
     private void hide() {
         host.removeCallbacks(this);
-        if (meter != null) meter.close();
+        if (meter != null) {
+            if (meter.testing()) meter.check((power != null && power.isPowerSaveMode()) || !ValueAnimator.areAnimatorsEnabled());
+            meter.close();
+        }
         active = moving = false;
         last = 0;
         front.clear();
@@ -269,7 +272,8 @@ final class KosmicScene extends Drawable implements View.OnAttachStateChangeList
         sync();
         if (!active) return;
         long now = SystemClock.uptimeMillis();
-        if (now-lastCheck >= 2000 || lastCheck == 0) {
+        if (now-lastCheck >= 2000 || lastCheck == 0 ||
+                (meter != null && meter.testing() && meter.nextCheckDelay() == 0)) {
             saving = power != null && power.isPowerSaveMode();
             if (meter != null && meter.testing()) {
                 boolean control = meter.control();
@@ -285,8 +289,12 @@ final class KosmicScene extends Drawable implements View.OnAttachStateChangeList
         last = now;
         if (moving) invalidateSelf();
         host.removeCallbacks(this);
-        if (moving) host.postDelayed(this, Math.min(100, until-now));
-        else if (meter != null && meter.testing()) host.postDelayed(this, 2000);
+        boolean testing = meter != null && meter.testing();
+        if (moving || testing) {
+            long delay = moving ? Math.min(100, until-now) : 2000;
+            if (testing) delay = Math.min(delay, meter.nextCheckDelay());
+            host.postDelayed(this, Math.max(1, delay));
+        }
     }
 
     void redraw() { invalidateSelf(); front.invalidateSelf(); }
