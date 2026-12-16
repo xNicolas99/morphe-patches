@@ -30,6 +30,7 @@ public class HoneyboardManager extends Activity {
     private LinearLayout body;
     private PackStore store;
     private PackStore.Snapshot active;
+    private PackStore.Snapshot requestedBackup;
     private PackStore.Change pending;
     private boolean ready;
     private boolean restart;
@@ -211,6 +212,7 @@ public class HoneyboardManager extends Activity {
     }
 
     private void save() {
+        requestedBackup = active;
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip")
                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "Honeyboard-Sicherung.zip"), SAVE);
     }
@@ -234,15 +236,19 @@ public class HoneyboardManager extends Activity {
         }
     }
 
-    private void backup(Uri uri) throws IOException {
-        if (active == null || active.isEmpty()) throw new IOException();
+    private void backup(Uri uri, PackStore.Snapshot expected) throws IOException {
+        // Android can recreate this activity and auto-select a different APK while the picker is open.
+        if (expected == null || expected != active || expected.isEmpty()) {
+            show("Auswahl geändert. Bitte die Quelle erneut auswählen und die Sicherung neu starten.");
+            return;
+        }
         try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
             if (out == null) throw new IOException();
-            active.backup(out);
+            expected.backup(out);
         }
         File written = copy(uri);
         try (PackStore.Change check = store.prepare(written)) {
-            if (!active.same(check.incoming)) throw new IOException();
+            if (!expected.same(check.incoming)) throw new IOException();
         } finally { written.delete(); }
         show("Sicherung geprüft. Alle aufgeführten Dateien stimmen mit der ZIP überein.");
     }
@@ -272,10 +278,12 @@ public class HoneyboardManager extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        PackStore.Snapshot requested = requestedBackup;
+        if (request == SAVE) requestedBackup = null;
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (!"content".equals(uri.getScheme())) return;
-        if (request == SAVE) work("ZIP wird gespeichert und erneut geprüft …", () -> backup(uri));
+        if (request == SAVE) work("ZIP wird gespeichert und erneut geprüft …", () -> backup(uri, requested));
         if (request == OPEN) work("Datei wird geprüft …", () -> {
             File tmp = copy(uri);
             try {
