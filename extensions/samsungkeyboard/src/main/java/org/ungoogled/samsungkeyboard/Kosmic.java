@@ -113,11 +113,23 @@ public final class Kosmic {
         halo.setCornerRadius(shape.getCornerRadius());
         if (shape.getBounds().isEmpty()) halo.setBounds(0, 0, key.getWidth(), key.getHeight());
         else halo.setBounds(shape.getBounds());
+        // The pressed drawable can be replaced before the fade ends. Keep only its insets.
+        int leftInset = halo.getBounds().left;
+        int topInset = halo.getBounds().top;
+        int rightInset = key.getWidth() - halo.getBounds().right;
+        int bottomInset = key.getHeight() - halo.getBounds().bottom;
         ValueAnimator animation = ValueAnimator.ofInt(255, 0);
+        View.OnLayoutChangeListener resize = (v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            int right = r - l - rightInset;
+            int bottom = b - t - bottomInset;
+            if (right <= leftInset || bottom <= topInset) animation.cancel();
+            else halo.setBounds(leftInset, topInset, right, bottom);
+        };
         animation.setDuration(palette.duration);
         animation.addUpdateListener(a -> halo.setAlpha((Integer) a.getAnimatedValue()));
         animation.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator ignored) {
+                key.removeOnLayoutChangeListener(resize);
                 key.getOverlay().remove(halo);
                 WeakReference<ValueAnimator> current = pulses.get(key);
                 if (current != null && current.get() == animation) pulses.remove(key);
@@ -126,9 +138,11 @@ public final class Kosmic {
         key.getOverlay().add(halo);
         pulses.put(key, new WeakReference<>(animation));
         try {
+            key.addOnLayoutChangeListener(resize);
             animation.start();
         } catch (RuntimeException e) {
             pulses.remove(key);
+            key.removeOnLayoutChangeListener(resize);
             key.getOverlay().remove(halo);
             throw e;
         }

@@ -46,7 +46,7 @@ stubs = {
     "graphics.drawable.GradientDrawable": """
         import android.content.res.ColorStateList;
         public class GradientDrawable extends Drawable {
-            public int fill, stroke, width;
+            public int fill, stroke, width, left, top, right, bottom;
             public int[] gradient;
             public enum Orientation { TOP_BOTTOM }
             public void setOrientation(Orientation o) {}
@@ -58,12 +58,21 @@ stubs = {
             public float getCornerRadius() { return 5; }
             public GradientDrawable getBounds() { return this; }
             public boolean isEmpty() { return true; }
-            public void setBounds(int a,int b,int c,int d) { assert c>0 && d>0; }
+            public void setBounds(int a,int b,int c,int d) {
+                assert c>a && d>b;
+                left=a; top=b; right=c; bottom=d;
+            }
             public void setBounds(GradientDrawable b) {}
             public void setAlpha(int a) { assert a==128; }
         }""",
     "view.View": """
         public class View {
+            public interface OnLayoutChangeListener {
+                void onLayoutChange(View v,int l,int t,int r,int b,int oldL,int oldT,int oldR,int oldB);
+            }
+            public OnLayoutChangeListener resize;
+            public void addOnLayoutChangeListener(OnLayoutChangeListener l) { assert resize==null; resize=l; }
+            public void removeOnLayoutChangeListener(OnLayoutChangeListener l) { assert resize==l; resize=null; }
             public float density = 2;
             public boolean attached = true;
             public int getWidth() { return 40; }
@@ -105,13 +114,13 @@ public class Render {
         for(int i=0;i<80;i++) {
             ValueAnimator previous=ValueAnimator.last;
             Kosmic.bind(key,layers);
-            assert previous.ended && key.getOverlay().size()==1;
+            assert previous.ended && key.getOverlay().size()==1 && key.resize!=null;
         }
         shape.setColor(p.textKey);
         Kosmic.bind(key,layers);
         assert key.getOverlay().size()==1 && shape.stroke==p.outline;
         ValueAnimator.last.cancel();
-        assert key.getOverlay().isEmpty();
+        assert key.getOverlay().isEmpty() && key.resize==null;
         shape.setColor(p.textDown);
         Kosmic.bind(key,new LayerDrawable(new Drawable(),shape));
         assert key.getOverlay().size()==1;
@@ -129,7 +138,7 @@ public class Render {
         key.attached=true;
         ValueAnimator.broken=true;
         Kosmic.bind(key,layers);
-        assert key.getOverlay().isEmpty();
+        assert key.getOverlay().isEmpty() && key.resize==null;
     }
 }
 """

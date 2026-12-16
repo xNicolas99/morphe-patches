@@ -42,14 +42,15 @@ public class UITest {
         waitFor(100);
         for (int effect : new int[]{KosmicPalette.FILL, KosmicPalette.EDGE}) {
             KosmicPalette palette = new KosmicPalette(KosmicPalette.encode(1, 1, effect, 140));
-            for (int width : new int[]{244, 52}) {
+            for (int width : new int[]{244, 52, 36, 35, 41, 62, 70, 78, 59}) {
                 for (boolean inset : new boolean[]{false, true}) {
                     FrameLayout key = new FrameLayout(activity);
                     board.addView(key, new FrameLayout.LayoutParams(width, 52));
                     key.layout(0, 0, width, 52);
                     GradientDrawable fill = new GradientDrawable();
                     fill.setCornerRadius(6);
-                    fill.setColor(palette.functionDown);
+                    fill.setColor(width == 35 ? palette.numberDown :
+                            width < 52 ? palette.textDown : palette.functionDown);
                     LayerDrawable layers = new LayerDrawable(inset
                             ? new Drawable[]{new GradientDrawable(), fill} : new Drawable[]{fill});
                     if (inset) layers.setLayerInset(1, 2, 1, 3, 1);
@@ -63,6 +64,15 @@ public class UITest {
                     assertEquals(1, drawables.size());
                     Rect expected = inset ? new Rect(2, 1, width - 3, 51) : new Rect(0, 0, width, 52);
                     assertEquals(expected, drawables.get(0).getBounds());
+                    // The released key can get a different background and size before the fade ends.
+                    key.setBackground(null);
+                    key.layout(8, 4, 36, 32);
+                    assertEquals(inset ? new Rect(2, 1, 25, 27) : new Rect(0, 0, 28, 28),
+                            drawables.get(0).getBounds());
+                    key.layout(12, 9, 12 + width, 61);
+                    assertEquals(expected, drawables.get(0).getBounds());
+                    key.layout(0, 0, 0, 0);
+                    assertTrue(drawables.isEmpty());
                     board.removeView(key);
                 }
             }
