@@ -41,6 +41,21 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     private final Handler main = new Handler(Looper.getMainLooper());
     private Image probe;
     private boolean checked;
+    private int revision, retries;
+    private boolean scheduled;
+
+    private void retry() {
+        if (scheduled || retries >= 2 || active != this) return;
+        scheduled = true;
+        int ticket = revision;
+        main.postDelayed(() -> {
+            if (active != this || ticket != revision) return;
+            scheduled = false;
+            checked = false;
+            InputMethodService service = owner.get();
+            if (service != null && service.isInputViewShown()) refresh.accept(service);
+        }, ++retries == 1 ? 200 : 650);
+    }
     private Image current;
 
     private ClipboardImages(InputMethodService service, Consumer<InputMethodService> refresh) {
@@ -76,6 +91,9 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
 
     @Override public void onPrimaryClipChanged() {
         if (active != this) return;
+        revision++;
+        retries = 0;
+        scheduled = false;
         checked = false;
         probe = null;
         current = null;
@@ -99,9 +117,13 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             // Word suggestions can redraw for every keystroke. Read the clip only once per change.
             if (!session.checked) {
                 session.checked = true;
-                Image candidate = session.read(service, info, null);
-                if (candidate != null && candidate.generic) session.identify(service, info, connection, candidate);
-                else session.current = candidate;
+                try {
+                    Image candidate = session.read(service, info, null);
+                    if (candidate != null && candidate.generic) session.identify(service, info, connection, candidate);
+                    else session.current = candidate;
+                } catch (RuntimeException unavailable) {
+                    session.retry();
+                }
             }
             return session.current == null ? null : new Paste(service, session, info, connection);
         } catch (RuntimeException ignored) {
@@ -125,14 +147,18 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             if (active != this || probe != image) return;
             probe = null;
             try {
-                if (type == null || !service.isInputViewShown() || service.getCurrentInputEditorInfo() != info
+                if (type == null) {
+                    retry();
+                    return;
+                }
+                if (!service.isInputViewShown() || service.getCurrentInputEditorInfo() != info
                         || service.getCurrentInputConnection() != connection
                         || !CompletionWords.allowed(info.inputType, info.imeOptions)) return;
                 if (image.matches(read(service, info, type))) {
                     current = image;
                     refresh.accept(service);
                 }
-            } catch (RuntimeException ignored) {}
+            } catch (RuntimeException unavailable) { retry(); }
         });
     }
 
@@ -171,15 +197,27 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     }
 
     private Image read(InputMethodService service, EditorInfo editor, String actual) {
-        if (!accepts(clipboard.getPrimaryClipDescription(), editor, actual)) return null;
+        ClipDescription description = clipboard.getPrimaryClipDescription();
+        if (description == null) {
+            retry();
+            return null;
+        }
+        if (!accepts(description, editor, actual)) return null;
         ClipData clip = clipboard.getPrimaryClip();
-        if (clip == null || clip.getItemCount() != 1 || !accepts(clip.getDescription(), editor, actual)) return null;
+        if (clip == null) {
+            retry();
+            return null;
+        }
+        if (clip.getItemCount() != 1 || !accepts(clip.getDescription(), editor, actual)) return null;
         Uri uri = clip.getItemAt(0).getUri();
         if (uri == null || !"content".equals(uri.getScheme()) || uri.getAuthority() == null
                 || uri.getAuthority().isEmpty() || uri.getUserInfo() != null) return null;
         // Only re-grant an explicit read grant from Android. Never rely on broader app permissions.
         if (service.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                != PackageManager.PERMISSION_GRANTED) return null;
+                != PackageManager.PERMISSION_GRANTED) {
+            retry();
+            return null;
+        }
         return new Image(uri, clip.getDescription());
     }
 

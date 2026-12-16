@@ -53,8 +53,14 @@ public final class ImageChecks {
         ime.granted = false;
         clipboard.set(image);
         assert ClipboardImages.create(ime) == null;
+        Runnable staleRetry = android.os.Handler.main.timeout;
         ime.granted = true;
+        staleRetry.run();
+        assert ClipboardImages.create(ime) != null;
         clipboard.set(image);
+        int before = refreshes;
+        staleRetry.run();
+        assert refreshes == before;
         View action = ClipboardImages.create(ime);
         int reads = clipboard.reads;
         assert action != null && ClipboardImages.create(ime) != null && clipboard.reads == reads;
