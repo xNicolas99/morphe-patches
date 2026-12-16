@@ -26,7 +26,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-/** Offer the current image clip in an opted-in IME session. Only the opt-in shelf retains copied images. */
+/** Offer the current image clip in an opted-in IME session. Honeyboard manages its own clipboard grid. */
 final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedListener {
     private static final String[] FORMATS = {
             "image/png", "image/jpeg", "image/webp", "image/gif", "image/heif", "image/heic", "image/avif", "image/bmp"
@@ -121,12 +121,6 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                 || kind == (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT);
     }
 
-    static View tool(InputMethodService service) {
-        ClipboardImages session = active;
-        if (session == null || session.owner.get() != service || session.shelf == null || !session.shelf.valid()) return null;
-        return session.shelf.tool();
-    }
-
     static String normalize(String type) {
         if (type == null) return null;
         int end = type.indexOf(';');
@@ -192,7 +186,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                             session.current = candidate;
                             if (!accepts(candidate.description, info, null)) session.shelf.status = ClipStatus.EDITOR;
                         }
-                        if (candidate.generic || store) session.identify(service, info, connection, candidate, inline);
+                        if (candidate.generic || store || inline) session.identify(service, info, connection, candidate, inline);
                     }
                 } catch (RuntimeException unavailable) {
                     session.shelf.status = ClipStatus.BUSY;

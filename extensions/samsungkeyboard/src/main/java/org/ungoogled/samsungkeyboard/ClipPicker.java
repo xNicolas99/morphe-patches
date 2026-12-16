@@ -26,7 +26,8 @@ public final class ClipPicker extends Activity {
 
     static void disable(ClipStore store) {
         String previous = store.prefs.getString("tree", null);
-        store.prefs.edit().remove("tree").remove("shotSince").remove("latest").remove("lastShot").apply();
+        store.prefs.edit().putBoolean("shotsOff", true).remove("tree").remove("shotSince")
+                .remove("mediaSince").remove("latest").remove("lastShot").remove("lastMediaId").apply();
         ClipStore.run(store::list);
         if (previous != null) {
             try {
@@ -69,7 +70,7 @@ public final class ClipPicker extends Activity {
             }
             ContentResolver resolver = getContentResolver();
             resolver.takePersistableUriPermission(uri, READ);
-            new ClipStore(this).prefs.edit().putString("tree", uri.toString())
+            new ClipStore(this).prefs.edit().remove("shotsOff").remove("mediaSince").putString("tree", uri.toString())
                     .putLong("shotSince", System.currentTimeMillis()).apply();
             Toast.makeText(this, ClipShelf.text("Neue Screenshots werden erkannt.", "New screenshots enabled."),
                     Toast.LENGTH_SHORT).show();

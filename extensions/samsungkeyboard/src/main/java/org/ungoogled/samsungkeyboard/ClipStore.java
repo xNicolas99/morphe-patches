@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
 /** Serial, app-private storage. No source URI, label, editor or clipboard text is recorded. */
 final class ClipStore {
     static final class Full extends IOException {}
+    static final String SAMSUNG_SHOTS = "SETTINGS_SAVE_SCREENSHOTS_TO_CLIPBOARD";
     private static final long FILE_LIMIT = 12L << 20;
     private static final long TOTAL_LIMIT = 48L << 20;
     private static final Pattern NAME = Pattern.compile("s?[0-9]{13}-[a-f0-9-]{36}\\.(png|jpeg|webp|gif|heif|heic|avif|bmp)");
@@ -29,10 +30,15 @@ final class ClipStore {
             new ArrayBlockingQueue<>(24));
     final Context app;
     final SharedPreferences prefs;
+    final SharedPreferences[] settings;
 
     ClipStore(Context context) {
         app = context.getApplicationContext();
         prefs = app.getSharedPreferences("hb_clip_images", Context.MODE_PRIVATE);
+        String name = app.getPackageName() + "_preferences";
+        Context device = app.createDeviceProtectedStorageContext();
+        settings = new SharedPreferences[]{app.getSharedPreferences(name, Context.MODE_PRIVATE),
+                (device == null ? app : device).getSharedPreferences(name, Context.MODE_PRIVATE)};
     }
 
     static void run(Runnable task) {
@@ -44,7 +50,41 @@ final class ClipStore {
     }
 
     long since() { return prefs.getLong("since", 0); }
-    long shotSince() { return prefs.getLong("shotSince", 0); }
+
+    boolean nativeHistory() { return prefs.getBoolean("nativeHistory", true); }
+
+    boolean canReadPhotos() {
+        return app.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    // Respect explicit opt-outs, including Honeyboard's own credential/device protected settings.
+    boolean screenshotsAllowed() {
+        if (prefs.getBoolean("shotsOff", false)) return false;
+        for (SharedPreferences values : settings)
+            if (values.contains(SAMSUNG_SHOTS) && !values.getBoolean(SAMSUNG_SHOTS, false)) return false;
+        return true;
+    }
+
+    long shotSince() {
+        long folder = prefs.getLong("shotSince", 0);
+        long auto = prefs.getLong("mediaSince", 0);
+        if ((folder <= 0 && auto <= 0) || !screenshotsAllowed()) return 0;
+        if (folder > 0) return folder;
+        return canReadPhotos() ? auto : 0;
+    }
+
+    // Only the opt-in image patch calls this, and only from a visible, eligible input session.
+    void startMedia() {
+        if (prefs.contains("tree") || prefs.contains("mediaSince") || !canReadPhotos() || !screenshotsAllowed()) return;
+        long now = System.currentTimeMillis();
+        long since = now;
+        try {
+            long installed = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
+            if (installed > 0 && installed <= now) since = Math.max(installed, now - ClipScreens.RECENT);
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        prefs.edit().putLong("mediaSince", Math.max(since, prefs.getLong("resumeAfter", 0))).apply();
+    }
 
     File latest() {
         // With history enabled a screenshot remains saved long after its quick tile has expired.

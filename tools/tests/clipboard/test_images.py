@@ -21,7 +21,6 @@ STUBS = {
         ClipStatus status;
         boolean history() { return false; }
         boolean valid() { return true; }
-        android.view.View tool() { return null; }
         void close() {}
         void capture(android.net.Uri source, String type, long time, java.util.function.BooleanSupplier valid) {}
     """,

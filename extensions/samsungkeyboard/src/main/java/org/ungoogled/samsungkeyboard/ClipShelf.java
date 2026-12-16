@@ -43,9 +43,13 @@ final class ClipShelf {
     private ClipInline inline;
     private ClipScreens screens;
     private final Runnable refresh;
+    private final Runnable sync = this::syncFolder;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener grant =
             (prefs, key) -> {
-                if ("shotSince".equals(key)) main.post(this::syncFolder);
+                if ("shotSince".equals(key) || "shotsOff".equals(key) || ClipStore.SAMSUNG_SHOTS.equals(key)) {
+                    main.removeCallbacks(sync);
+                    main.post(sync);
+                }
             };
     private File recent;
     private volatile boolean closed;
@@ -57,11 +61,12 @@ final class ClipShelf {
         connection = service.getCurrentInputConnection();
         store = new ClipStore(service);
         store.prefs.registerOnSharedPreferenceChangeListener(grant);
-        String folder = store.prefs.getString("tree", null);
-        if (folder != null && ClipPicker.allowed(Uri.parse(folder))) screens = new ClipScreens(this, Uri.parse(folder));
+        for (android.content.SharedPreferences prefs : store.settings)
+            prefs.registerOnSharedPreferenceChangeListener(grant);
+        if (valid()) startScreens();
         ClipStore.run(() -> {
             store.list();
-            if (folder != null) changed();
+            if (store.shotSince() > 0) changed();
         });
     }
 
@@ -69,14 +74,27 @@ final class ClipShelf {
         return "de".equals(Locale.getDefault().getLanguage()) ? de : en;
     }
 
+    private void startScreens() {
+        store.startMedia();
+        if (store.shotSince() <= 0) return;
+        String folder = store.prefs.getString("tree", null);
+        if (folder == null && store.canReadPhotos()) screens = new ClipScreens(this, null);
+        else if (folder != null && ClipPicker.allowed(Uri.parse(folder)))
+            screens = new ClipScreens(this, Uri.parse(folder));
+    }
+
     private void syncFolder() {
         if (closed) return;
         if (screens != null) screens.stop();
         screens = null;
-        String folder = store.prefs.getString("tree", null);
-        if (store.shotSince() > 0 && folder != null && ClipPicker.allowed(Uri.parse(folder)))
-            screens = new ClipScreens(this, Uri.parse(folder));
-        if (valid()) refresh.run();
+        recent = null;
+        main.removeCallbacks(expire);
+        if (valid()) {
+            startScreens();
+            refresh.run();
+            update();
+        }
+        expireShot();
     }
 
     boolean history() { return store.since() > 0; }
@@ -89,6 +107,9 @@ final class ClipShelf {
     void close() {
         closed = true;
         store.prefs.unregisterOnSharedPreferenceChangeListener(grant);
+        for (android.content.SharedPreferences prefs : store.settings)
+            prefs.unregisterOnSharedPreferenceChangeListener(grant);
+        main.removeCallbacks(sync);
         if (inline != null) inline.close();
         if (screens != null) screens.stop();
         main.removeCallbacks(expire);
@@ -96,8 +117,11 @@ final class ClipShelf {
     }
 
     void capture(Uri source, String type, long time, BooleanSupplier current) {
-        if (!history() || !valid()) return;
+        if (!valid() || (!history() && !store.nativeHistory())) return;
         ClipStore.run(() -> {
+            if (closed || !current.getAsBoolean()) return;
+            ClipBridge.send(store, source, type, time, false);
+            if (!history()) return;
             try {
                 if (!store.save(source, type, time, () -> !closed && current.getAsBoolean())) return;
                 storageStatus = ClipStatus.SAVED;
@@ -112,7 +136,6 @@ final class ClipShelf {
 
     private void update() {
         if (valid() && panel != null && panel.isShowing()) panel.render();
-        if (valid() && inline != null) inline.historyChanged();
     }
 
     private final Runnable expire = this::expireShot;
@@ -176,24 +199,20 @@ final class ClipShelf {
                 && System.currentTimeMillis() - store.prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
     }
 
-    View tool() {
-        ImageButton button = new ImageButton(service);
-        button.setImageResource(android.R.drawable.ic_menu_recent_history);
-        button.setContentDescription(text("Bildverlauf und Einstellungen", "Image history and settings"));
-        button.setFilterTouchesWhenObscured(true);
-        button.setOnClickListener(v -> {
-            if (!valid() || !v.isShown() || v.getWindowToken() == null) return;
-            try {
-                if (panel != null && panel.isShowing()) return;
-                panel = new Panel(v);
-                panel.show();
-                panel.render();
-            } catch (RuntimeException unavailable) {
-                panel = null;
-                Toast.makeText(service, ClipStatus.PANEL.toString(), Toast.LENGTH_SHORT).show();
-            }
-        });
-        return button;
+    boolean open(View anchor) {
+        if (!valid() || !anchor.isShown() || anchor.getWindowToken() == null) return false;
+        try {
+            if (panel != null && panel.isShowing()) return true;
+            panel = new Panel(anchor);
+            panel.settings = true;
+            panel.show();
+            panel.render();
+            return true;
+        } catch (RuntimeException unavailable) {
+            panel = null;
+            Toast.makeText(service, ClipStatus.PANEL.toString(), Toast.LENGTH_SHORT).show();
+            return false;
+        }
     }
 
     void paste(File file) {
@@ -234,10 +253,7 @@ final class ClipShelf {
             body.setPadding(dp(12), dp(8), dp(12), dp(12));
             scroll.addView(body);
             setContentView(scroll);
-            setOnDismissListener(d -> {
-                if (panel == this) panel = null;
-                if (valid() && inline != null) inline.historyChanged();
-            });
+            setOnDismissListener(d -> { if (panel == this) panel = null; });
         }
 
         @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -298,6 +314,13 @@ final class ClipShelf {
                 ClipPicker.disable(store);
                 refresh.run();
                 render();
+            } else if (store.canReadPhotos()) {
+                store.prefs.edit().remove("shotsOff").putLong("resumeAfter", System.currentTimeMillis()).apply();
+                if (!store.screenshotsAllowed()) {
+                    Toast.makeText(service, text("Screenshots sind in den Samsung-Tastatureinstellungen ausgeschaltet.",
+                            "Screenshots are disabled in Samsung Keyboard settings."), Toast.LENGTH_LONG).show();
+                }
+                syncFolder();
             } else requestScreenshots();
         }
 
@@ -308,6 +331,13 @@ final class ClipShelf {
             button(tabs, text("Verlauf", "History"), () -> { settings = confirm = false; render(); }).setEnabled(settings);
             button(tabs, text("Einstellungen", "Settings"), () -> { settings = true; confirm = false; render(); }).setEnabled(!settings);
             if (settings) {
+                button(body, text("Samsung-Zwischenablage", "Samsung clipboard")
+                        + (store.nativeHistory() ? text(" · An", " · On") : text(" · Aus", " · Off")), () -> {
+                    store.prefs.edit().putBoolean("nativeHistory", !store.nativeHistory()).apply();
+                    render();
+                });
+                label(text("Samsung verwaltet Bilder und Texte gemeinsam. Ausschalten stoppt neue Bildeinträge.",
+                        "Samsung manages images and text together. Turn off to stop adding new images."));
                 button(body, text("Bildverlauf", "Image history") + (history() ? text(" · An", " · On") : text(" · Aus", " · Off")), () -> {
                     if (history() && !confirm) confirm = true;
                     else {
@@ -318,12 +348,12 @@ final class ClipShelf {
                 });
                 if (confirm) label(text("Zum Ausschalten und Löschen aller Bilder erneut tippen.",
                         "Tap again to turn off and delete all images."));
-                label(text("Speichert neue kopierte Bilder nur lokal. Max. 12 MiB je Bild und 48 MiB insgesamt. Angeheftete Bilder bleiben bis zum Löschen.",
-                        "Stores new copied images locally. Up to 12 MiB each and 48 MiB total. Pinned images stay until deleted."));
+                label(text("Optionales zusätzliches Archiv auf diesem Gerät. Max. 12 MiB je Bild und 48 MiB insgesamt. Angeheftete Bilder bleiben bis zum Löschen.",
+                        "Optional extra archive on this device. Up to 12 MiB each and 48 MiB total. Pinned images stay until deleted."));
                 button(body, text("Screenshots automatisch erkennen", "Detect screenshots automatically")
                         + (store.shotSince() > 0 ? text(" · An", " · On") : text(" · Aus", " · Off")), this::screenshots);
-                label(text("Wähle nur den lokalen Ordner Screenshots. Die Tastatur bietet das neueste Bild fünf Minuten lang an. Mit Verlauf wird es dort gespeichert.",
-                        "Select the local Screenshots folder only. The newest image is offered for five minutes. With history on, it is saved there."));
+                label(text("Mit Fotozugriff erkennt die Tastatur neue Screenshots automatisch. Die Vorschau bleibt fünf Minuten. Samsung verwaltet gespeicherte Bilder im Raster.",
+                        "With photo access, new screenshots are detected automatically. Previews last five minutes. Samsung manages saved images in its grid."));
                 label(text("Höchstzahl inkl. angehefteter Bilder", "Maximum including pins"));
                 choices("count", store.limit(), new int[]{5, 10, 20}, new String[]{"5", "10", "20"});
                 label(text("Automatisch löschen beim nächsten Aufruf nach", "Delete on next use after"));

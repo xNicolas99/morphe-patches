@@ -10,23 +10,19 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.ToIntFunction;
 
-/** One transient tile inside Honeyboard's header. The full controls live inside its clipboard. */
+/** One transient tile inside Honeyboard's header. The native clipboard provider owns every grid item. */
 final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
     // A slow external provider must not block local screenshots or the history worker.
     private static final ThreadPoolExecutor PREVIEWS = new ThreadPoolExecutor(0, 2, 5, TimeUnit.SECONDS,
@@ -34,18 +30,15 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
     private final ClipShelf shelf;
     private final View root;
     private final ViewTreeObserver observer;
-    private final int header, toolbar, candidate, smart, panel, scroll, content, empty, label, loading, divide;
+    private final int header, toolbar, candidate, smart, panel, panelHeader, label;
     private final Runnable layout = this::place;
     private boolean closed, posted;
-    private ImageButton first, second;
+    private ImageButton first;
     private View reserved;
     private int oldEnd, appliedEnd;
-    private HorizontalScrollView strip;
-    private LinearLayout items;
-    private long copiedAt;
-    private File recent;
+    private View title;
+    private final View.OnLongClickListener settings = this::open;
     private volatile int version;
-    private int history;
 
     ClipInline(ClipShelf shelf, View root, ToIntFunction<String> id) {
         this.shelf = shelf;
@@ -55,12 +48,8 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         candidate = id.applyAsInt("layout_candidate");
         smart = id.applyAsInt("layout_smart_candidate");
         panel = id.applyAsInt("clipboardPanel");
-        scroll = id.applyAsInt("clipboard_nested_scroll");
-        content = id.applyAsInt("contentPanel");
-        empty = id.applyAsInt("noItemLayout");
-        label = id.applyAsInt("noItemTextView");
-        loading = id.applyAsInt("clip_item_loading_view");
-        divide = id.applyAsInt("clip_divide_text_view");
+        panelHeader = id.applyAsInt("header_main_view");
+        label = id.applyAsInt("label");
         observer = root.getViewTreeObserver();
         observer.addOnGlobalLayoutListener(this);
     }
@@ -98,16 +87,11 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
 
     void show(View paste, Uri source, long time, File shot) {
         int ticket = ++version;
-        remove(first);
-        remove(second);
-        clearPanel();
-        recent = shot;
-        copiedAt = time;
-        ImageButton copy = source == null ? null : tile(paste, ClipShelf.text("Kopiertes Bild", "Copied image"));
-        ImageButton camera = shot == null ? null : tile(shelf.quick(), ClipShelf.text("Screenshot", "Screenshot"));
-        boolean newer = camera != null && (copy == null || shelf.store.prefs.getLong("lastShot", 0) > time);
+        release();
+        boolean newer = shot != null && (source == null || shelf.store.prefs.getLong("lastShot", 0) > time);
+        ImageButton copy = newer || source == null ? null : tile(paste, ClipShelf.text("Kopiertes Bild", "Copied image"));
+        ImageButton camera = newer ? tile(shelf.quick(), "Screenshot") : null;
         first = newer ? camera : copy;
-        second = newer ? copy : camera;
         if (camera != null) ClipStore.run(() -> set(camera, ClipStore.thumbnail(shot, ClipStore.mime(shot)), ticket));
         if (copy != null) PREVIEWS.execute(() -> {
             if (version != ticket) return;
@@ -162,19 +146,19 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         if (closed) return;
         try {
             if (!shelf.valid()) {
+                // Invalidate queued decodes too. An old editor must never regain its image on reattachment.
+                version++;
                 release();
-                clearPanel();
+                first = null;
+                unbindTitle();
                 return;
             }
-            View board = visible(root, panel);
-            if (board != null) {
+            if (visible(root, panel) != null) {
                 release();
-                LinearLayout target = panelTarget(board);
-                if (strip != null && strip.getParent() != target) clearPanel();
-                if (target != null && strip == null) populate(target);
+                bindTitle(visible(visible(root, panelHeader), label));
                 return;
             }
-            if (strip != null) clearPanel();
+            unbindTitle();
             View top = first == null ? null : visible(root, header);
             if (!(top instanceof FrameLayout) || top.getWidth() < dp(180) || top.getHeight() < dp(24)
                     || top.getHeight() > dp(84)) {
@@ -214,14 +198,25 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         }
     }
 
-    private LinearLayout panelTarget(View board) {
-        if (visible(board, loading) != null || visible(board, divide) != null) return null;
-        View placeholder = visible(board, empty);
-        View anchor = visible(placeholder, label);
-        View target = anchor != null && anchor.getParent() instanceof View ? (View) anchor.getParent()
-                : visible(visible(board, scroll), content);
-        return target instanceof LinearLayout && ((LinearLayout) target).getOrientation() == LinearLayout.VERTICAL
-                ? (LinearLayout) target : null;
+    // A long press on the existing title opens settings without inserting a view in the grid.
+    private void bindTitle(View view) {
+        if (view == title) return;
+        unbindTitle();
+        if (view == null || view.isLongClickable() || view.hasOnLongClickListeners()) return;
+        title = view;
+        view.setOnLongClickListener(settings);
+    }
+
+    private boolean open(View view) {
+        if (closed || view != title || !view.isShown() || !shelf.valid()) return false;
+        return shelf.open(view);
+    }
+
+    private void unbindTitle() {
+        if (title == null) return;
+        title.setOnLongClickListener(null);
+        title.setLongClickable(false);
+        title = null;
     }
 
     private void release() {
@@ -238,64 +233,6 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         }
     }
 
-    private void populate(LinearLayout target) {
-        strip = new HorizontalScrollView(shelf.service);
-        strip.setHorizontalScrollBarEnabled(false);
-        strip.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
-        items = new LinearLayout(shelf.service);
-        items.setGravity(Gravity.CENTER_VERTICAL);
-        strip.addView(items);
-        if (first != null) items.addView(first, dp(68), dp(56));
-        if (second != null) items.addView(second, dp(68), dp(56));
-        if (shelf.store.shotSince() == 0) {
-            Button enable = new Button(shelf.service);
-            enable.setText(ClipShelf.text("Screenshots zulassen", "Allow screenshots"));
-            enable.setAllCaps(false);
-            enable.setFilterTouchesWhenObscured(true);
-            enable.setOnClickListener(v -> { if (v.isShown()) shelf.requestScreenshots(); });
-            items.addView(enable);
-        }
-        items.addView(shelf.tool(), dp(48), dp(48));
-        target.addView(strip, 0, new LinearLayout.LayoutParams(-1, dp(60)));
-        if (!shelf.history()) return;
-        int ticket = ++history;
-        File skip = recent;
-        long timestamp = copiedAt;
-        ClipStore.run(() -> {
-            List<File> files = shelf.store.list();
-            for (File file : files) {
-                if (file.equals(skip) || file.getName().startsWith(timestamp + "-")) continue;
-                Bitmap image = ClipStore.thumbnail(file, ClipStore.mime(file));
-                if (image == null) continue;
-                shelf.main.post(() -> {
-                    if (ticket != history || items == null || !shelf.valid() || !shelf.history()) return;
-                    ImageButton button = new ImageButton(shelf.service);
-                    button.setContentDescription(ClipShelf.text("Bild einfügen", "Paste image"));
-                    button.setFilterTouchesWhenObscured(true);
-                    button.setEnabled(ClipboardImages.compatible(shelf.editor, ClipStore.mime(file)));
-                    button.setOnClickListener(v -> { if (v.isShown()) shelf.paste(file); });
-                    tile(button, "").setImageBitmap(image);
-                    items.addView(button, items.getChildCount() - 1, new LinearLayout.LayoutParams(dp(68), dp(56)));
-                });
-            }
-        });
-    }
-
-    void historyChanged() {
-        if (strip != null) {
-            clearPanel();
-            onGlobalLayout();
-        }
-    }
-
-    private void clearPanel() {
-        history++;
-        if (items != null) items.removeAllViews();
-        remove(strip);
-        strip = null;
-        items = null;
-    }
-
     void close() {
         closed = true;
         version++;
@@ -303,7 +240,7 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         ViewTreeObserver current = observer.isAlive() ? observer : root.getViewTreeObserver();
         if (current.isAlive()) current.removeOnGlobalLayoutListener(this);
         release();
-        clearPanel();
-        first = second = null;
+        unbindTitle();
+        first = null;
     }
 }
