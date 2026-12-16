@@ -206,14 +206,23 @@ public class HoneyboardManager extends Activity {
         show("");
     }
 
+    private void openPicker(Intent intent, int request) {
+        try {
+            startActivityForResult(intent, request);
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            if (request == SAVE) requestedBackup = null;
+            show("Dateiauswahl nicht verfügbar. Bitte den Android-Dateimanager prüfen.");
+        }
+    }
+
     private void choose() {
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+        openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                 .addCategory(Intent.CATEGORY_OPENABLE), OPEN);
     }
 
     private void save() {
         requestedBackup = active;
-        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip")
+        openPicker(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip")
                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "Honeyboard-Sicherung.zip"), SAVE);
     }
 

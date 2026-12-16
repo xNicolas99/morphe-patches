@@ -17,6 +17,7 @@ sed -i 's/int configuration() { return 0; }/int configuration() { return 0x2a8c;
 javac --release 17 -cp "$sdk:$deps/*" -d "$tmp" "$tmp"/*.java \
   extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,HoneyboardManager}.java \
   patches/src/main/java/org/ungoogled/honeyboardexport/{KosmicPalette,EmojiFontFile,LanguagePackPolicy}.java \
+  tools/galaxy-export/{ExportActivity,Factory}.java \
   tools/tests/kosmic/UITest.java tools/tests/manager/ui/ManagerUITest.java
 cd "$out"
 java -Dapk="$apk" -Djava.awt.headless=true -Drobolectric.usePreinstrumentedJars=false \

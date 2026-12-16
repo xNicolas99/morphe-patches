@@ -102,9 +102,15 @@ public final class ExportActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(54));
         lp.topMargin = dp(26);
         body.addView(action, lp);
-        action.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                .setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE)
-                .putExtra(Intent.EXTRA_TITLE, "Honeyboard-DE.zip"), 1));
+        action.setOnClickListener(v -> {
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE)
+                        .putExtra(Intent.EXTRA_TITLE, "Honeyboard-DE.zip"), 1);
+            } catch (android.content.ActivityNotFoundException | SecurityException e) {
+                status.setText("Dateiauswahl nicht verfügbar. Bitte den Android-Dateimanager prüfen.");
+            }
+        });
         TextView hint = text("", 15, 0xffd5dfeb, 20);
         Button toggle = new Button(this);
         toggle.setVisibility(Button.GONE);

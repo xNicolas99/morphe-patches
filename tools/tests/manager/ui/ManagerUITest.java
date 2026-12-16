@@ -36,6 +36,7 @@ public class ManagerUITest {
 
     public static class Backup extends HoneyboardManager {
         int request;
+        RuntimeException failure;
         @Override protected boolean backupOnly() { return true; }
         @Override protected File findKeyboard() throws IOException {
             File apk = new File(getCacheDir(), "auto.zip");
@@ -45,7 +46,10 @@ public class ManagerUITest {
         @Override protected PackStore openStore(File apk) {
             return new PackStore(getCacheDir(), Set.of("de","fr"));
         }
-        @Override public void startActivityForResult(Intent intent, int code) { request = code; }
+        @Override public void startActivityForResult(Intent intent, int code) {
+            if (failure != null) throw failure;
+            request = code;
+        }
 
         void settle() throws Exception {
             ExecutorService io = ReflectionHelpers.getStaticField(HoneyboardManager.class, "IO");
@@ -90,6 +94,42 @@ public class ManagerUITest {
         fresh.item("Deutsch");
         assertEquals(0, fresh.complete(old.request).size());
         fresh.item("Auswahl geändert");
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void pickerErrorsAndCancellationAllowRetry() throws Exception {
+        var controller = Robolectric.buildActivity(Backup.class).setup();
+        Backup a = controller.get();
+        a.settle();
+        for (RuntimeException error : new RuntimeException[]{new android.content.ActivityNotFoundException(), new SecurityException()}) {
+            a.failure = error;
+            for (String action : new String[]{"Gepatchte APK auswählen", "Sicherung speichern"}) {
+                a.item(action).performClick();
+                a.item("Dateiauswahl nicht verfügbar");
+                assertNull(ReflectionHelpers.getField(a, "requestedBackup"));
+            }
+        }
+        a.failure = null;
+        a.item("Sicherung speichern").performClick();
+        a.onActivityResult(a.request, Backup.RESULT_CANCELED, null);
+        assertNull(ReflectionHelpers.getField(a, "requestedBackup"));
+        a.selectOther();
+        assertTrue(a.complete(a.request).size() > 0);
+        a.item("Sicherung geprüft");
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void galaxyExportHandlesMissingPicker() throws Exception {
+        var controller = Robolectric.buildActivity(org.ungoogled.honeyboardexport.ExportActivity.class).setup();
+        var a = controller.get();
+        ExecutorService worker = ReflectionHelpers.getField(a, "worker");
+        worker.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        ShadowLooper.idleMainLooper();
+        Shadows.shadowOf(a.getApplication()).checkActivities(true);
+        TextView action = ReflectionHelpers.getField(a, "action");
+        TextView status = ReflectionHelpers.getField(a, "status");
+        action.performClick();
+        assertTrue(status.getText().toString().startsWith("Dateiauswahl nicht verfügbar"));
         controller.pause().stop().destroy();
     }
 
