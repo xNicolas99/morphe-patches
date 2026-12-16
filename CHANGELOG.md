@@ -1,5 +1,10 @@
 # Nicolas Patches
 
+## 2.11.0-dev.21 (16. Dezember 2026)
+
+- **Paste clipboard images** zeigt das aktuelle Bild in der bestehenden Samsung-Leiste. Die zusätzliche Uhrzeile entfällt. In Samsungs Zwischenablage erscheinen die Bilder zusammen mit den Texten, auch bei leerem Textverlauf.
+- Für neue Screenshots den Ordner einmal über **Zwischenablage → Screenshots zulassen** bestätigen. Die Vorschau funktioniert auch bei ausgeschaltetem Bildverlauf.
+
 ## 2.11.0-dev.20 (16. Dezember 2026)
 
 - Die Quelle heißt jetzt **Nicolas Patches**. Der [Link auf main](https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.json) liefert alle 281 Patches. Die bisherige URL und der Signaturschlüssel bleiben gültig.

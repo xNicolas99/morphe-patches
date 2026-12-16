@@ -6,7 +6,7 @@ Für Rückfragen genügen Code und Meldung, Patchversion, Buildnummer und gewäh
 
 ## Paste clipboard images
 
-Beim Patchen erscheint der Code im Morphe-Protokoll. Zur Laufzeit findest du ihn über **Uhrsymbol → Einstellungen → Lokale Diagnose**. Die Meldungen gelten für das aktuelle Eingabefeld und enthalten keine Bildinhalte.
+Beim Patchen erscheint der Code im Morphe-Protokoll. Zur Laufzeit findest du ihn über **Zwischenablage → Uhrsymbol → Einstellungen → Lokale Diagnose**. Die Meldungen gelten für das aktuelle Eingabefeld und enthalten keine Bildinhalte.
 
 | Code | Was wurde erkannt? | Was hilft? |
 |---|---|---|

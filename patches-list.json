@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.20",
+  "version": "2.11.0-dev.21",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -9831,7 +9831,7 @@
     },
     {
       "name": "Paste clipboard images",
-      "description": "Tap to paste copied images in compatible editors. The keyboard history button offers optional local image history and screenshot detection from a selected folder. Both start off.",
+      "description": "Show copied images in the Samsung toolbar and clipboard. Allow the local Screenshots folder once in the clipboard for automatic previews. Saved image history is optional.",
       "default": false,
       "category": null,
       "dependencies": [
