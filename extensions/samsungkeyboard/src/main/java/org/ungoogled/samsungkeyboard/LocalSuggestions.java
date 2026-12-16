@@ -168,10 +168,12 @@ public final class LocalSuggestions {
             // Some rich editors suppress suggestions. Keep image actions independent of reading text.
             if (imagesAllowed(service)) {
                 View image = ClipboardImages.create(service);
-                if (image != null) {
+                View shelf = ClipboardImages.tool(service);
+                if (image != null || shelf != null) {
                     bar = barFor(service);
                     bar.removeAllViews();
-                    bar.addTool(image);
+                    if (image != null) bar.addTool(image);
+                    if (shelf != null) bar.addTool(shelf);
                     bar.showRow();
                     return;
                 }
@@ -367,8 +369,10 @@ public final class LocalSuggestions {
         SamsungCandidates bar = barFor(service);
         bar.removeAllViews();
         View image = useImages() ? ClipboardImages.create(service) : null;
+        View shelf = useImages() ? ClipboardImages.tool(service) : null;
         View mic = useMic() ? KeyboardMic.create(service) : null;
-        int remaining = image != null && mic != null ? 2 : 3;
+        int tools = (image == null ? 0 : 1) + (mic == null ? 0 : 1) + (shelf == null ? 0 : 1);
+        int remaining = tools >= 2 ? 2 : 3;
         Undo back = undo;
         if (back != null && back.matches(value)) {
             action(bar, "↶ " + back.original, service, connection, ticket, value, () -> {
@@ -405,6 +409,7 @@ public final class LocalSuggestions {
             }
         }
         if (image != null) bar.addTool(image);
+        if (shelf != null) bar.addTool(shelf);
         if (mic != null) bar.addTool(mic);
         if (bar.getChildCount() == 0) {
             idle(service);

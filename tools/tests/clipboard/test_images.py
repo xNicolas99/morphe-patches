@@ -11,6 +11,14 @@ JAVA = HERE.parents[2] / "extensions/samsungkeyboard/src/main/java"
 SDK = Path(os.getenv("ANDROID_JAR", os.getenv("ANDROID_HOME", "") + "/platforms/android-36/android.jar"))
 
 STUBS = {
+    "org.ungoogled.samsungkeyboard.ClipShelf": """
+        ClipShelf(android.inputmethodservice.InputMethodService service) {}
+        boolean history() { return false; }
+        boolean valid() { return true; }
+        android.view.View tool() { return null; }
+        void close() {}
+        void capture(android.net.Uri source, String type, long time, java.util.function.BooleanSupplier valid) {}
+    """,
     "android.inputmethodservice.InputMethodService": """
         public final android.content.ContentResolver resolver = new android.content.ContentResolver();
         public final android.content.ClipboardManager clipboard = new android.content.ClipboardManager();

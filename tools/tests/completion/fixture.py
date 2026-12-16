@@ -159,6 +159,8 @@ def run(deps, bundle):
             manifest = command(deps / "aapt2", "dump", "xmltree", output, "--file", "AndroidManifest.xml")
             assert f'package="{package}"' in manifest, manifest[:600]
             assert (package + ".provider.t0") in manifest
+            assert ((package + ".hb.clipimages") in manifest) == (IMAGE in patches)
+            assert ("org.ungoogled.samsungkeyboard.ClipProvider" in manifest) == (IMAGE in patches)
             if package != PKG:
                 assert (PKG + ".TestReceiver") in manifest
             assert ("android.permission.INTERNET" in manifest) == (OFFLINE not in patches)

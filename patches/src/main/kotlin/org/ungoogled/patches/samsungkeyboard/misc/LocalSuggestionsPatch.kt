@@ -217,6 +217,20 @@ val imageClipPatch = bytecodePatch(
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
-    dependsOn(localBar)
+    dependsOn(localBar, resourcePatch {
+        execute {
+            document("AndroidManifest.xml").use { manifest ->
+                val root = manifest.documentElement
+                val app = root.getElementsByTagName("application").item(0)
+                    ?: throw PatchException("[HB-CL-001] Missing keyboard application")
+                app.appendChild(manifest.createElement("provider").apply {
+                    setAttribute("android:name", "org.ungoogled.samsungkeyboard.ClipProvider")
+                    setAttribute("android:authorities", root.getAttribute("package") + ".hb.clipimages")
+                    setAttribute("android:exported", "false")
+                    setAttribute("android:grantUriPermissions", "true")
+                })
+            }
+        }
+    })
     execute { enableLocal("useImages") }
 }

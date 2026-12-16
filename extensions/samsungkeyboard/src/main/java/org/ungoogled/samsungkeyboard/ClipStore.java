@@ -1,0 +1,171 @@
+package org.ungoogled.samsungkeyboard;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
+
+/** Serial, app-private storage. No source URI, label, editor or clipboard text is recorded. */
+final class ClipStore {
+    private static final long FILE_LIMIT = 12L << 20;
+    private static final long TOTAL_LIMIT = 48L << 20;
+    private static final Pattern NAME = Pattern.compile("[0-9]{13}-[a-f0-9-]{36}\\.(png|jpeg|webp|gif|heif|heic|avif|bmp)");
+    private static final ThreadPoolExecutor IO = new ThreadPoolExecutor(0, 1, 15, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(24));
+    final Context app;
+    final SharedPreferences prefs;
+
+    ClipStore(Context context) {
+        app = context.getApplicationContext();
+        prefs = app.getSharedPreferences("hb_clip_images", Context.MODE_PRIVATE);
+    }
+
+    static void run(Runnable task) {
+        try {
+            IO.execute(() -> {
+                try { task.run(); } catch (RuntimeException ignored) {}
+            });
+        } catch (RuntimeException ignored) {}
+    }
+
+    long since() { return prefs.getLong("since", 0); }
+    int limit() { return prefs.getInt("count", 10); }
+    int hours() { return prefs.getInt("hours", 24); }
+    boolean pinned(File file) { return prefs.getBoolean(file.getName(), false); }
+
+    void enable(boolean on) {
+        prefs.edit().putLong("since", on ? System.currentTimeMillis() : 0).apply();
+        run(this::list);
+    }
+
+    private File directory() {
+        File root = app.getNoBackupFilesDir();
+        if (root == null) throw new IllegalStateException();
+        return new File(root, "hb-images");
+    }
+
+    static String mime(File file) {
+        String name = file.getName();
+        return "image/" + name.substring(name.lastIndexOf('.') + 1);
+    }
+
+    Uri uri(File file) {
+        return new Uri.Builder().scheme("content").authority(app.getPackageName() + ".hb.clipimages")
+                .appendPath(file.getName()).build();
+    }
+
+    private boolean live(File file) {
+        long time = Long.parseLong(file.getName().substring(0, 13));
+        long since = since();
+        return since > 0 && time >= since && (pinned(file) || System.currentTimeMillis() - time < hours() * 3600000L);
+    }
+
+    File find(Uri uri) {
+        String name = uri.getLastPathSegment();
+        if (name == null || !NAME.matcher(name).matches()) return null;
+        File file = new File(directory(), name);
+        return uri.equals(uri(file)) && file.isFile() && live(file) ? file : null;
+    }
+
+    void remove(File file) {
+        if (file.delete()) prefs.edit().remove(file.getName()).apply();
+    }
+
+    void pin(File file) {
+        if (file.isFile() && live(file)) prefs.edit().putBoolean(file.getName(), !pinned(file)).apply();
+    }
+
+    // Only the serial worker enumerates, prunes or publishes files. Pinned entries count towards both caps.
+    List<File> list() {
+        List<File> files = new ArrayList<>();
+        File[] entries = directory().listFiles();
+        if (entries == null) return files;
+        for (File file : entries) {
+            if ("incoming.tmp".equals(file.getName())) {
+                file.delete();
+            } else if (NAME.matcher(file.getName()).matches()) {
+                if (live(file)) files.add(file);
+                else remove(file);
+            }
+        }
+        files.sort((a, b) -> b.getName().compareTo(a.getName()));
+        trim(files, 0, 0);
+        return files;
+    }
+
+    private boolean trim(List<File> files, int reserve, long bytes) {
+        for (File file : files) bytes += file.length();
+        List<File> evict = new ArrayList<>();
+        for (int i = files.size() - 1; i >= 0 && (files.size() - evict.size() + reserve > limit()
+                || bytes > TOTAL_LIMIT); i--) {
+            File old = files.get(i);
+            if (pinned(old)) continue;
+            bytes -= old.length();
+            evict.add(old);
+        }
+        if (files.size() - evict.size() + reserve > limit() || bytes > TOTAL_LIMIT) return false;
+        for (File old : evict) {
+            remove(old);
+            if (old.exists()) return false;
+        }
+        files.removeAll(evict);
+        return true;
+    }
+
+    boolean save(Uri source, String type, long time, BooleanSupplier valid) throws IOException {
+        if (since() == 0 || time < since() || time <= prefs.getLong("last", 0) || !valid.getAsBoolean()) return false;
+        File root = directory();
+        if (!root.isDirectory() && !root.mkdirs()) throw new IOException();
+        File file = new File(root, time + "-" + UUID.randomUUID() + "." + type.substring(6));
+        if (!NAME.matcher(file.getName()).matches()) throw new IOException();
+        List<File> files = list();
+        File stage = new File(root, "incoming.tmp");
+        try {
+            try (InputStream input = app.getContentResolver().openInputStream(source);
+                 FileOutputStream out = new FileOutputStream(stage)) {
+                if (input == null) throw new IOException();
+                byte[] buffer = new byte[32768];
+                long total = 0;
+                for (int n; (n = input.read(buffer)) != -1;) {
+                    if (!valid.getAsBoolean()) return false;
+                    if (n == 0 || (total += n) > FILE_LIMIT) throw new IOException();
+                    out.write(buffer, 0, n);
+                }
+            }
+            if (thumbnail(stage, type) == null) throw new IOException();
+            if (!valid.getAsBoolean() || since() == 0 || time < since()) return false;
+            if (!trim(files, 1, stage.length()) || !stage.renameTo(file)) throw new IOException();
+            prefs.edit().putLong("last", time).apply();
+            return true;
+        } finally {
+            if (stage.exists()) stage.delete();
+        }
+    }
+
+    static Bitmap thumbnail(File file, String type) {
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getPath(), opts);
+        if (opts.outWidth <= 0 || opts.outHeight <= 0 || (long) opts.outWidth * opts.outHeight > 32000000
+                || !type.equals(opts.outMimeType) && !("image/heic".equals(type) && "image/heif".equals(opts.outMimeType)))
+            return null;
+        opts.inSampleSize = 1;
+        while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 192) opts.inSampleSize *= 2;
+        opts.inJustDecodeBounds = false;
+        return BitmapFactory.decodeFile(file.getPath(), opts);
+    }
+}

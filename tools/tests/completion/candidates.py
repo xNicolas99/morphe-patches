@@ -316,6 +316,7 @@ def session_test(work, sdk, auto):
             static android.view.View create(Object s) { throw new AssertionError(); }
         }""",
         pkg + ".ClipboardImages": """class ClipboardImages {
+            static android.view.View tool(Object s) { throw new AssertionError(); }
             static boolean allowed(Object info) { throw new AssertionError(); }
             static void watch(Object s,java.util.function.Consumer<android.inputmethodservice.InputMethodService> f) {throw new AssertionError();}
             static void stop(Object s) { throw new AssertionError(); }

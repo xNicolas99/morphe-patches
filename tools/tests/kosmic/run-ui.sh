@@ -15,11 +15,11 @@ cp extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/Kosmic
 # Reproduce the configuration getter patched by Morphe only in this temporary test copy.
 sed -i 's/int configuration() { return 0; }/int configuration() { return 0x2a8c; }/' "$tmp/Kosmic.java"
 javac --release 17 -cp "$sdk:$deps/*" -d "$tmp" "$tmp"/*.java \
-  extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,HoneyboardManager}.java \
+  extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,HoneyboardManager,Clip*}.java tools/tests/clipboard/ClipUiTest.java \
   patches/src/main/java/org/ungoogled/honeyboardexport/{KosmicPalette,EmojiFontFile,LanguagePackPolicy}.java \
   tools/galaxy-export/{ExportActivity,Factory}.java \
   tools/tests/kosmic/UITest.java tools/tests/manager/ui/ManagerUITest.java
 cd "$out"
-java -Dapk="$apk" -Djava.awt.headless=true -Drobolectric.usePreinstrumentedJars=false \
+java --add-opens java.base/java.io=ALL-UNNAMED -Dapk="$apk" -Djava.awt.headless=true -Drobolectric.usePreinstrumentedJars=false \
   -Drobolectric.dependency.dir="$platform" -Drobolectric.offline=true -cp "$tmp:$deps/*:$platform/*" \
-  org.junit.runner.JUnitCore org.ungoogled.samsungkeyboard.{UITest,ManagerUITest}
+  org.junit.runner.JUnitCore org.ungoogled.samsungkeyboard.{UITest,ManagerUITest,ClipUiTest}
