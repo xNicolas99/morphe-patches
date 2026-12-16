@@ -22,7 +22,8 @@ final class ClipScreens {
     private final ContentObserver observer;
     private final Runnable scan = this::scan;
     private final CancellationSignal cancel = new CancellationSignal();
-    private boolean running;
+    private boolean running, notified, incomplete;
+    private int retries;
     private volatile boolean stopped;
 
     ClipScreens(ClipShelf shelf, Uri tree) {
@@ -32,10 +33,20 @@ final class ClipScreens {
         resolver = store.app.getContentResolver();
         children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         observer = new ContentObserver(shelf.main) {
-            @Override public void onChange(boolean self) { schedule(650); }
+            @Override public void onChange(boolean self) {
+                retries = 0;
+                if (running) notified = true;
+                else schedule(400);
+            }
         };
         try {
             resolver.registerContentObserver(tree, true, observer);
+        } catch (RuntimeException ignored) {}
+        // FileSystemProvider also notifies the directory's document URI without the tree prefix.
+        // Observe only this folder. Queries always use the selected tree and its read grant.
+        try {
+            resolver.registerContentObserver(DocumentsContract.buildChildDocumentsUri(tree.getAuthority(),
+                    DocumentsContract.getTreeDocumentId(tree)), false, observer);
         } catch (RuntimeException ignored) {}
         schedule(250);
     }
@@ -55,6 +66,7 @@ final class ClipScreens {
     private void scan() {
         if (running || stopped || !shelf.valid()) return;
         running = true;
+        incomplete = false;
         ClipStore.run(() -> {
             boolean changed = false;
             try {
@@ -66,15 +78,17 @@ final class ClipScreens {
                 shelf.scanStatus = ClipStatus.FOLDER;
             } catch (RuntimeException | IOException ignored) {
                 shelf.scanStatus = ClipStatus.SCAN;
-                // A just-created document can still be incomplete. Recheck on the next notification/use.
+                incomplete = true;
             } finally {
                 boolean refresh = changed;
                 shelf.main.post(() -> {
                     running = false;
                     if (stopped || !shelf.valid()) return;
                     if (refresh) shelf.changed();
-                    // Some document providers never send a directory notification.
-                    schedule(15000);
+                    boolean retry = notified || (incomplete && retries++ < 2);
+                    notified = false;
+                    // Some file managers publish the row before writing its bytes.
+                    schedule(retry ? 700 : 15000);
                 });
             }
         });
@@ -88,12 +102,17 @@ final class ClipScreens {
             if (cursor == null) throw new IOException();
             while (!stopped && cursor.moveToNext()) {
                 long time = cursor.getLong(2);
-                if (time <= latest || time > now || cursor.getLong(3) <= 0 || !ClipboardImages.supported(cursor.getString(1))) continue;
+                String mime = ClipboardImages.normalize(cursor.getString(1));
+                if (time <= latest || time > now || !ClipboardImages.supported(mime)) continue;
                 String child = cursor.getString(0);
                 String prefix = DocumentsContract.getTreeDocumentId(tree) + "/";
                 if (child == null || !child.startsWith(prefix) || child.indexOf('/', prefix.length()) >= 0) continue;
+                if (!cursor.isNull(3) && cursor.getLong(3) <= 0) {
+                    incomplete = true;
+                    continue;
+                }
                 id = child;
-                type = cursor.getString(1);
+                type = mime;
                 latest = time;
             }
         }

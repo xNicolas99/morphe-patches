@@ -10,6 +10,9 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.text.InputType;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ImageButton;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -50,6 +53,234 @@ public final class ClipUiTest {
             assertTrue(Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, stream));
         }
         return Uri.fromFile(png);
+    }
+
+    private android.content.res.Resources resources(android.app.Activity host) throws Exception {
+        android.content.res.AssetManager assets = android.content.res.AssetManager.class.getDeclaredConstructor().newInstance();
+        assertTrue((int) assets.getClass().getMethod("addAssetPath", String.class)
+                .invoke(assets, System.getProperty("apk")) > 0);
+        return new android.content.res.Resources(assets, host.getResources().getDisplayMetrics(),
+                host.getResources().getConfiguration());
+    }
+
+    public static class WindowIme extends Ime {
+        android.app.Dialog window;
+        android.content.res.Resources apk;
+        @Override public android.app.Dialog getWindow() { return window; }
+        @Override public android.content.res.Resources getResources() {
+            return apk == null ? super.getResources() : apk;
+        }
+        @Override public String getPackageName() {
+            return apk == null ? super.getPackageName() : apk.getResourcePackageName(0x7f0a023a);
+        }
+    }
+
+    @Test public void liveClipboardReplacesPreviewWithoutExtraRow() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.window = new android.app.Dialog(host, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        ime.apk = resources(host);
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.editor.contentMimeTypes = new String[]{"image/png"};
+        ime.connection = new BaseInputConnection(new View(host), false);
+        FrameLayout root = new FrameLayout(host);
+        FrameLayout header = new FrameLayout(host);
+        header.setId(ime.apk.getIdentifier("layout_header", "id", ime.getPackageName()));
+        LinearLayout tools = new LinearLayout(host);
+        tools.setId(ime.apk.getIdentifier("layout_toolbar", "id", ime.getPackageName()));
+        tools.addView(new View(host), 48, 48);
+        header.addView(tools, -1, -1);
+        root.addView(header, -1, 48);
+        ime.window.setContentView(root);
+        ime.window.show();
+        ClipboardManager clipboard = ime.getApplicationContext().getSystemService(ClipboardManager.class);
+        Shots source = Robolectric.setupContentProvider(Shots.class, "synthetic.images");
+        ClipStore store = new ClipStore(ime);
+        source.png = new File(sample(store).getPath());
+        Uri image = android.provider.DocumentsContract.buildDocumentUri("synthetic.images",
+                "primary:DCIM/Screenshots/new.png");
+        try {
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", "text"));
+            ClipboardImages.watch(ime, ClipboardImages::update);
+            ClipboardImages.update(ime);
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120));
+            assertEquals(1, header.getChildCount());
+            clipboard.setPrimaryClip(new ClipData("image", new String[]{"image/png"}, new ClipData.Item(image)));
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120));
+            assertEquals(2, header.getChildCount());
+            assertTrue(header.getChildAt(1) instanceof ImageButton);
+            assertTrue(header.getChildAt(1).isEnabled());
+            assertEquals(48, header.getHeight());
+            assertEquals(48, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", "new text"));
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120));
+            assertEquals(1, root.getChildCount());
+            assertEquals(1, header.getChildCount());
+            assertEquals(0, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());
+            assertTrue(store.list().isEmpty());
+        } finally {
+            ClipboardImages.stop(ime);
+            ime.window.dismiss();
+            host.finish();
+        }
+    }
+
+    @Test public void screenshotGrantStartsAtXiaomiFolder() {
+        android.content.Intent intent = ClipPicker.folderIntent("Redmi", "Xiaomi");
+        assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE, intent.getAction());
+        Uri hint = intent.getParcelableExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI);
+        assertEquals("primary:DCIM/Screenshots", android.provider.DocumentsContract.getDocumentId(hint));
+        assertEquals(0, intent.getFlags() & android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        assertFalse(ClipPicker.allowed(hint));
+    }
+
+    @Test public void nativeClipboardAndHeaderShareOnePreview() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.editor.contentMimeTypes = new String[]{"image/*"};
+        java.util.List<Uri> commits = new java.util.ArrayList<>();
+        ime.connection = new BaseInputConnection(new View(ime), false) {
+            @Override public boolean commitContent(android.view.inputmethod.InputContentInfo content, int flags, android.os.Bundle opts) {
+                commits.add(content.getContentUri());
+                return true;
+            }
+        };
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        android.content.res.Resources apk = resources(host);
+        String pkg = apk.getResourcePackageName(0x7f0a023a);
+        java.util.function.ToIntFunction<String> id = name -> {
+            int value = apk.getIdentifier(name, "id", pkg);
+            assertTrue(name, value > 0);
+            return value;
+        };
+        FrameLayout root = new FrameLayout(host);
+        FrameLayout header = new FrameLayout(host);
+        header.setId(id.applyAsInt("layout_header"));
+        root.addView(header, -1, 48);
+        LinearLayout tools = new LinearLayout(host);
+        tools.setId(id.applyAsInt("layout_toolbar"));
+        View nativeButton = new View(host);
+        tools.addView(nativeButton, 45, 45);
+        FrameLayout.LayoutParams original = new FrameLayout.LayoutParams(-1, -1);
+        original.setMarginEnd(4);
+        header.addView(tools, original);
+        LinearLayout candidates = new LinearLayout(host);
+        candidates.setId(id.applyAsInt("layout_candidate"));
+        candidates.addView(new View(host), 180, 48);
+        candidates.setVisibility(View.GONE);
+        header.addView(candidates, -1, -1);
+        FrameLayout board = new FrameLayout(host);
+        board.setId(id.applyAsInt("clipboardPanel"));
+        board.setVisibility(View.GONE);
+        root.addView(board, -1, 240);
+        FrameLayout scroll = new FrameLayout(host);
+        scroll.setId(id.applyAsInt("clipboard_nested_scroll"));
+        board.addView(scroll);
+        LinearLayout content = new LinearLayout(host);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setId(id.applyAsInt("contentPanel"));
+        View textList = new View(host);
+        content.addView(textList, -1, 90);
+        scroll.addView(content);
+        LinearLayout empty = new LinearLayout(host);
+        empty.setId(id.applyAsInt("noItemLayout"));
+        empty.setOrientation(LinearLayout.VERTICAL);
+        View message = new View(host);
+        message.setId(id.applyAsInt("noItemTextView"));
+        empty.addView(message);
+        empty.setVisibility(View.GONE);
+        board.addView(empty);
+        host.setContentView(root);
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        ClipInline binding = new ClipInline(shelf, root, id);
+        try {
+            Runnable render = () -> {
+                binding.onGlobalLayout();
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(60));
+            };
+            binding.show(null, null, 0, null);
+            render.run();
+            assertEquals(2, root.getChildCount());
+            assertEquals(2, header.getChildCount());
+            assertEquals(4, original.getMarginEnd());
+            board.setVisibility(View.VISIBLE);
+            render.run();
+            assertSame(textList, content.getChildAt(1));
+            View allow = find(content, ClipShelf.text("Screenshots zulassen", "Allow screenshots"));
+            assertNotNull(allow);
+            assertEquals(0L, shelf.store.shotSince());
+            scroll.setVisibility(View.GONE);
+            empty.setVisibility(View.VISIBLE);
+            render.run();
+            assertEquals(1, content.getChildCount());
+            assertSame(message, empty.getChildAt(1));
+            assertEquals(2, empty.getChildCount());
+            board.setVisibility(View.GONE);
+            render.run();
+            assertEquals(1, empty.getChildCount());
+            Shots source = Robolectric.setupContentProvider(Shots.class, "synthetic.images");
+            source.png = new File(sample(shelf.store).getPath());
+            Uri image = android.provider.DocumentsContract.buildDocumentUri("synthetic.images",
+                    "primary:DCIM/Screenshots/new.png");
+            ImageButton copied = new ImageButton(ime);
+            binding.show(copied, image, System.currentTimeMillis(), null);
+            render.run();
+            assertSame(header, copied.getParent());
+            for (int i = 0; i < 100 && copied.getDrawable() == null; i++) {
+                Thread.sleep(10);
+                shadowOf(Looper.getMainLooper()).idle();
+            }
+            assertTrue(copied.getDrawable() instanceof android.graphics.drawable.BitmapDrawable);
+            assertTrue(shelf.store.list().isEmpty());
+            long now = System.currentTimeMillis();
+            shelf.store.prefs.edit().putString("tree", "test").putLong("shotSince", now - 15000).apply();
+            assertTrue(shelf.store.saveShot(sample(shelf.store), "image/png", now - 1000, () -> true));
+            File shot = shelf.store.latest();
+            org.robolectric.util.ReflectionHelpers.setField(shelf, "recent", shot);
+            binding.show(copied, image, now - 5000, shot);
+            render.run();
+            assertNull(copied.getParent());
+            assertEquals(48, header.getHeight());
+            assertEquals(3, header.getChildCount());
+            assertSame(nativeButton, tools.getChildAt(0));
+            assertEquals(52, original.getMarginEnd());
+            ImageButton preview = (ImageButton) header.getChildAt(2);
+            for (int i = 0; i < 100 && !(preview.getDrawable() instanceof android.graphics.drawable.BitmapDrawable); i++) {
+                Thread.sleep(10);
+                shadowOf(Looper.getMainLooper()).idle();
+            }
+            assertTrue(preview.getDrawable() instanceof android.graphics.drawable.BitmapDrawable);
+            assertEquals(32, ((android.graphics.drawable.BitmapDrawable)preview.getDrawable()).getBitmap().getWidth());
+            tools.setVisibility(View.GONE);
+            candidates.setVisibility(View.VISIBLE);
+            render.run();
+            assertSame(header, preview.getParent());
+            assertEquals(4, original.getMarginEnd());
+            assertEquals(1, candidates.getChildCount());
+            assertEquals(48, header.getHeight());
+            board.setVisibility(View.VISIBLE);
+            scroll.setVisibility(View.VISIBLE);
+            empty.setVisibility(View.GONE);
+            render.run();
+            assertEquals(2, header.getChildCount());
+            assertSame(textList, content.getChildAt(1));
+            assertNull(find(content, ClipShelf.text("Screenshots zulassen", "Allow screenshots")));
+            assertTrue(preview.isShown());
+            assertTrue(copied.isShown());
+            assertTrue(commits.isEmpty());
+            assertTrue(preview.performClick());
+            assertEquals(java.util.Collections.singletonList(shelf.store.uri(shot)), commits);
+            assertTrue(shelf.store.list().isEmpty());
+            binding.close();
+            assertSame(textList, content.getChildAt(0));
+            assertEquals(1, content.getChildCount());
+            assertNull(preview.getParent());
+        } finally {
+            binding.close();
+            shelf.close();
+            host.finish();
+        }
     }
 
     @Test public void privateHistory() throws Exception {
@@ -150,6 +381,9 @@ public final class ClipUiTest {
         assertFalse(preview.exists());
         assertEquals(store.latest(), store.list().get(0));
         assertFalse(store.saveShot(source, "image/png", now - 1000, () -> true));
+        store.prefs.edit().putLong("lastShot", now - ClipScreens.RECENT).apply();
+        assertNull(store.latest());
+        assertEquals(1, store.list().size());
         store.prefs.edit().remove("shotSince").apply();
         assertNull(store.latest());
         assertEquals(1, store.list().size());

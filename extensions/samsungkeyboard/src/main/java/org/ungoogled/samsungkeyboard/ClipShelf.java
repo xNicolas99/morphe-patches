@@ -40,8 +40,13 @@ final class ClipShelf {
     ClipStatus status = ClipStatus.EMPTY;
     volatile ClipStatus storageStatus, scanStatus;
     private Panel panel;
+    private ClipInline inline;
     private ClipScreens screens;
     private final Runnable refresh;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener grant =
+            (prefs, key) -> {
+                if ("shotSince".equals(key)) main.post(this::syncFolder);
+            };
     private File recent;
     private volatile boolean closed;
 
@@ -51,6 +56,7 @@ final class ClipShelf {
         editor = service.getCurrentInputEditorInfo();
         connection = service.getCurrentInputConnection();
         store = new ClipStore(service);
+        store.prefs.registerOnSharedPreferenceChangeListener(grant);
         String folder = store.prefs.getString("tree", null);
         if (folder != null && ClipPicker.allowed(Uri.parse(folder))) screens = new ClipScreens(this, Uri.parse(folder));
         ClipStore.run(() -> {
@@ -63,6 +69,16 @@ final class ClipShelf {
         return "de".equals(Locale.getDefault().getLanguage()) ? de : en;
     }
 
+    private void syncFolder() {
+        if (closed) return;
+        if (screens != null) screens.stop();
+        screens = null;
+        String folder = store.prefs.getString("tree", null);
+        if (store.shotSince() > 0 && folder != null && ClipPicker.allowed(Uri.parse(folder)))
+            screens = new ClipScreens(this, Uri.parse(folder));
+        if (valid()) refresh.run();
+    }
+
     boolean history() { return store.since() > 0; }
 
     boolean valid() {
@@ -72,6 +88,8 @@ final class ClipShelf {
 
     void close() {
         closed = true;
+        store.prefs.unregisterOnSharedPreferenceChangeListener(grant);
+        if (inline != null) inline.close();
         if (screens != null) screens.stop();
         main.removeCallbacks(expire);
         if (panel != null) panel.dismiss();
@@ -94,6 +112,7 @@ final class ClipShelf {
 
     private void update() {
         if (valid() && panel != null && panel.isShowing()) panel.render();
+        if (valid() && inline != null) inline.historyChanged();
     }
 
     private final Runnable expire = this::expireShot;
@@ -118,6 +137,25 @@ final class ClipShelf {
             update();
             refresh.run();
         });
+    }
+
+    void present(View paste, Uri source, long time) {
+        if (inline == null) {
+            View decor = service.getWindow().getWindow().getDecorView();
+            inline = new ClipInline(this, decor, name ->
+                    service.getResources().getIdentifier(name, "id", service.getPackageName()));
+        }
+        inline.show(paste, source, time, recent);
+    }
+
+    void requestScreenshots() {
+        if (!valid() || store.shotSince() > 0) return;
+        try {
+            service.startActivity(new Intent(service, ClipPicker.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            if (panel != null) panel.dismiss();
+        } catch (RuntimeException unavailable) {
+            Toast.makeText(service, ClipStatus.FOLDER.toString(), Toast.LENGTH_LONG).show();
+        }
     }
 
     View quick() {
@@ -158,7 +196,7 @@ final class ClipShelf {
         return button;
     }
 
-    private void paste(File file) {
+    void paste(File file) {
         if (!valid()) return;
         Uri uri = store.uri(file);
         String type = ClipStore.mime(file);
@@ -196,7 +234,10 @@ final class ClipShelf {
             body.setPadding(dp(12), dp(8), dp(12), dp(12));
             scroll.addView(body);
             setContentView(scroll);
-            setOnDismissListener(d -> { if (panel == this) panel = null; });
+            setOnDismissListener(d -> {
+                if (panel == this) panel = null;
+                if (valid() && inline != null) inline.historyChanged();
+            });
         }
 
         @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -257,14 +298,7 @@ final class ClipShelf {
                 ClipPicker.disable(store);
                 refresh.run();
                 render();
-            } else {
-                try {
-                    service.startActivity(new Intent(service, ClipPicker.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    dismiss();
-                } catch (RuntimeException unavailable) {
-                    Toast.makeText(service, ClipStatus.FOLDER.toString(), Toast.LENGTH_LONG).show();
-                }
-            }
+            } else requestScreenshots();
         }
 
         void render() {

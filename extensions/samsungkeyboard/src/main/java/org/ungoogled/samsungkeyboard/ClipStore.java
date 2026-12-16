@@ -47,9 +47,11 @@ final class ClipStore {
     long shotSince() { return prefs.getLong("shotSince", 0); }
 
     File latest() {
+        // With history enabled a screenshot remains saved long after its quick tile has expired.
+        if (shotSince() == 0 || System.currentTimeMillis() - prefs.getLong("lastShot", 0) >= ClipScreens.RECENT)
+            return null;
         String name = prefs.getString("latest", "");
-        if (!NAME.matcher(name).matches() || shotSince() == 0
-                || System.currentTimeMillis() - prefs.getLong("lastShot", 0) >= ClipScreens.RECENT) return null;
+        if (!NAME.matcher(name).matches()) return null;
         File file = new File(directory(), name);
         return file.isFile() && live(file) ? file : null;
     }
@@ -191,12 +193,17 @@ final class ClipStore {
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getPath(), opts);
-        if (opts.outWidth <= 0 || opts.outHeight <= 0 || (long) opts.outWidth * opts.outHeight > 32000000
-                || !type.equals(opts.outMimeType) && !("image/heic".equals(type) && "image/heif".equals(opts.outMimeType)))
+        if (!type.equals(opts.outMimeType) && !("image/heic".equals(type) && "image/heif".equals(opts.outMimeType)))
             return null;
+        return sample(opts) ? BitmapFactory.decodeFile(file.getPath(), opts) : null;
+    }
+
+    static boolean sample(BitmapFactory.Options opts) {
+        if (opts.outWidth <= 0 || opts.outHeight <= 0 || (long) opts.outWidth * opts.outHeight > 32000000)
+            return false;
         opts.inSampleSize = 1;
         while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 192) opts.inSampleSize *= 2;
         opts.inJustDecodeBounds = false;
-        return BitmapFactory.decodeFile(file.getPath(), opts);
+        return true;
     }
 }

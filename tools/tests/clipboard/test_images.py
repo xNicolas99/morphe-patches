@@ -15,6 +15,9 @@ STUBS = {
         static ClipShelf instance;
         ClipShelf(android.inputmethodservice.InputMethodService service, Runnable refresh) { instance = this; }
         android.view.View quick() { return null; }
+        android.net.Uri preview;
+        android.view.View action;
+        void present(android.view.View v, android.net.Uri image, long time) { preview=image; action=v; }
         ClipStatus status;
         boolean history() { return false; }
         boolean valid() { return true; }

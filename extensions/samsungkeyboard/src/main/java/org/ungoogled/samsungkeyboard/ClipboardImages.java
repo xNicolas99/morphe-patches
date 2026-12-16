@@ -26,7 +26,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-/** Offer the current image clip in an opted-in IME session. Only the opt-in shelf reads image bytes. */
+/** Offer the current image clip in an opted-in IME session. Only the opt-in shelf retains copied images. */
 final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedListener {
     private static final String[] FORMATS = {
             "image/png", "image/jpeg", "image/webp", "image/gif", "image/heif", "image/heic", "image/avif", "image/bmp"
@@ -57,7 +57,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             scheduled = false;
             checked = false;
             InputMethodService service = owner.get();
-            if (service != null && service.isInputViewShown()) refresh.accept(service);
+            if (service != null) refresh.accept(service);
         }, ++retries == 1 ? 200 : 650);
     }
     private Image current;
@@ -127,6 +127,13 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         return session.shelf.tool();
     }
 
+    static String normalize(String type) {
+        if (type == null) return null;
+        int end = type.indexOf(';');
+        String value = (end < 0 ? type : type.substring(0, end)).trim().toLowerCase(Locale.ROOT);
+        return "image/jpg".equals(value) ? "image/jpeg" : value;
+    }
+
     static boolean supported(String type) {
         for (String format : FORMATS) if (format.equals(type)) return true;
         return false;
@@ -136,11 +143,31 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         if (editor == null) return true; // capture only, no destination
         if (editor.contentMimeTypes == null) return false;
         for (String mime : editor.contentMimeTypes)
-            if (mime != null && ClipDescription.compareMimeTypes(type, mime)) return true;
+            if (mime != null && ClipDescription.compareMimeTypes(type, normalize(mime))) return true;
         return false;
     }
 
-    static View create(InputMethodService service) {
+    /** The clipboard has its own lifecycle. It never requests a word row or shifts IME insets. */
+    static void update(InputMethodService service) {
+        ClipboardImages session = active;
+        if (session == null || session.owner.get() != service) return;
+        try {
+            if (!service.isInputViewShown() || service.getCurrentInputConnection() == null) {
+                session.retry();
+                return;
+            }
+            View paste = create(service, true);
+            if (session != active || session.shelf == null || !session.shelf.valid()) return;
+            Image image = session.current;
+            session.shelf.present(paste, image == null ? null : image.uri, image == null ? 0 : image.time);
+        } catch (RuntimeException ignored) {
+            // OEMs can replace the window while the IME is starting.
+        }
+    }
+
+    static View create(InputMethodService service) { return create(service, false); }
+
+    private static View create(InputMethodService service, boolean inline) {
         try {
             ClipboardImages session = active;
             EditorInfo info = service.getCurrentInputEditorInfo();
@@ -151,7 +178,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                 if (active == session) session.refresh.accept(service);
             });
             boolean store = session.shelf.history();
-            if (!store && (info.contentMimeTypes == null || info.contentMimeTypes.length == 0)) {
+            if (!inline && !store && (info.contentMimeTypes == null || info.contentMimeTypes.length == 0)) {
                 session.shelf.status = ClipStatus.EDITOR;
                 return null;
             }
@@ -159,17 +186,22 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             if (!session.checked) {
                 session.checked = true;
                 try {
-                    Image candidate = session.read(service, store ? null : info, null);
+                    Image candidate = session.read(service, store || inline ? null : info, null);
                     if (candidate != null) {
-                        if (!candidate.generic && accepts(candidate.description, info, null)) session.current = candidate;
-                        if (candidate.generic || store) session.identify(service, info, connection, candidate);
+                        if (!candidate.generic && (inline || accepts(candidate.description, info, null))) {
+                            session.current = candidate;
+                            if (!accepts(candidate.description, info, null)) session.shelf.status = ClipStatus.EDITOR;
+                        }
+                        if (candidate.generic || store) session.identify(service, info, connection, candidate, inline);
                     }
                 } catch (RuntimeException unavailable) {
                     session.shelf.status = ClipStatus.BUSY;
                     session.retry();
                 }
             }
-            return session.current == null ? session.shelf.quick() : new Paste(service, session, info, connection);
+            if (session.current == null) return inline ? null : session.shelf.quick();
+            if (!accepts(session.current.description, info, session.current.resolved)) return null;
+            return new Paste(service, session, info, connection);
         } catch (RuntimeException ignored) {
             return null;
         }
@@ -185,7 +217,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         return description.getMimeTypeCount() > 0;
     }
 
-    private void identify(InputMethodService service, EditorInfo info, InputConnection connection, Image image) {
+    private void identify(InputMethodService service, EditorInfo info, InputConnection connection, Image image, boolean inline) {
         probe = image;
         resolve(service.getApplicationContext().getContentResolver(), image.uri, main, type -> {
             if (active != this || probe != image) return;
@@ -199,12 +231,13 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                 if (!service.isInputViewShown() || service.getCurrentInputEditorInfo() != info
                         || service.getCurrentInputConnection() != connection
                         || !allowed(info)) return;
-                if (image.matches(read(service, shelf.history() ? null : info, type))
+                if (image.matches(read(service, inline || shelf.history() ? null : info, type))
                         && accepts(image.description, null, type)) {
                     int ticket = revision;
                     shelf.capture(image.uri, type, image.time, () -> ticket == revision);
                     if (!compatible(info, type)) shelf.status = ClipStatus.EDITOR;
-                    if (image.generic && compatible(info, type)) {
+                    image.resolved = type;
+                    if (image.generic && (inline || compatible(info, type))) {
                         current = image;
                         refresh.accept(service);
                     }
@@ -221,7 +254,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             if (actual != null && !type.equals(actual)) continue;
             boolean offered = generic(description);
             for (int i = 0; i < description.getMimeTypeCount(); i++) {
-                String mime = description.getMimeType(i);
+                String mime = normalize(description.getMimeType(i));
                 if (type.equals(mime) || "image/*".equals(mime)) offered = true;
             }
             if (offered && compatible(editor, type)) return true;
@@ -234,6 +267,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         final long time;
         final ClipDescription description;
         final boolean generic;
+        String resolved;
         Image(Uri uri, ClipDescription description) {
             this.uri = uri;
             this.description = description;
@@ -379,7 +413,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         TYPES.execute(() -> {
             String type = null;
             try {
-                type = resolver.getType(uri);
+                type = normalize(resolver.getType(uri));
             } catch (RuntimeException ignored) {}
             String result = type;
             main.post(() -> {

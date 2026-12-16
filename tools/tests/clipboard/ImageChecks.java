@@ -162,5 +162,24 @@ public final class ImageChecks {
         android.os.Handler.main.complete();
         assert ClipboardImages.create(ime) == null;
         ClipboardImages.stop(ime);
+
+        // Default mode shows the current clip inside Samsung even if persistent history is off.
+        ClipboardImages.watch(ime, ClipboardImages::update);
+        ime.editor.contentMimeTypes = null;
+        clipboard.set(image);
+        assert ClipShelf.instance.preview == image.uri;
+        assert ClipShelf.instance.action == null;
+        ime.editor.contentMimeTypes = new String[]{"image/jpeg"};
+        ClipData jpg = new ClipData("image/jpg", URI);
+        clipboard.set(jpg);
+        assert ClipShelf.instance.preview == jpg.uri && ClipShelf.instance.action != null;
+        ime.resolver.type = "IMAGE/JPEG; charset=binary";
+        ClipShelf.instance.action.performClick();
+        ClipShelf.instance.action.handler.complete();
+        assert field.writes == 3 && field.received.description.hasMimeType("image/jpeg");
+        jpg.description.sensitive = true;
+        clipboard.set(jpg);
+        assert ClipShelf.instance.preview == null && ClipShelf.instance.action == null;
+        ClipboardImages.stop(ime);
     }
 }

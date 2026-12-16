@@ -35,13 +35,23 @@ public final class ClipPicker extends Activity {
         }
     }
 
+    static Intent folderIntent(String brand, String manufacturer) {
+        String device = (brand + " " + manufacturer).toLowerCase(Locale.ROOT);
+        String directory = device.contains("xiaomi") || device.contains("redmi") || device.contains("poco")
+                || device.contains("samsung") ? "DCIM" : "Pictures";
+        Uri initial = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
+                "primary:" + directory + "/Screenshots");
+        return new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                .putExtra(DocumentsContract.EXTRA_INITIAL_URI, initial)
+                .addFlags(READ | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) return;
         try {
-            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                    .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-                    .addFlags(READ | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), 1);
+            startActivityForResult(folderIntent(android.os.Build.BRAND, android.os.Build.MANUFACTURER), 1);
         } catch (RuntimeException unavailable) {
             error();
             finish();

@@ -53,11 +53,6 @@ public final class LocalSuggestions {
                 && service.isInputViewShown() && connection != null && connection == service.getCurrentInputConnection();
     }
 
-    private static boolean imagesAllowed(InputMethodService service) {
-        return useImages() && !restarting && owner.get() == service && service.isInputViewShown()
-                && service.getCurrentInputConnection() != null && ClipboardImages.allowed(service.getCurrentInputEditorInfo());
-    }
-
     /** A restart can happen on every correction. Invalidate actions immediately, keep only the row's footprint. */
     public static void begin(InputMethodService service, EditorInfo next, boolean restart) {
         if (owner.get() != service) return;
@@ -91,8 +86,11 @@ public final class LocalSuggestions {
             // superseded the initial query and its debounce timer keeps being postponed.
             SamsungCandidates bar = row.get();
             if (useWords() && !unavailable && (bar == null || bar.getParent() == null)) idle(service);
-            if (useImages()) ClipboardImages.watch(service, LocalSuggestions::refresh);
-            if (ticket == generation) refresh(service);
+            if (useImages()) {
+                ClipboardImages.watch(service, ClipboardImages::update);
+                ClipboardImages.update(service);
+            }
+            if (ticket == generation && (useWords() || useMic())) refresh(service);
         });
     }
 
@@ -138,7 +136,7 @@ public final class LocalSuggestions {
     static boolean current(SamsungCandidates bar) {
         InputMethodService service = owner.get();
         return row.get() == bar && service != null && bar.getContext() == service
-                && (eligible(service, service.getCurrentInputConnection()) || imagesAllowed(service));
+                && eligible(service, service.getCurrentInputConnection());
     }
 
     private static void hide(InputMethodService service) {
@@ -165,19 +163,6 @@ public final class LocalSuggestions {
         try {
             EditorInfo info = service.getCurrentInputEditorInfo();
             SamsungCandidates bar = row.get();
-            // Some rich editors suppress suggestions. Keep image actions independent of reading text.
-            if (imagesAllowed(service)) {
-                View image = ClipboardImages.create(service);
-                View shelf = ClipboardImages.tool(service);
-                if (image != null || shelf != null) {
-                    bar = barFor(service);
-                    bar.removeAllViews();
-                    if (image != null) bar.addTool(image);
-                    if (shelf != null) bar.addTool(shelf);
-                    bar.showRow();
-                    return;
-                }
-            }
             // A transiently missing connection is not a request to shrink the chat. Never add a
             // new row without a connection, and never keep actions or text from a previous editor.
             boolean attached = bar != null && bar.getContext() == service && bar.getParent() != null;
@@ -194,7 +179,7 @@ public final class LocalSuggestions {
     }
 
     public static void changed(InputMethodService service, int oldStart, int oldEnd, int start, int end) {
-        if (owner.get() != service || restarting) return;
+        if (owner.get() != service || restarting || (!useWords() && !useMic())) return;
         if (useMic()) KeyboardMic.stop(service);
         if (start != end || start < 0) {
             generation++;
@@ -368,11 +353,8 @@ public final class LocalSuggestions {
                                 long ticket, WordWindow value, List<String> results, List<String> saved) {
         SamsungCandidates bar = barFor(service);
         bar.removeAllViews();
-        View image = useImages() ? ClipboardImages.create(service) : null;
-        View shelf = useImages() ? ClipboardImages.tool(service) : null;
         View mic = useMic() ? KeyboardMic.create(service) : null;
-        int tools = (image == null ? 0 : 1) + (mic == null ? 0 : 1) + (shelf == null ? 0 : 1);
-        int remaining = tools >= 2 ? 2 : 3;
+        int remaining = 3;
         Undo back = undo;
         if (back != null && back.matches(value)) {
             action(bar, "↶ " + back.original, service, connection, ticket, value, () -> {
@@ -408,8 +390,6 @@ public final class LocalSuggestions {
                 });
             }
         }
-        if (image != null) bar.addTool(image);
-        if (shelf != null) bar.addTool(shelf);
         if (mic != null) bar.addTool(mic);
         if (bar.getChildCount() == 0) {
             idle(service);

@@ -232,7 +232,7 @@ with TemporaryDirectory() as work:
     print("Candidate fallback, visibility, content preservation and teardown passed")
 
 
-def session_test(work, sdk, auto):
+def session_test(work, sdk, auto, images_only=False):
     """Run the actual IME callbacks against a controllable editor with real local dictionaries."""
     app = dict(stubs)
     del app[pkg + ".LocalSuggestions"]
@@ -316,13 +316,42 @@ def session_test(work, sdk, auto):
             static android.view.View create(Object s) { throw new AssertionError(); }
         }""",
         pkg + ".ClipboardImages": """class ClipboardImages {
-            static android.view.View tool(Object s) { throw new AssertionError(); }
+            static void update(Object s) { throw new AssertionError(); }
             static boolean allowed(Object info) { throw new AssertionError(); }
             static void watch(Object s,java.util.function.Consumer<android.inputmethodservice.InputMethodService> f) {throw new AssertionError();}
             static void stop(Object s) { throw new AssertionError(); }
             static android.view.View create(Object s) { throw new AssertionError(); }
         }""",
     })
+    if images_only:
+        app[pkg + ".ClipboardImages"] = """class ClipboardImages {
+            static int updates, stops;
+            static java.util.function.Consumer<android.inputmethodservice.InputMethodService> refresh;
+            static void watch(Object service, java.util.function.Consumer<android.inputmethodservice.InputMethodService> callback) {
+                refresh = callback;
+            }
+            static void update(Object service) { updates++; }
+            static void stop(Object service) { stops++; }
+            public static void main(String[] args) {
+                var service = new android.inputmethodservice.InputMethodService();
+                var frame = new android.widget.FrameLayout();
+                frame.height = 1000;
+                service.decor.content = frame;
+                LocalSuggestions.start(service);
+                android.os.Handler.drain();
+                assert updates == 1;
+                refresh.accept(service);
+                LocalSuggestions.changed(service, 0, 0, 1, 1);
+                android.os.Handler.drain();
+                var out = new android.inputmethodservice.InputMethodService.Insets();
+                LocalSuggestions.insets(out);
+                assert updates == 2 && frame.getChildCount() == 0;
+                assert out.contentTopInsets == 500 && out.visibleTopInsets == 500;
+                LocalSuggestions.clear(service);
+                assert stops == 1 && frame.getChildCount() == 0;
+                System.out.println("Image-only session keeps Samsung insets and never creates a candidate row");
+            }
+        }"""
     files = [extension / (name + ".java") for name in ("SamsungCandidates", "CompletionWords", "PersonalWords", "WordWindow")]
     for name, body in app.items():
         package, _, cls = name.rpartition(".")
@@ -330,14 +359,21 @@ def session_test(work, sdk, auto):
         file.write_text(f"package {package}; public {body}")
         files.append(file)
     local = Path(work, "LocalSuggestions.java")
-    local.write_text((extension / local.name).read_text()
-                     .replace("useWords() { return false;", "useWords() { return true;")
-                     .replace("useAuto() { return false;", "useAuto() { return " + str(auto).lower() + ";"))
-    subprocess.run(["javac", "-classpath", sdk, "-d", work, local, Path(__file__).with_name("SessionChecks.java"), *files], check=True)
-    subprocess.run(["java", "-ea", "-cp", os.pathsep.join([work, sdk]), pkg + ".SessionChecks", str(auto)], check=True)
+    code = (extension / local.name).read_text()
+    if images_only:
+        local.write_text(code.replace("useImages() { return false;", "useImages() { return true;"))
+    else:
+        local.write_text(code.replace("useWords() { return false;", "useWords() { return true;")
+                         .replace("useAuto() { return false;", "useAuto() { return " + str(auto).lower() + ";"))
+        files.append(Path(__file__).with_name("SessionChecks.java"))
+    subprocess.run(["javac", "-classpath", sdk, "-d", work, local, *files], check=True)
+    test = "ClipboardImages" if images_only else "SessionChecks"
+    subprocess.run(["java", "-ea", "-cp", os.pathsep.join([work, sdk]), pkg + "." + test, str(auto)], check=True)
 
 
 if "ANDROID_JAR" in os.environ:
     for auto in (False, True):
         with TemporaryDirectory() as work:
             session_test(work, os.environ["ANDROID_JAR"], auto)
+    with TemporaryDirectory() as work:
+        session_test(work, os.environ["ANDROID_JAR"], False, images_only=True)
