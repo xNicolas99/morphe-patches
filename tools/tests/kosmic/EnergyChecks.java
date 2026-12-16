@@ -32,6 +32,22 @@ public class EnergyChecks {
         assert stats.count==2 && Math.abs(stats.mean-.6)<1E-8 && stats.spread()==0;
         stats.add(-.6);
         assert stats.spread() > stats.mean;
+        KosmicProfile profile = new KosmicProfile(1);
+        profile.feedback = KosmicProfile.NONE;
+        assert profile.hasMotion();
+        profile.strength = 0;
+        assert !profile.hasMotion();
+        profile.strength = 75;
+        profile.scene = 0;
+        assert !profile.hasMotion();
+        profile.scene = 2;
+        profile.idle = 0;
+        assert !profile.hasMotion();
+        profile.buddy = 1;
+        assert profile.hasMotion();
+        profile.buddy = 0;
+        profile.feedback = KosmicProfile.LIGHT;
+        assert profile.hasMotion();
         for (int d=1;d<=10;d++) {
             KosmicProfile p = new KosmicProfile(d);
             for (int effect=0;effect<=7;effect++) {

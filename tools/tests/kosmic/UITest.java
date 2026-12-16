@@ -115,6 +115,10 @@ public class UITest {
         tap(v,"Vergleich vormerken · 2 × 2 Min.");
         assertNotNull(find(v,"Vergleich abbrechen"));
         tap(v,"Vergleich abbrechen");
+        tap(v,"Motive");tap(v,"Ohne");tap(v,"RGB");tap(v,"Aus");tap(v,"Akku");tap(v,"Still");
+        assertFalse(find(v,"Vergleich vormerken · 2 × 2 Min.").isEnabled());
+        tap(v,"10 s");
+        assertTrue(find(v,"Vergleich vormerken · 2 × 2 Min.").isEnabled());
         tap(v,"Design");tap(v,"Blutmond");
         assertEquals(3,KosmicRuntime.profile.scene);
         assertEquals(1,KosmicRuntime.profile.buddy);
@@ -283,5 +287,16 @@ public class UITest {
         assertTrue(refreshed.report(false).contains("Screen brightness"));
         meter.toggle();meter.open();assertTrue(meter.testing());meter.close();
         assertFalse(refreshed.report(true).contains("Displayhelligkeit"));
+        p.feedback=KosmicProfile.NONE;
+        p.buddy=0;
+        p.idle=0;
+        KosmicMeter still=new KosmicMeter(a,p);
+        still.toggle();still.open(); // A request left by an older version.
+        assertFalse(still.testing());
+        assertFalse(still.armed());
+        assertTrue(still.report(true).contains("Aktiviere"));
+        assertTrue(still.report(false).contains("Enable background"));
+        waitFor(1000);still.close();
+        assertTrue(still.report(true).contains("0:00:01"));
     }
 }

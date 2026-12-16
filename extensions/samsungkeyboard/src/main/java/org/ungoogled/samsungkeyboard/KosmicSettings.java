@@ -358,11 +358,14 @@ public final class KosmicSettings extends LinearLayout {
             label(meter.report(de),14,TEXT);
             label(tr("Schätzung für die Bewegung. Der Zähler misst das ganze Handy, inklusive Display und anderer Apps. Die Vorschau zählt nicht mit.",
                     "Motion estimate. The counter covers the full phone including screen and other apps. Preview excluded."),13,MUTED);
-            action(meter.armed() ? tr("Vergleich abbrechen","Cancel comparison") :
-                    tr("Vergleich vormerken · 2 × 2 Min.","Arm comparison · 2 × 2 min")).setOnClickListener(v -> {
+            Button compare = action(meter.armed() ? tr("Vergleich abbrechen","Cancel comparison") :
+                    tr("Vergleich vormerken · 2 × 2 Min.","Arm comparison · 2 × 2 min"));
+            compare.setEnabled(value.hasMotion() || meter.armed());
+            if (!compare.isEnabled()) compare.setTextColor(MUTED);
+            compare.setOnClickListener(v -> {
                 meter.toggle(); page();
             });
-            label(tr("Ohne Ladekabel in einer App vier Minuten ähnlich tippen. Helligkeit konstant halten. Die Bewegung wechselt nach zwei Minuten automatisch. Danach erneut hier öffnen.",
+            if (value.hasMotion()) label(tr("Ohne Ladekabel in einer App vier Minuten ähnlich tippen. Helligkeit konstant halten. Die Bewegung wechselt nach zwei Minuten automatisch. Danach erneut hier öffnen.",
                     "Unplug and type at a steady pace for four minutes in one app. Keep brightness fixed. Motion switches automatically halfway. Return here for the result."),13,MUTED);
             action(tr("Android-App-Info öffnen","Open Android app info")).setOnClickListener(v -> {
                 try {

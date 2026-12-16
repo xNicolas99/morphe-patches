@@ -18,6 +18,7 @@ final class KosmicMeter {
     private final String id;
     private final SharedPreferences prefs;
     private final BatteryManager battery;
+    private final boolean hasMotion;
     private final KosmicEnergy stats = new KosmicEnergy();
     private long since, animating, visible, animated, phase;
     private boolean running, firstStill;
@@ -29,6 +30,7 @@ final class KosmicMeter {
     KosmicMeter(Context context, KosmicProfile profile) {
         app = context.getApplicationContext();
         id = "k1." + profile.pack() + ".";
+        hasMotion = profile.hasMotion();
         battery = app.getSystemService(BatteryManager.class);
         prefs = app.getSharedPreferences("kosmic_usage", Context.MODE_PRIVATE);
         load();
@@ -121,6 +123,7 @@ final class KosmicMeter {
     }
 
     private void begin() {
+        if (!hasMotion) { finish("no_motion"); return; }
         start = counter();
         percentage = level();
         if (!KosmicEnergy.supported(start, percentage) || !unplugged()) { finish("unavailable"); return; }
@@ -218,6 +221,9 @@ final class KosmicMeter {
             else text += de ?
                     "\nMehrverbrauch noch nicht eindeutig." : "\nNo clear evidence of extra drain yet.";
         } else text += de ? "\n\nNoch keine Schätzung für diese Auswahl." : "\n\nNo estimate for these settings yet.";
+        if (!hasMotion) return text + (de ?
+                "\nAktiviere für den Vergleich einen bewegten Hintergrund, einen Tasteneffekt oder einen Begleiter." :
+                "\nEnable background motion, a key effect or a companion to compare battery use.");
         if (requested()) return text + (de ? "\nVergleich vorgemerkt. Jetzt die Tastatur öffnen." : "\nComparison armed. Open the keyboard now.");
         if ("unavailable".equals(note)) text += de ?
                 "\nLetzter Vergleich nicht gestartet. Prüfe Ladekabel, Akkustand und Ladungszähler." :

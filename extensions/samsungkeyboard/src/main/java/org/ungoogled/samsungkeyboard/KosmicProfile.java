@@ -45,6 +45,10 @@ final class KosmicProfile {
         legacyLight = 0;
     }
 
+    boolean hasMotion() {
+        return (scene != 0 && strength > 0 && idle != 0) || feedback != NONE || buddy != 0;
+    }
+
     KosmicPalette palette() {
         // Even with lighting off, the wallpaper can still wake on press via the edge marker.
         boolean wakeOnly = feedback == NONE && (buddy != 0 || (scene != 0 && strength != 0 && idle != 0));
