@@ -235,6 +235,7 @@ public class UITest {
         var power=new android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED)
             .putExtra("status",android.os.BatteryManager.BATTERY_STATUS_DISCHARGING).putExtra("plugged",0);
         app.sendStickyBroadcast(power);
+        android.provider.Settings.System.putInt(app.getContentResolver(),"screen_brightness",120);
         battery.setIntProperty(4,80);
         battery.setIntProperty(1,4000000);
         KosmicProfile p=new KosmicProfile(9);
@@ -271,5 +272,16 @@ public class UITest {
         battery.setIntProperty(1,Integer.MIN_VALUE);
         meter.toggle();meter.open();assertFalse(meter.testing());meter.close();
         assertTrue(meter.report(true).contains("Ladungszähler"));
+        battery.setIntProperty(1,4000000);
+        KosmicMeter refreshed=new KosmicMeter(a,p);
+        assertTrue(refreshed.report(true).contains("Letzter Vergleich nicht gestartet"));
+        assertTrue(refreshed.report(false).contains("charge counter"));
+        android.provider.Settings.System.putInt(app.getContentResolver(),"screen_brightness",-1);
+        meter.toggle();meter.open();assertFalse(meter.testing());meter.close();
+        android.provider.Settings.System.putInt(app.getContentResolver(),"screen_brightness",120);
+        assertTrue(refreshed.report(true).contains("Displayhelligkeit"));
+        assertTrue(refreshed.report(false).contains("Screen brightness"));
+        meter.toggle();meter.open();assertTrue(meter.testing());meter.close();
+        assertFalse(refreshed.report(true).contains("Displayhelligkeit"));
     }
 }

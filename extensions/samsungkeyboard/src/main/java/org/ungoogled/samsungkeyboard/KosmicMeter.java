@@ -126,6 +126,7 @@ final class KosmicMeter {
         if (!KosmicEnergy.supported(start, percentage) || !unplugged()) { finish("unavailable"); return; }
         firstStill = stats.count % 2 == 0;
         brightness = brightness();
+        if (brightness < 0) { finish("brightness_unavailable"); return; }
         phase = SystemClock.elapsedRealtime();
         middle = 0;
         running = true;
@@ -218,6 +219,12 @@ final class KosmicMeter {
                     "\nMehrverbrauch noch nicht eindeutig." : "\nNo clear evidence of extra drain yet.";
         } else text += de ? "\n\nNoch keine Schätzung für diese Auswahl." : "\n\nNo estimate for these settings yet.";
         if (requested()) return text + (de ? "\nVergleich vorgemerkt. Jetzt die Tastatur öffnen." : "\nComparison armed. Open the keyboard now.");
+        if ("unavailable".equals(note)) text += de ?
+                "\nLetzter Vergleich nicht gestartet. Prüfe Ladekabel, Akkustand und Ladungszähler." :
+                "\nLast comparison could not start. Check the charger, battery level and charge counter.";
+        if ("brightness_unavailable".equals(note)) text += de ?
+                "\nLetzter Vergleich nicht gestartet. Die Displayhelligkeit war nicht lesbar." :
+                "\nLast comparison could not start. Screen brightness was unavailable.";
         if ("invalid".equals(note)) text += de ? "\nZu grobe oder unstete Messwerte." : "\nGauge too coarse or unstable.";
         if ("interrupted".equals(note)) text += de ? "\nUnterbrochen. Nur vollständige Vergleiche zählen." : "\nInterrupted. Only complete pairs count.";
         if (!KosmicEnergy.supported(counter(), level()) || !unplugged())
