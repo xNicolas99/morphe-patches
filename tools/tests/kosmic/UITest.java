@@ -192,6 +192,40 @@ public class UITest {
         a.setContentView(new View(a));waitFor(100);
         assertSame(original,board.getBackground());
     }
+    @Test public void companionRemainsOnScreen() {
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        KosmicProfile p=new KosmicProfile(9);
+        p.stickers=false;
+        assertTrue(KosmicRuntime.save(a,p));
+        for (boolean preview : new boolean[]{false,true}) {
+            LinearLayout board=new LinearLayout(a);
+            Button key=new Button(a);
+            board.addView(key,new LinearLayout.LayoutParams(55,80));
+            a.setContentView(board);
+            waitFor(200);
+            if (preview) KosmicScene.preview(board,p);
+            else KosmicScene.key(key,p.palette(),false);
+            KosmicScene scene=KosmicScene.find(board);
+            scene.run();
+            var sprites=android.graphics.Bitmap.createBitmap(128,128,android.graphics.Bitmap.Config.ARGB_8888);
+            org.robolectric.util.ReflectionHelpers.setField(scene.art,"friends",sprites);
+            android.graphics.drawable.Drawable overlay=org.robolectric.util.ReflectionHelpers.getField(scene,"front");
+            android.graphics.RectF bounds=org.robolectric.util.ReflectionHelpers.getField(scene.art,"dest");
+            for (int w : new int[]{360,720}) {
+                int h=w==360 ? 240 : 120;
+                board.layout(0,0,w,h);
+                var canvas=new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888));
+                for (int ms : new int[]{0,125,250}) {
+                    org.robolectric.util.ReflectionHelpers.setField(overlay,"hop",android.os.SystemClock.uptimeMillis()-ms);
+                    bounds.setEmpty();
+                    overlay.draw(canvas);
+                    assertFalse(bounds.isEmpty());
+                    assertTrue(bounds.toString(),bounds.top>=0 && bounds.bottom<=h && bounds.left>=0 && bounds.right<=w);
+                }
+            }
+        }
+    }
+
     @Test public void closingAtComparisonDeadline() throws Exception {
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
         var battery=Shadows.shadowOf(a.getSystemService(android.os.BatteryManager.class));

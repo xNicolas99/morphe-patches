@@ -380,7 +380,7 @@ final class KosmicScene extends Drawable implements View.OnAttachStateChangeList
                 float x = to == 0 ? host.getWidth()*.5f : from+(to-from)*f;
                 // Keep the companion at the upper edge, outside the center of the key legends.
                 art.sprite(c,p.buddy-1,Math.max(size/2,Math.min(host.getWidth()-size/2,x)),
-                        size*((preview ? .55f : .45f)-.15f*(float)Math.sin(f*Math.PI)),size);
+                        size*(.60f-.10f*(float)Math.sin(f*Math.PI)),size);
             }
             for (int i=0;i<starts.length;i++) {
                 if (starts[i] == 0) continue;
