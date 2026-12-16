@@ -1,6 +1,10 @@
 # Nicolas Patches
 
-281 Patches für 89 Android-Pakete, darunter Google Maps, Waze, Gmail, Samsung Keyboard und weitere Apps von Samsung, Xiaomi und anderen Herstellern. Die [vollständige Liste](#patches) zeigt die Optionen pro App. **2.11.0-dev.21 ist eine Testversion** dieses unabhängigen Forks von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software).
+**Nicolas Patches** ist eine Sammlung für den [Morphe Manager](https://morphe.software). Damit kannst du unter anderem die Samsung-Tastatur auf Geräten ohne One UI nutzen, Google Maps anpassen und Funktionen in Waze, Gmail und Google Fotos ändern. Das Projekt ist ein unabhängiger Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches).
+
+<!-- APP_SUMMARY_START -->
+**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.21** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
+<!-- APP_SUMMARY_END -->
 
 ## Patch-Quelle einrichten
 
@@ -15,6 +19,110 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.
 Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App.
 
 Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/c3f780ac03172dd3a7dcd4bab5d354ec1d9b424d/patches-2.11.0-dev.21.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/c3f780ac03172dd3a7dcd4bab5d354ec1d9b424d/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
+
+## Unterstützte Apps
+
+Neben **Samsung Keyboard**, **Samsung Notes**, **Samsung Gallery** und **Good Lock** enthält die Sammlung Patches für **Xiaomi Gallery**, **HyperOS Launcher**, **OnePlus Camera** und weitere Apps von Honor, Sony, LG, Nothing und anderen Herstellern.
+
+Öffne die Tabelle und suche nach dem App-Namen oder der Paket-ID. Die Anzahl bezeichnet die für dieses Paket angebotenen Patches. Ein Strich bedeutet, dass der Katalog kein Dateiformat nennt. Prüfe vor dem Patchen die [unterstützten App-Versionen und Optionen](#patches). Die Aufnahme in den Katalog garantiert keine Kompatibilität mit jedem Gerät.
+
+<!-- APP_INDEX_START -->
+<details><summary>Alle 89 Android-Pakete anzeigen</summary>
+
+| App | Android-Paket | Patches | Format |
+|---|---|---:|---|
+| AllTrails | `com.alltrails.alltrails` | 9 | APKM |
+| ASUS Launcher | `com.asus.launcher` | 1 | APK |
+| Gmail | `com.google.android.gm` | 13 | APKM |
+| Good Lock | `com.samsung.android.goodlock` | 2 | APK |
+| Google Maps | `com.google.android.apps.maps` | 34 | APKM |
+| Google Photos | `com.google.android.apps.photos` | 4 | APKM |
+| Home Up | `com.samsung.android.app.homestar` | 2 | APK |
+| Honor Calculator | `com.hihonor.calculator` | 1 | APK |
+| Honor Calendar | `com.hihonor.calendar` | 1 | APK |
+| Honor Clock | `com.hihonor.deskclock` | 1 | APK |
+| Honor Compass | `com.hihonor.compass` | 1 | APK |
+| Honor Files | `com.hihonor.filemanager` | 1 | APK |
+| Honor Home | `com.hihonor.android.launcher` | 1 | APK |
+| Honor Notes | `com.hihonor.notepad` | 1 | APK |
+| Honor Recorder | `com.hihonor.soundrecorder` | 1 | APK |
+| Honor Screen recording | `com.hihonor.screenrecorder` | 1 | APK |
+| Honor Video Player | `com.hihonor.hnvideoplayer` | 1 | APK |
+| Honor Weather | `com.hihonor.android.totemweather` | 1 | APK |
+| HyperOS Launcher | `com.miui.home` | 1 | APK |
+| LG Gallery | `com.android.gallery3d` | 1 | APK |
+| LG Health | `com.lge.lifetracker` | 1 | APK |
+| LG QuickMemo+ | `com.lge.qmemoplus` | 1 | APK |
+| Moto App Launcher | `com.motorola.launcher3` | 1 | APK |
+| Nothing Gallery | `com.nothing.gallery` | 1 | – |
+| Nothing Launcher | `com.nothing.launcher` | 1 | APKM |
+| Nothing Recorder | `com.nothing.soundrecorder` | 1 | APK |
+| Nothing Screenshot | `com.nothing.ntscreenshot` | 1 | APK |
+| One Hand Operation + | `com.samsung.android.sidegesturepad` | 2 | APK |
+| One UI Home | `com.sec.android.app.launcher` | 2 | APK |
+| OnePlus Calculator | `com.oneplus.calculator` | 2 | APK |
+| OnePlus Camera | `com.oplus.camera` | 3 | APK |
+| OnePlus Clock | `com.oneplus.deskclock` | 2 | APK |
+| OnePlus Compass | `com.coloros.compass2` | 2 | APK |
+| OnePlus Contacts | `com.android.contacts` | 3 | APK |
+| OnePlus Documents | `andes.oplus.documentsreader` | 2 | APK |
+| OnePlus Launcher (OxygenOS 11) | `net.oneplus.launcher` | 2 | APK |
+| OnePlus My Files | `com.oneplus.filemanager` | 2 | APK |
+| OnePlus Notes | `com.oneplus.note` | 2 | APK |
+| OnePlus Photos | `com.oneplus.gallery` | 2 | APK |
+| OnePlus Recorder | `com.oneplus.soundrecorder` | 2 | APK |
+| OnePlus Screen Recording | `com.oplus.screenrecorder` | 2 | APK |
+| OnePlus System Launcher | `com.android.launcher` | 2 | APK |
+| OnePlus Weather | `net.oneplus.weather` | 2 | APK |
+| PdfCraft | `io.github.artcraftandroid.pdfcraft` | 2 | APK |
+| Pixel Launcher | `com.google.android.apps.nexuslauncher` | 1 | APK |
+| RedMagic Game Space | `cn.nubia.gamelauncher` | 1 | APK |
+| Samsung Calculator | `com.sec.android.app.popupcalculator` | 2 | APK |
+| Samsung Calendar | `com.samsung.android.calendar` | 2 | APK |
+| Samsung Capture | `com.samsung.android.app.smartcapture` | 2 | APK |
+| Samsung Clock | `com.sec.android.app.clockpackage` | 2 | APK |
+| Samsung Contacts | `com.samsung.android.app.contacts` | 2 | APK |
+| Samsung Editor Lite | `com.samsung.app.newtrim` | 2 | APK |
+| Samsung Email | `com.samsung.android.email.provider` | 2 | APK |
+| Samsung Finder | `com.samsung.android.app.galaxyfinder` | 2 | APK |
+| Samsung Gallery | `com.sec.android.gallery3d` | 8 | APK |
+| Samsung Health | `com.sec.android.app.shealth` | 1 | APK |
+| Samsung Health Monitor | `com.samsung.android.shealthmonitor` | 2 | APK |
+| Samsung Internet | `com.sec.android.app.sbrowser` | 6 | APK |
+| Samsung Keyboard | `com.samsung.android.honeyboard` | 41 | APK |
+| Samsung Messages | `com.samsung.android.messaging` | 1 | APK |
+| Samsung Modes and Routines | `com.samsung.android.app.routines` | 2 | APK |
+| Samsung Music | `com.sec.android.app.music` | 3 | APK |
+| Samsung My Files | `com.sec.android.app.myfiles` | 2 | APK |
+| Samsung Notes | `com.samsung.android.app.notes` | 6 | APK |
+| Samsung Phone | `com.samsung.android.dialer` | 2 | APK |
+| Samsung Photo Editor | `com.sec.android.mimage.photoretouching` | 2 | APK |
+| Samsung Reminder | `com.samsung.android.app.reminder` | 2 | APK |
+| Samsung Screen Recorder | `com.sec.app.screenrecorder` | 2 | APK |
+| Samsung Video Library | `com.samsung.android.videolist` | 4 | APK |
+| Samsung Video Player | `com.samsung.android.video` | 2 | APK |
+| Samsung Voice Recorder | `com.sec.android.app.voicenote` | 2 | APK |
+| Samsung Weather | `com.sec.android.daemonapp` | 2 | APK |
+| Sony Album | `com.sonyericsson.album` | 1 | APK |
+| Sony Music | `com.sonyericsson.music` | 1 | APK |
+| Sound Assistant | `com.samsung.android.soundassistant` | 3 | APK |
+| Waze | `com.waze` | 28 | APKM |
+| Wonderland | `com.samsung.android.wonderland.wallpaper` | 2 | APK |
+| Xiaomi Calendar | `com.android.calendar` | 1 | APK |
+| Xiaomi Compass | `com.miui.compass` | 1 | APK |
+| Xiaomi Gallery | `com.miui.gallery` | 1 | APK |
+| Xiaomi Gallery Editor | `com.miui.mediaeditor` | 1 | APK |
+| Xiaomi Notes | `com.miui.notes` | 3 | APK |
+| Xiaomi Recorder | `com.android.soundrecorder` | 1 | APK |
+| Xiaomi Scanner | `com.xiaomi.scanner` | 1 | APK |
+| Xiaomi Screen Recorder | `com.miui.screenrecorder` | 1 | APK |
+| Xiaomi Weather | `com.miui.weather2` | 1 | APK |
+| Xperia Home | `com.sonymobile.launcher` | 1 | APK |
+| Xperia Keyboard | `com.sonyericsson.textinput.uxp` | 1 | APK |
+| Yelp | `com.yelp.android` | 4 | APKM |
+
+</details>
+<!-- APP_INDEX_END -->
 
 ## Samsung Keyboard auf Geräten ohne One UI
 

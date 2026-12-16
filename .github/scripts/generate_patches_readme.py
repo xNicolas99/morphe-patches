@@ -16,8 +16,11 @@ import os
 from pathlib import Path
 
 
+check = sys.argv[-1] == "--check"
+if check:
+    sys.argv.pop()
 if len(sys.argv) < 3:
-    print("Usage: generate_patches_readme.py <owner/repo> <branch> [json] [readme]")
+    print("Usage: generate_patches_readme.py <owner/repo> <branch> [json] [readme] [--check]")
     sys.exit(1)
 
 repo_full   = sys.argv[1]
@@ -726,5 +729,21 @@ new_readme = re.sub(
     readme,
     flags=re.DOTALL,
 )
-readme_path.write_text(new_readme, encoding="utf-8")
+outputs = {readme_path: new_readme}
+root = Path(__file__).resolve().parents[2]
+if readme_path.resolve() == root / "README.md" and json_path.resolve() == root / "patches-list.json":
+    from project_docs import render
+
+    guide = root / "AGENTS.md"
+    outputs[readme_path], outputs[guide] = render(root, data, new_readme, guide.read_text(encoding="utf-8"))
+
+stale = [p for p, content in outputs.items() if p.read_text(encoding="utf-8") != content]
+if check:
+    if stale:
+        sys.exit("Stale documentation: " + ", ".join(p.name for p in stale)
+                 + ". Run python3 -B .github/scripts/generate_patches_readme.py xNicolas99/morphe-patches main")
+    print("Verified generated documentation")
+    sys.exit(0)
+for path in stale:
+    path.write_text(outputs[path], encoding="utf-8")
 print(f"✅ Injected patches section into {readme_path} (v{ver}, branch={branch}, {total} patches, expanded={expanded})")

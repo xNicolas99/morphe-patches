@@ -2,6 +2,8 @@
 # Run from a checkout with the Gradle wrapper unpacked and a portable build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 -B .github/scripts/test_project_docs.py
+python3 -B .github/scripts/generate_patches_readme.py xNicolas99/morphe-patches main --check
 deps=$(realpath "${1:?Pass the directory from tools/fetch_build_inputs.py --linux-tests}")
 out=${2:-build/portable}
 version=$(python3 -B -c 'import json; print(json.load(open("patches-bundle.json"))["version"])')
