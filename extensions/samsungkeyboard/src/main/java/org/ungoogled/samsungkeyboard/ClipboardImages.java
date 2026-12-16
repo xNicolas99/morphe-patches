@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.text.InputType;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -106,13 +107,22 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         }
     }
 
+    static boolean allowed(EditorInfo info) {
+        if (info == null || (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) return false;
+        int kind = info.inputType & (InputType.TYPE_MASK_CLASS | InputType.TYPE_MASK_VARIATION);
+        return kind == InputType.TYPE_CLASS_TEXT
+                || kind == (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE)
+                || kind == (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE)
+                || kind == (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT);
+    }
+
     static View create(InputMethodService service) {
         try {
             ClipboardImages session = active;
             EditorInfo info = service.getCurrentInputEditorInfo();
             InputConnection connection = service.getCurrentInputConnection();
             if (session == null || session.owner.get() != service || connection == null || info == null
-                    || !service.isInputViewShown() || !CompletionWords.allowed(info.inputType, info.imeOptions)
+                    || !service.isInputViewShown() || !allowed(info)
                     || info.contentMimeTypes == null || info.contentMimeTypes.length == 0) return null;
             // Word suggestions can redraw for every keystroke. Read the clip only once per change.
             if (!session.checked) {
@@ -153,7 +163,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                 }
                 if (!service.isInputViewShown() || service.getCurrentInputEditorInfo() != info
                         || service.getCurrentInputConnection() != connection
-                        || !CompletionWords.allowed(info.inputType, info.imeOptions)) return;
+                        || !allowed(info)) return;
                 if (image.matches(read(service, info, type))) {
                     current = image;
                     refresh.accept(service);
@@ -263,7 +273,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         private boolean valid(String actual) {
             if (!isShown() || !service.isInputViewShown() || session != active || image != session.current
                     || editor != service.getCurrentInputEditorInfo() || connection != service.getCurrentInputConnection()
-                    || !CompletionWords.allowed(editor.inputType, editor.imeOptions)) return false;
+                    || !allowed(editor)) return false;
             return image.matches(session.read(service, editor, actual));
         }
 

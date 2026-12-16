@@ -53,6 +53,11 @@ public final class LocalSuggestions {
                 && service.isInputViewShown() && connection != null && connection == service.getCurrentInputConnection();
     }
 
+    private static boolean imagesAllowed(InputMethodService service) {
+        return useImages() && !restarting && owner.get() == service && service.isInputViewShown()
+                && service.getCurrentInputConnection() != null && ClipboardImages.allowed(service.getCurrentInputEditorInfo());
+    }
+
     /** A restart can happen on every correction. Invalidate actions immediately, keep only the row's footprint. */
     public static void begin(InputMethodService service, EditorInfo next, boolean restart) {
         if (owner.get() != service) return;
@@ -133,7 +138,7 @@ public final class LocalSuggestions {
     static boolean current(SamsungCandidates bar) {
         InputMethodService service = owner.get();
         return row.get() == bar && service != null && bar.getContext() == service
-                && eligible(service, service.getCurrentInputConnection());
+                && (eligible(service, service.getCurrentInputConnection()) || imagesAllowed(service));
     }
 
     private static void hide(InputMethodService service) {
@@ -160,6 +165,17 @@ public final class LocalSuggestions {
         try {
             EditorInfo info = service.getCurrentInputEditorInfo();
             SamsungCandidates bar = row.get();
+            // Some rich editors suppress suggestions. Keep image actions independent of reading text.
+            if (imagesAllowed(service)) {
+                View image = ClipboardImages.create(service);
+                if (image != null) {
+                    bar = barFor(service);
+                    bar.removeAllViews();
+                    bar.addTool(image);
+                    bar.showRow();
+                    return;
+                }
+            }
             // A transiently missing connection is not a request to shrink the chat. Never add a
             // new row without a connection, and never keep actions or text from a previous editor.
             boolean attached = bar != null && bar.getContext() == service && bar.getParent() != null;

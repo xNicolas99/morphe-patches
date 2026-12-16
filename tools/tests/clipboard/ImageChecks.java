@@ -62,6 +62,15 @@ public final class ImageChecks {
         staleRetry.run();
         assert refreshes == before;
         View action = ClipboardImages.create(ime);
+        for (int kind : new int[]{0x80001, 0x10001, 0xa1, 0x80041}) {
+            ime.editor.inputType = kind;
+            assert ClipboardImages.create(ime) != null;
+        }
+        for (int blocked : new int[]{0x81, 0x91, 0xe1, 0x12, 0x21, 0x11, 0}) {
+            ime.editor.inputType = blocked;
+            assert ClipboardImages.create(ime) == null;
+        }
+        ime.editor.inputType = 1;
         int reads = clipboard.reads;
         assert action != null && ClipboardImages.create(ime) != null && clipboard.reads == reads;
         assert ime.resolver.calls == 0 && field.writes == 0;
