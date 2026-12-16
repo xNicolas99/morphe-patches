@@ -1,21 +1,30 @@
-# Nicolas Keyboard Patches
+# Nicolas Patches
 
-Experimenteller Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software). Schwerpunkt ist Samsung Keyboard 5.9.40.75 auf Android ohne One UI. **2.11.0-dev.19 ist eine Testversion.** Die Original-APK mit Buildnummer 594075400 ließ sich [patchen und signieren](TESTING.md#original-apk-594075400). Der Test auf HyperOS steht aus. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten.
+281 Patches für 89 Android-Pakete, darunter Google Maps, Waze, Gmail, Samsung Keyboard und weitere Apps von Samsung, Xiaomi und anderen Herstellern. Die [vollständige Liste](#patches) zeigt die Optionen pro App. **2.11.0-dev.20 ist eine Testversion** dieses unabhängigen Forks von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches) für [Morphe Manager](https://morphe.software).
 
 ## Patch-Quelle einrichten
 
-1. Im Manager **Patch-Quellen → Patch-Quelle hinzufügen → Remote** öffnen. Diese vollständige Quell-URL einfügen und bestätigen.
+**Schon eingerichtet?** Aktualisiere die bisherige Quelle „Nicolas Keyboard Patches“ im Manager. Die alte URL liefert dieselbe signierte Version wie `main`. Eine zweite Quelle ist überflüssig. Ein selbst vergebener Anzeigename kann erhalten bleiben.
 
-   ```text
-   https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-bundle.json
-   ```
+**Neue Einrichtung** · [Quelle in Morphe hinzufügen](https://morphe.software/add-source?github=xNicolas99/morphe-patches) oder im Manager unter **Patch-Quellen → Patch-Quelle hinzufügen → Remote** die vollständige URL einfügen.
 
-2. Die Quelle aktualisieren. **Nicolas Keyboard Patches**, Version **2.11.0-dev.19**, enthält 41 Patches für Samsung Keyboard. Bei mehreren Einträgen für diese App nur die gewünschte Quelle aktiv lassen. Die einfache Repository-Adresse verwendet den anderen Branch `main`.
-3. Alternativ die [MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/patches-2.11.0-dev.19.mpp) anhand der [Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/honeyboard-preview/SHA256SUMS) prüfen und unter **Lokal** einmalig importieren. Die MPP ist mit Ed25519 signiert. Der öffentliche Schlüsselfingerabdruck lautet `9bf7 936e 9d74 9f05`. Bei unerwartetem Schlüsselwechsel vor dem Import die Herkunft prüfen. Nur vertrauenswürdige Quellen verwenden. Patches können ausführbaren Code enthalten.
-4. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
-5. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
+```text
+https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.json
+```
 
-## Update auf dev.19
+Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App.
+
+Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/30e0203da7ec4183c03e3d17599a60fd7fc0513d/patches-2.11.0-dev.20.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/30e0203da7ec4183c03e3d17599a60fd7fc0513d/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
+
+## Samsung Keyboard auf Geräten ohne One UI
+
+**Neu in dev.20** · Mit **Paste clipboard images** lässt sich über **Uhrsymbol → Einstellungen** der Bildverlauf aktivieren. Für die optionale Screenshot-Erkennung den lokalen Screenshot-Ordner auswählen. Beide Optionen sind zunächst aus. Bei **Kosmic Shimmer** folgt der Leuchtrand auch während des Nachleuchtens der Größe jeder Taste.
+
+1. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten. Der Test auf HyperOS steht aus.
+2. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` (5.9.40.75, Build 594075400) auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
+3. Patchen, signieren und installieren. Die neue Tastatur in den Android-Einstellungen unter Tastaturen verwalten aktivieren und auswählen. Der Schlüssel für spätere Updates bleibt privat. Der Test benötigt weder Root noch Shizuku. Ein Update der Quelle ändert eine schon installierte Tastatur erst nach erneutem Patchen der Original-APK und Installation.
+
+### Kosmic Shimmer einrichten
 
 **Der Android-Dark-Mode kann anbleiben.** Bei aktivem Kosmic Shimmer ist die Theme-Auswahl auch im Dunkelmodus verfügbar. Dazu muss die gepatchte Tastatur als aktuelle Eingabemethode ausgewählt sein. In den Tastatureinstellungen unter **Theme** die Variante **Dunkel** oder **Ganz dunkel** wählen. Unter den vier Samsung-Kacheln erscheint **Tastendesign**. Dort Design und Leuchteffekt wählen und die Vorschautasten antippen. Die Tastatur speichert die Auswahl automatisch auf dem Gerät. Für weitere Wechsel ist kein erneutes Patchen nötig.
 
@@ -122,7 +131,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.19**&nbsp;&nbsp;•&nbsp;&nbsp;`feature/honeyboard-compatibility`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
+> **v2.11.0-dev.20**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -1474,7 +1483,7 @@ Can't find an APK in Morphe Manager? See [where to get each APK](docs/APK-SOURCE
 
 ## Bauen und prüfen
 
-Der [reproduzierbare Build](TESTING.md) verwendet öffentlich beziehbare Werkzeuge mit festen Prüfsummen. Der Entwicklungszweig heißt `feature/honeyboard-compatibility`. Dessen `patches-bundle.json` ist die Vorlage für eine spätere Freigabe. Die Vorschau nutzt eine gesonderte JSON-Datei auf `honeyboard-preview`. Eine Änderung am Entwicklungszweig aktualisiert diese Quelle nicht automatisch.
+Der [reproduzierbare Build](TESTING.md) verwendet öffentlich beziehbare Werkzeuge mit festen Prüfsummen. Die verbindliche Quelle ist [patches-bundle.json auf main](https://github.com/xNicolas99/morphe-patches/blob/main/patches-bundle.json). Sie verweist auf ein signiertes Paket mit fester Git-Revision. Für eine Veröffentlichung die [Signatur prüfen](tools/signing/README.md) und dieselbe JSON-Datei auch unter `honeyboard-preview` bereitstellen. Ein Code-Merge allein veröffentlicht kein Update.
 
 ## Lizenz
 

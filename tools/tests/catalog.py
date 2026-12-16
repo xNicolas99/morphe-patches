@@ -14,7 +14,11 @@ assert catalog == json.loads((ROOT / "patches-list.json").read_text()), "Regener
 version = catalog["version"]
 assert version == source["version"] == re.search(r"^version\s*=\s*(\S+)", (ROOT / "gradle.properties").read_text(), re.M)[1]
 name = f"patches-{version}.mpp"
-assert source["download_url"] == f"https://github.com/xNicolas99/morphe-patches/releases/download/v{version}/{name}"
+# Keep the Manager URL on main and pin the signed download to one Git revision.
+assert re.fullmatch(r"https://raw\.githubusercontent\.com/xNicolas99/morphe-patches/[0-9a-f]{40}/" +
+                    re.escape(name), source["download_url"])
+assert source["page_url"] == "https://github.com/xNicolas99/morphe-patches/tree/main"
+assert source["public_key"]
 apps = defaultdict(dict)
 for patch in catalog["patches"]:
     keys = [opt["key"] for opt in patch["options"]]
@@ -72,7 +76,7 @@ with ZipFile(generated / name) as archive:
     assert "classes.dex" in archive.namelist()
     for legal in ("LICENSE", "NOTICE"):
         assert archive.read(legal) == (ROOT / legal).read_bytes()
-    assert b"Name: Nicolas Keyboard Patches" in archive.read("META-INF/MANIFEST.MF")
+    assert b"Name: Nicolas Patches" in archive.read("META-INF/MANIFEST.MF").splitlines()
     assert b"Website: https://github.com/xNicolas99/morphe-patches" in archive.read("META-INF/MANIFEST.MF")
     for module in (ROOT / "extensions").glob("*/build.gradle.kts"):
         assert f"extensions/{module.parent.name}.mpe" in archive.namelist()

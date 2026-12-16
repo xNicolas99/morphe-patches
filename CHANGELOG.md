@@ -1,4 +1,10 @@
-# Nicolas Keyboard Patches
+# Nicolas Patches
+
+## 2.11.0-dev.20 (16. Dezember 2026)
+
+- Die Quelle heißt jetzt **Nicolas Patches**. Der [Link auf main](https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.json) liefert alle 281 Patches. Die bisherige URL und der Signaturschlüssel bleiben gültig.
+- **Paste clipboard images** erkennt kopierte Bilder auch bei verzögerter Bereitstellung. Über das Uhrsymbol lassen sich Bildverlauf und Screenshot-Erkennung getrennt einschalten. Beide Optionen sind standardmäßig aus.
+- **Kosmic Shimmer** passt den Leuchtrand auch beim Nachleuchten an die aktuelle Tastengröße an. Das verhindert ein zusätzliches Quadrat auf Buchstaben, Funktionstasten und der Leertaste.
 
 ## 2.11.0-dev.19 (15. Dezember 2026)
 

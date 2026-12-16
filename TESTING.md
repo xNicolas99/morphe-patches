@@ -1,6 +1,14 @@
-# Tests der Vorschau 2.11.0-dev.19
+# Tests der Vorschau 2.11.0-dev.20
 
-Stand 15. Dezember 2026. **Patchen, Wiederaufbau und die Signaturen von vier Testprofilen wurden mit einer Original-APK geprüft. Installation und Bedienung auf HyperOS sind ausstehend.**
+Stand 16. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+
+## Patch-Quelle und Tasteneffekt in dev.20
+
+Mit der signierten MPP ließ sich die Samsung-Tastatur 5.9.40.75 (Build 594075400) mit 14 ausgewählten Patches einschließlich **Kosmic Shimmer** und **Paste clipboard images** neu bauen. Die 34 Robolectric-Tests auf API 33 und 35 bestanden. Die Test-APK blieb unsigniert und wurde auf keinem Gerät installiert.
+
+Die JSON-Dateien auf `main` und `honeyboard-preview` müssen dieselbe Version, denselben öffentlichen Schlüssel und dieselbe feste Download-Adresse enthalten. Nach dem Download muss [die Signaturprüfung](tools/signing/README.md) mit der vorherigen Quelle als `--pin` bestehen. Der [Katalogtest](tools/tests/catalog.py) prüft den Paketnamen im MPP-Manifest und die Zuordnung aller Patches.
+
+Der [Tastentest](tools/tests/kosmic/UITest.java) prüft wiederverwendete Tastengrafiken, einen Größenwechsel während des Nachleuchtens und das Verschwinden der Taste. Auf dem Gerät Buchstaben, Zahlen, Umschalt-, Lösch- und Leertaste mit Flächenlicht und Rand schnell hintereinander antippen. Der Rand darf keine Beschriftung überdecken.
 
 ## Bildverlauf und Screenshot-Erkennung
 
@@ -237,11 +245,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797373127
+export SOURCE_DATE_EPOCH=1797435222
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.19.mpp build/check2/patches-2.11.0-dev.19.mpp
+cmp build/portable/patches-2.11.0-dev.20.mpp build/check2/patches-2.11.0-dev.20.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -265,8 +273,8 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP von dev.19 umfasst 13.874.979 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.19 hat 13.875.123 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
-| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 925 Objekten und 838 Kanten ohne Zyklen. |
+| Vorschau | Die unsignierte MPP von dev.20 umfasst 13.895.462 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.20 hat 13.895.606 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 926 Objekten und 839 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
 | Zwischenablage | Simulierte Zugriffe inklusive erneuter Registrierung, Providerfehler, MIME-Typ, HTML, UID und vertraulicher Clips bestanden. Testdoubles für Bildfreigabe, fehlende Rechte, manipulierte MIME-Angaben, Clipwechsel, falsche Zielverbindung und abgelehntes Einfügen. Keine echte Screenshot- oder URI-Freigabe. |
@@ -286,6 +294,8 @@ c5a0f6d46a8e06cf30508497041a1c621e7f6060c6b45339a4268d02a8866ec1  patches-2.11.0
 32685ed78dac4cbba75445d7c43845fbf4f61f8e63c46517164ecb79f6640f9b  patches-2.11.0-dev.18.mpp (signiert)
 5272f491141167e8905d689edd6a8b9af34e53a38ce5e8683977154c8413858b  patches-2.11.0-dev.19.mpp (vor der Signatur)
 99564687bcec55b70c81f8a738d19914da174d28cd5b1721bbdf41ebb32666b5  patches-2.11.0-dev.19.mpp (signiert)
+308d751fc36108ace75b190d5e1452c33e02291d005d82817598c3ba7144ece2  patches-2.11.0-dev.20.mpp (vor der Signatur)
+5e3288d0f0800a7f0d2e8e60734779486315ad2b7976db2fb7a9e1774ac8406b  patches-2.11.0-dev.20.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.

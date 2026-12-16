@@ -64,4 +64,4 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "v$VERSION" "patches-$VERSION.mpp" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
-            --title "Nicolas Keyboard Patches $VERSION" --notes "$(jq -r .description patches-bundle.json)"
+            --title "Nicolas Patches $VERSION" --notes "$(jq -r .description patches-bundle.json)"
