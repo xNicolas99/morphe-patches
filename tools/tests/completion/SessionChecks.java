@@ -87,6 +87,41 @@ public class SessionChecks {
                 if (service.disconnected) assert !(row.getChildAt(0) instanceof Button);
                 service.disconnected = false;
             }
+            assert service.editor.replacements == 0;
+            if (args.length > 0 && Boolean.parseBoolean(args[0])) {
+                service.editor.allowReplacement = true;
+                for (boolean changeField : new boolean[]{false, true}) {
+                    service.editor.text = "Tastaur";
+                    LocalSuggestions.changed(service, 0, 0, 7, 7);
+                    settle();
+                    service.editor.text += " ";
+                    LocalSuggestions.changed(service, 7, 7, 8, 8);
+                    settle();
+                    settle(); // The correction schedules a fresh query.
+                    assert service.editor.text.equals("Tastatur ");
+                    Button undo = (Button) row.getChildAt(0);
+                    assert undo.text.equals("↶ Tastaur");
+                    service.editor.reject = true;
+                    undo.click.accept(undo);
+                    settle();
+                    assert service.editor.text.equals("Tastatur ");
+                    Button retry = (Button) row.getChildAt(0);
+                    assert retry.text.equals("↶ Tastaur");
+                    service.editor.reject = false;
+                    if (changeField) {
+                        LocalSuggestions.begin(service, service.info, false);
+                        LocalSuggestions.start(service);
+                        settle();
+                        row = (SamsungCandidates) frame.getChildAt(0);
+                    }
+                    int calls = service.editor.replacements;
+                    retry.click.accept(retry);
+                    settle();
+                    assert service.editor.replacements == calls + (changeField ? 0 : 1);
+                    assert service.editor.text.equals(changeField ? "Tastatur " : "Tastaur ");
+                    assert !((TextView) row.getChildAt(0)).text.equals("↶ Tastaur");
+                }
+            }
             LocalSuggestions.begin(service, service.info, true);
             service.info.inputType = 0x81;
             LocalSuggestions.begin(service, service.info, true);

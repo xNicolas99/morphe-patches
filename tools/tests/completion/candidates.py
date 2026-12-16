@@ -232,7 +232,7 @@ with TemporaryDirectory() as work:
     print("Candidate fallback, visibility, content preservation and teardown passed")
 
 
-def session_test(work, sdk):
+def session_test(work, sdk, auto):
     """Run the actual IME callbacks against a controllable editor with real local dictionaries."""
     app = dict(stubs)
     del app[pkg + ".LocalSuggestions"]
@@ -250,6 +250,7 @@ def session_test(work, sdk):
     app["android.widget.LinearLayout"] = app["android.widget.LinearLayout"].replace(
         "public LayoutParams(int w,int h) {}", "public LayoutParams(int w,int h) {} public LayoutParams(int w,int h,float f) {}")
     app.update({
+        "android.os.Build": "class Build { public static class VERSION { public static final int SDK_INT=34; } }",
         "android.view.inputmethod.EditorInfo": """class EditorInfo {
             public int inputType=1, imeOptions;
             public static final int IME_FLAG_NO_PERSONALIZED_LEARNING=0x1000000;
@@ -267,7 +268,15 @@ def session_test(work, sdk):
             }
             public boolean finishComposingText() { return true; }
             public boolean commitText(String s,int pos) { text+=s; return true; }
-            public boolean replaceText(int i,int j,String s,int pos,Object attr) { throw new AssertionError(); }
+            public boolean allowReplacement, reject;
+            public int replacements;
+            public boolean replaceText(int i,int j,String s,int pos,Object attr) {
+                if (!allowReplacement) throw new AssertionError();
+                replacements++;
+                if (reject) return false;
+                text=text.substring(0,i)+s+text.substring(j);
+                return true;
+            }
         }""",
         "android.content.res.AssetManager": """class AssetManager {
             public java.io.InputStream open(String path) throws java.io.IOException {
@@ -319,11 +328,14 @@ def session_test(work, sdk):
         file.write_text(f"package {package}; public {body}")
         files.append(file)
     local = Path(work, "LocalSuggestions.java")
-    local.write_text((extension / local.name).read_text().replace("useWords() { return false;", "useWords() { return true;"))
+    local.write_text((extension / local.name).read_text()
+                     .replace("useWords() { return false;", "useWords() { return true;")
+                     .replace("useAuto() { return false;", "useAuto() { return " + str(auto).lower() + ";"))
     subprocess.run(["javac", "-classpath", sdk, "-d", work, local, Path(__file__).with_name("SessionChecks.java"), *files], check=True)
-    subprocess.run(["java", "-ea", "-cp", os.pathsep.join([work, sdk]), pkg + ".SessionChecks"], check=True)
+    subprocess.run(["java", "-ea", "-cp", os.pathsep.join([work, sdk]), pkg + ".SessionChecks", str(auto)], check=True)
 
 
 if "ANDROID_JAR" in os.environ:
-    with TemporaryDirectory() as work:
-        session_test(work, os.environ["ANDROID_JAR"])
+    for auto in (False, True):
+        with TemporaryDirectory() as work:
+            session_test(work, os.environ["ANDROID_JAR"], auto)

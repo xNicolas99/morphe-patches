@@ -356,8 +356,8 @@ public final class LocalSuggestions {
         Undo back = undo;
         if (back != null && back.matches(value)) {
             action(bar, "↶ " + back.original, service, connection, ticket, value, () -> {
-                undo = null;
-                replace(connection, value.cursor - back.corrected.length() - 1, value.cursor, back.original + " ");
+                if (replace(connection, value.cursor - back.corrected.length() - 1, value.cursor, back.original + " ")
+                        && undo == back) undo = null;
             });
             remaining--;
         }
