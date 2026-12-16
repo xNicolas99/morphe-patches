@@ -41,6 +41,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     private final Consumer<InputMethodService> refresh;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Image probe;
+    private Paste pending;
     private boolean checked;
     private int revision, retries;
     private boolean scheduled;
@@ -84,6 +85,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     private void detach() {
         active = null;
         probe = null;
+        pending = null;
         current = null;
         try {
             clipboard.removePrimaryClipChangedListener(this);
@@ -97,6 +99,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         scheduled = false;
         checked = false;
         probe = null;
+        pending = null;
         current = null;
         InputMethodService service = owner.get();
         try {
@@ -254,24 +257,28 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             setMinimumWidth(size);
             setOnClickListener(v -> {
                 try {
-                    if (!valid(null)) {
+                    if (session.pending != null) return;
+                    if (!isShown() || !valid(null)) {
                         failed();
                         return;
                     }
                     setEnabled(false);
-                    WeakReference<Paste> pending = new WeakReference<>(this);
+                    // The row may replace this button during a redraw. The IME session owns the tap.
+                    session.pending = this;
                     resolve(service.getApplicationContext().getContentResolver(), image.uri, getHandler(), type -> {
-                        Paste button = pending.get();
-                        if (button != null) button.insert(type);
+                        if (session.pending != this) return;
+                        session.pending = null;
+                        insert(type);
                     });
                 } catch (RuntimeException ignored) {
+                    session.pending = null;
                     failed();
                 }
             });
         }
 
         private boolean valid(String actual) {
-            if (!isShown() || !service.isInputViewShown() || session != active || image != session.current
+            if (!service.isInputViewShown() || session != active || image != session.current
                     || editor != service.getCurrentInputEditorInfo() || connection != service.getCurrentInputConnection()
                     || !allowed(editor)) return false;
             return image.matches(session.read(service, editor, actual));
@@ -293,7 +300,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
 
         private void failed() {
             setEnabled(true);
-            if (!isShown() || session != active) return;
+            if (!service.isInputViewShown() || session != active) return;
             try {
                 Toast.makeText(service, german ? "Bild nicht verfügbar." : "Image unavailable.",
                         Toast.LENGTH_SHORT).show();

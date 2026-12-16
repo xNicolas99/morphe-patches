@@ -75,8 +75,13 @@ public final class ImageChecks {
         assert action != null && ClipboardImages.create(ime) != null && clipboard.reads == reads;
         assert ime.resolver.calls == 0 && field.writes == 0;
         action.performClick();
+        action.shown = false;
+        View replacement = ClipboardImages.create(ime);
+        replacement.performClick();
+        assert replacement.enabled;
         action.handler.complete();
         action.handler.timeout.run();
+        action.shown = true;
         assert field.writes == 1 && field.received.uri == image.uri;
         assert field.received.description.label.equals("Image");
         assert field.received.description.types.length == 1 && field.received.description.hasMimeType("image/png");
