@@ -17,7 +17,7 @@ if command -v kotlinc >/dev/null; then
   kotlinc -jvm-target 11 -cp "$MORPHE_CLASSPATH" -d "$out" "${src[@]}"
 else
   # The Gradle distribution downloaded by ./gradlew --version includes the Kotlin compiler.
-  lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-*-bin/*/gradle-*/lib)
+  lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-9.9.4-bin/*/gradle-9.9.4/lib)
   java -cp "${lib[-1]}/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect \
     -jvm-target 11 -cp "$MORPHE_CLASSPATH" -d "$out" "${src[@]}"
 fi

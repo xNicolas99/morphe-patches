@@ -7,7 +7,7 @@ target=${2:?Absolute output file name for the local add-on}
 test ! -e "$target"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-9.7.1-bin/*/gradle-9.7.1/lib)
+lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-9.9.4-bin/*/gradle-9.9.4/lib)
 mkdir -p "$tmp"/{classes,extension,patch/extensions}
 java -cp "${lib[0]}/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-reflect -no-stdlib -jvm-target 11 \
     -classpath "$deps/desktop119.jar" -d "$tmp/patch" TransferPatch.kt \

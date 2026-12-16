@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline alternative to :patches:buildAndroid for this Java-only extension tree.
 
-Use Python 3.9+, JDK 21, and the unpacked Gradle 9.7.1 wrapper. Place the
+Use Python 3.9+, JDK 21, and the unpacked Gradle 9.9.4 wrapper. Place the
 following dependencies in --deps. The script checks checksums and needs no
 network or credentials. Extract only classes.jar from each AAR.
 
@@ -228,7 +228,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--deps", type=Path, required=True)
-    parser.add_argument("--gradle-lib", type=Path, help="Gradle 9.7.1 lib directory")
+    parser.add_argument("--gradle-lib", type=Path, help="Gradle 9.9.4 lib directory")
     parser.add_argument("--out", type=Path, default=Path("build/portable"))
     parser.add_argument("--cache", type=Path, default=Path("build/portable-cache"))
     parser.add_argument("--jobs", type=int, default=3, help="Concurrent extension builds")
@@ -239,7 +239,7 @@ def main():
         parser.error("--jobs must be positive")
     if not args.gradle_lib:
         home = Path(os.getenv("GRADLE_USER_HOME", Path.home() / ".gradle"))
-        args.gradle_lib = next(home.glob("wrapper/dists/gradle-9.7.1-bin/*/gradle-9.7.1/lib"), None)
+        args.gradle_lib = next(home.glob("wrapper/dists/gradle-9.9.4-bin/*/gradle-9.9.4/lib"), None)
         if not args.gradle_lib:
             parser.error("Run ./gradlew --version first or specify --gradle-lib")
     args.out = args.out.resolve()

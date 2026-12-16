@@ -226,7 +226,7 @@ java -cp "$work:build/deps/desktop119.jar" KeyboardHooks "$work/test.apk" useWor
 
 ## Reproduzierbarer Build
 
-Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.7.1. Die Downloads erfordern einmalig Zugriff auf Gradle, die Android-SDK- und Maven-Server, Maven Central und die öffentliche Desktop-Veröffentlichung. Die Skripte prüfen feste SHA-256-Werte. Ein privates, sauberes Cacheverzeichnis verwenden. Im Verzeichnis mit `gradlew` ausführen.
+Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Die Downloads erfordern einmalig Zugriff auf Gradle, die Android-SDK- und Maven-Server, Maven Central und die öffentliche Desktop-Veröffentlichung. Die Skripte prüfen feste SHA-256-Werte. Ein privates, sauberes Cacheverzeichnis verwenden. Im Verzeichnis mit `gradlew` ausführen.
 
 ```bash
 ./gradlew --version

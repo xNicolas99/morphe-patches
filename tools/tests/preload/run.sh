@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-9.7.1-bin/*/gradle-9.7.1/lib)
+lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-9.9.4-bin/*/gradle-9.9.4/lib)
 javac -encoding UTF-8 -cp "$ANDROID_JAR" -d "$tmp" patches/src/main/java/org/ungoogled/honeyboardexport/*.java tools/tests/manager/*.java tools/galaxy-export/*.java tools/galaxy-transfer/LanguagePacks.java tools/tests/preload/*.java \
   extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,GermanPreload}.java
 java -ea -cp "$tmp" org.ungoogled.honeyboardexport.FactoryChecks "$tmp"

@@ -12,7 +12,7 @@ if [[ ! -f "$bundle" ]]; then
 fi
 export ANDROID_JAR="$deps/android-36/android.jar" MORPHE_JAR="$deps/desktop119.jar"
 export MORPHE_CLASSPATH="$MORPHE_JAR"
-lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-9.7.1-bin/*/gradle-9.7.1/lib)
+lib=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-9.9.4-bin/*/gradle-9.9.4/lib)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 base=extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard
