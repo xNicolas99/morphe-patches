@@ -19,6 +19,12 @@ public class EnergyChecks {
                 assert Double.isNaN(reject);
                 stats.add(reject);
             }
+            assert Double.isFinite(KosmicEnergy.difference(4000000,3990000,3980000,80,120000,120000,first));
+            for (int bad : new int[]{Integer.MIN_VALUE, 0, 3990000, 4000000, 4100000}) {
+                double reject = KosmicEnergy.difference(4000000,3990000,bad,80,120000,120000,first);
+                assert Double.isNaN(reject);
+                stats.add(reject);
+            }
             assert Double.isNaN(KosmicEnergy.difference(4000000,4000000,3980000,80,120000,120000,first));
             assert Double.isNaN(KosmicEnergy.difference(4000000,3990000,4000000,80,120000,120000,first));
             assert Double.isNaN(KosmicEnergy.difference(4000000,3990000,3980000,80,120000,130000,first));
