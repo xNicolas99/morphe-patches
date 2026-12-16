@@ -32,7 +32,11 @@ STUBS = {
         }
     """,
     "android.os.Process": "public static int myPid() { return 71; } public static int myUid() { return 82; }",
+    "android.os.Looper": "public static Looper getMainLooper() { return null; }",
     "android.os.Handler": """
+        public static Handler main;
+        public Handler() {}
+        public Handler(Looper looper) { main = this; }
         public final java.util.concurrent.LinkedBlockingQueue<Runnable> tasks =
                 new java.util.concurrent.LinkedBlockingQueue<>();
         public Runnable timeout;

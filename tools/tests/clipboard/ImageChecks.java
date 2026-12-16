@@ -107,5 +107,25 @@ public final class ImageChecks {
         ClipboardImages.stop(ime);
         next.handler.complete();
         assert field.writes == 2 && clipboard.listener == null && ClipboardImages.create(ime) == null;
+
+        ClipboardImages.watch(ime, s -> refreshes++);
+        for (String generic : new String[]{"text/uri-list", "application/octet-stream", "*/*"}) {
+            clipboard.set(new ClipData(generic, URI));
+            assert ClipboardImages.create(ime) == null;
+            android.os.Handler.main.complete();
+            assert ClipboardImages.create(ime) != null;
+        }
+        ime.resolver.type = "application/pdf";
+        clipboard.set(new ClipData("text/uri-list", URI));
+        assert ClipboardImages.create(ime) == null;
+        android.os.Handler.main.complete();
+        assert ClipboardImages.create(ime) == null;
+        ime.resolver.type = "image/png";
+        clipboard.set(new ClipData("text/uri-list", URI));
+        assert ClipboardImages.create(ime) == null;
+        clipboard.set(null);
+        android.os.Handler.main.complete();
+        assert ClipboardImages.create(ime) == null;
+        ClipboardImages.stop(ime);
     }
 }

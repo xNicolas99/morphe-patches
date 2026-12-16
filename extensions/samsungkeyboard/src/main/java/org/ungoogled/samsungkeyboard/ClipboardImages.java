@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.inputmethodservice.InputMethodService;
 import android.net.Uri;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -37,6 +38,8 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     private final WeakReference<InputMethodService> owner;
     private final ClipboardManager clipboard;
     private final Consumer<InputMethodService> refresh;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private Image probe;
     private boolean checked;
     private Image current;
 
@@ -64,6 +67,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
 
     private void detach() {
         active = null;
+        probe = null;
         current = null;
         try {
             clipboard.removePrimaryClipChangedListener(this);
@@ -73,6 +77,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     @Override public void onPrimaryClipChanged() {
         if (active != this) return;
         checked = false;
+        probe = null;
         current = null;
         InputMethodService service = owner.get();
         try {
@@ -94,7 +99,9 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             // Word suggestions can redraw for every keystroke. Read the clip only once per change.
             if (!session.checked) {
                 session.checked = true;
-                session.current = session.read(service, info, null);
+                Image candidate = session.read(service, info, null);
+                if (candidate != null && candidate.generic) session.identify(service, info, connection, candidate);
+                else session.current = candidate;
             }
             return session.current == null ? null : new Paste(service, session, info, connection);
         } catch (RuntimeException ignored) {
@@ -102,13 +109,40 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         }
     }
 
+    // A raw content URI often advertises only text/uri-list. Never override an explicit type.
+    private static boolean generic(ClipDescription description) {
+        for (int i = 0; i < description.getMimeTypeCount(); i++) {
+            String type = description.getMimeType(i);
+            if (!"text/uri-list".equals(type) && !"application/octet-stream".equals(type)
+                    && !"*/*".equals(type)) return false;
+        }
+        return description.getMimeTypeCount() > 0;
+    }
+
+    private void identify(InputMethodService service, EditorInfo info, InputConnection connection, Image image) {
+        probe = image;
+        resolve(service.getApplicationContext().getContentResolver(), image.uri, main, type -> {
+            if (active != this || probe != image) return;
+            probe = null;
+            try {
+                if (type == null || !service.isInputViewShown() || service.getCurrentInputEditorInfo() != info
+                        || service.getCurrentInputConnection() != connection
+                        || !CompletionWords.allowed(info.inputType, info.imeOptions)) return;
+                if (image.matches(read(service, info, type))) {
+                    current = image;
+                    refresh.accept(service);
+                }
+            } catch (RuntimeException ignored) {}
+        });
+    }
+
     private static boolean accepts(ClipDescription description, EditorInfo editor, String actual) {
-        if (description == null || editor.contentMimeTypes == null || !description.hasMimeType("image/*")
+        if (description == null || editor.contentMimeTypes == null
                 || (description.getExtras() != null
                 && description.getExtras().getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))) return false;
         for (String type : FORMATS) {
             if (actual != null && !type.equals(actual)) continue;
-            boolean offered = false;
+            boolean offered = generic(description);
             for (int i = 0; i < description.getMimeTypeCount(); i++) {
                 String mime = description.getMimeType(i);
                 if (type.equals(mime) || "image/*".equals(mime)) offered = true;
@@ -124,7 +158,16 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     private static final class Image {
         final Uri uri;
         final long time;
-        Image(Uri uri, long time) { this.uri = uri; this.time = time; }
+        final boolean generic;
+        Image(Uri uri, ClipDescription description) {
+            this.uri = uri;
+            time = description.getTimestamp();
+            generic = generic(description);
+        }
+
+        boolean matches(Image other) {
+            return other != null && other.time == time && other.uri.equals(uri);
+        }
     }
 
     private Image read(InputMethodService service, EditorInfo editor, String actual) {
@@ -137,7 +180,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         // Only re-grant an explicit read grant from Android. Never rely on broader app permissions.
         if (service.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 != PackageManager.PERMISSION_GRANTED) return null;
-        return new Image(uri, clip.getDescription().getTimestamp());
+        return new Image(uri, clip.getDescription());
     }
 
     private static final class Paste extends ImageButton {
@@ -168,8 +211,11 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                         return;
                     }
                     setEnabled(false);
-                    resolve(service.getApplicationContext().getContentResolver(), image.uri, getHandler(),
-                            new WeakReference<>(this));
+                    WeakReference<Paste> pending = new WeakReference<>(this);
+                    resolve(service.getApplicationContext().getContentResolver(), image.uri, getHandler(), type -> {
+                        Paste button = pending.get();
+                        if (button != null) button.insert(type);
+                    });
                 } catch (RuntimeException ignored) {
                     failed();
                 }
@@ -180,8 +226,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             if (!isShown() || !service.isInputViewShown() || session != active || image != session.current
                     || editor != service.getCurrentInputEditorInfo() || connection != service.getCurrentInputConnection()
                     || !CompletionWords.allowed(editor.inputType, editor.imeOptions)) return false;
-            Image now = session.read(service, editor, actual);
-            return now != null && now.time == image.time && now.uri.equals(image.uri);
+            return image.matches(session.read(service, editor, actual));
         }
 
         private void insert(String type) {
@@ -208,7 +253,11 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         }
     }
 
-    private static void resolve(ContentResolver resolver, Uri uri, Handler main, WeakReference<Paste> pending) {
+    private static void resolve(ContentResolver resolver, Uri uri, Handler main, Consumer<String> callback) {
+        // Only the main thread touches the callback. A timeout releases all view/session references
+        // even if the document provider never returns.
+        java.util.concurrent.atomic.AtomicReference<Consumer<String>> pending =
+                new java.util.concurrent.atomic.AtomicReference<>(callback);
         TYPES.execute(() -> {
             String type = null;
             try {
@@ -216,17 +265,13 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             } catch (RuntimeException ignored) {}
             String result = type;
             main.post(() -> {
-                Paste button = pending.get();
-                pending.clear();
-                if (button != null) button.insert(result);
+                Consumer<String> done = pending.getAndSet(null);
+                if (done != null) done.accept(result);
             });
         });
-
-        // A slow provider must never paste unexpectedly long after the tap.
         main.postDelayed(() -> {
-            Paste button = pending.get();
-            pending.clear();
-            if (button != null) button.failed();
+            Consumer<String> done = pending.getAndSet(null);
+            if (done != null) done.accept(null);
         }, 3000);
     }
 }
