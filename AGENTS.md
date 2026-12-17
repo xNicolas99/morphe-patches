@@ -5,7 +5,7 @@ Gilt für dieses Repository. Die Sammlung erweitert Android-Apps über Morphe. D
 ## Projektstand
 
 <!-- PROJECT_STATE_START -->
-- `2.11.0-dev.22` · 281 Patches für 89 Android-Pakete und 83 Erweiterungsmodule.
+- `2.11.0-dev.23` · 281 Patches für 89 Android-Pakete und 83 Erweiterungsmodule.
 - CI mit Java 21, Gradle 9.9.4 und Morphe Patcher 2.0.0.
 - Workflows in `.github/workflows/` · open_pull_request.yml, release.yml
 - Testbereiche in `tools/tests/` · clamp, clipboard, completion, emoji, galaxytransfer, kosmic, languages, manager, png, preload, samsung, sboard, voice, weather
@@ -22,7 +22,7 @@ Gilt für dieses Repository. Die Sammlung erweitert Android-Apps über Morphe. D
 
 1. `git status -sb` prüfen, fremde Änderungen bewahren und auf einem eigenen Branch arbeiten. Vorher den betroffenen Test als Vergleich ausführen. Kleine, getrennte Commits erstellen.
 2. Beim Ersetzen einer Funktion auch Aufrufe, alte Beschriftungen in allen Sprachen, Optionen, Ressourcen, Listener, gespeicherte Einstellungen und Hinweise durchsuchen. Vorhandene Nutzerdaten und explizite Abschaltungen erhalten. Bei einem Fehler den Rückweg zur vorherigen Version dokumentieren.
-3. Bei Oberflächenänderungen leeren und befüllten Zustand, App-Wechsel, wiederholtes Öffnen und Schließen sowie verspätete Ergebnisse prüfen. Ansichten, Ränder, Höhe und Listener müssen anschließend dem Ausgangszustand entsprechen. In der Samsung-Zwischenablage gehören Bilder ins native Raster. Keine zusätzlichen Zeilen oder permanenten Schaltflächen einfügen. Passwortfelder, sensible Clips und verweigerte Rechte separat testen.
+3. Bei Oberflächenänderungen leeren und befüllten Zustand, App-Wechsel, wiederholtes Öffnen und Schließen sowie verspätete Ergebnisse prüfen. Ansichten, Ränder, Höhe und Listener müssen anschließend dem Ausgangszustand entsprechen. In der Samsung-Zwischenablage gehören Bilder ins native Raster. Keine zusätzlichen Zeilen oder permanenten Schaltflächen einfügen. Für Bildvorschauen nur den mittigen Zwischenablageknopf nutzen. Keine Randfläche reservieren oder Samsung-Vorschläge verdecken. Passwortfelder, sensible Clips und verweigerte Rechte separat testen.
 4. Das gebaute MPP und den ausgewählten Patchsatz prüfen. Tests mit simulierten Ansichten, Tests der gepatchten APK und echte Gerätetests im Ergebnis klar unterscheiden. Fehlende Testvoraussetzungen nennen. Keine privaten APKs, Bilder, Sprachpakete, Eingaben oder Schlüssel ins Repository übernehmen.
 5. Vor Abschluss `git diff --check` und die folgenden Prüfungen ausführen. Keine Tests abschwächen. Push, Merge und Veröffentlichung nur im beauftragten Umfang durchführen. Bei einer Freigabe [Signatur](tools/signing/README.md), Prüfsumme, Versionsnummer und beide veröffentlichten Quellen kontrollieren.
 

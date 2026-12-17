@@ -3,7 +3,7 @@
 **Nicolas Patches** ist eine Sammlung für den [Morphe Manager](https://morphe.software). Damit kannst du unter anderem die Samsung-Tastatur auf Geräten ohne One UI nutzen, Google Maps anpassen und Funktionen in Waze, Gmail und Google Fotos ändern. Das Projekt ist ein unabhängiger Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches).
 
 <!-- APP_SUMMARY_START -->
-**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.22** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
+**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.23** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
 <!-- APP_SUMMARY_END -->
 
 ## Patch-Quelle einrichten
@@ -18,7 +18,7 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.
 
 Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App.
 
-Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/82f785847dbbc3f70e222e3925146ee727ed25be/patches-2.11.0-dev.22.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/82f785847dbbc3f70e222e3925146ee727ed25be/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
+Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c3e70ba46d9af8b0ff498f9829cb321361772b8/patches-2.11.0-dev.23.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c3e70ba46d9af8b0ff498f9829cb321361772b8/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
 
 ## Unterstützte Apps
 
@@ -126,7 +126,7 @@ Neben **Samsung Keyboard**, **Samsung Notes**, **Samsung Gallery** und **Good Lo
 
 ## Samsung Keyboard auf Geräten ohne One UI
 
-**Neu in dev.22** · **Paste clipboard images** übergibt Bilder an Samsungs eigenen Zwischenablageverlauf. Die neueste Miniatur erscheint direkt in der Werkzeug- oder Wortvorschlagsleiste. Mit bestehendem Fotozugriff erkennt die Tastatur neue Screenshots automatisch. Die zusätzliche Uhr und die Schaltfläche für den Ordner entfallen.
+**Neu in dev.23** · Die zusätzliche Bildkachel am rechten Tastaturrand entfällt. **Paste clipboard images** lässt die Samsung-Leiste in voller Breite stehen. Eine eigene Vorschau kann nur am mittig platzierten Zwischenablageknopf erscheinen. Samsungs Vorschläge haben Vorrang.
 
 1. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten. Der Test auf HyperOS steht aus.
 2. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` (5.9.40.75, Build 594075400) auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
@@ -224,9 +224,9 @@ Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK 
 | Local autocorrect | Ab Android 14 „Tastaur“ oder „HAllo“ im normalen Textfeld tippen und mit einem Leerzeichen abschließen. Für ausgewählte eindeutige Treffer erscheint nach dem Ersetzen eine Schaltfläche ↶ zum Rückgängigmachen. |
 | Personal local dictionary | Ein unbekanntes Wort mit **+** speichern und später mit **−** entfernen. Nur ausdrücklich gespeicherte Wörter werden behalten. Nicht mit Always incognito kombinieren. |
 | On-device keyboard microphone | Mikrofon in der Zusatzleiste antippen, ggf. in den App-Einstellungen freigeben, Sprache auswählen und die Vorschau bestätigen. Lokaler Android-Erkennungsdienst mit Offline-Sprachpaket erforderlich. |
-| Paste clipboard images | Kopierte Bilder und aktuelle Screenshots im Samsung-Verlauf. Die Vorschau in der bestehenden Leiste lässt sich zum Einfügen antippen. |
+| Paste clipboard images | Kopierte Bilder und aktuelle Screenshots im Samsung-Verlauf. Mittige Vorschau zum Einfügen antippen oder für den Verlauf gedrückt halten. |
 
-**Bilder auf der Tastatur.** Kopiere ein Bild oder mache einen Screenshot. Die Tastatur zeigt die neuere Vorschau in der vorhandenen Leiste. Zum Einfügen in ein bildfähiges Chatfeld antippen. Die Tastatur übergibt lesbare Bilder an Samsung, wo sie sich zusammen mit den Texten verwalten lassen. Samsung speichert eine eigene Kopie. Lösche diese bei Bedarf im normalen Zwischenablageverlauf.
+**Bilder auf der Tastatur.** Kopiere ein Bild oder mache einen Screenshot. Liegt der Zwischenablageknopf mittig und nimmt die App Bilder an, kann dort die neueste Vorschau erscheinen. Zum Einfügen antippen. Halte die Miniatur gedrückt, um den normalen Verlauf zu öffnen. Zeigt Samsung bereits Vorschläge oder liegt der Knopf seitlich, bleibt die Leiste unverändert. Im Verlauf lassen sich lesbare Bilder zusammen mit den Texten verwalten. Samsung speichert eine eigene Kopie. Lösche diese bei Bedarf im normalen Zwischenablageverlauf.
 
 **Screenshots.** Bei sichtbarer Tastatur und erlaubtem Fotozugriff wird der neueste Screenshot aus den üblichen Screenshot-Ordnern angeboten, zum Beispiel `DCIM/Screenshots` auf Xiaomi. Eine bereits erteilte Ordnerfreigabe bleibt vorrangig. Die Schnellvorschau gilt für fünf Minuten. Im Samsung-Verlauf kann das Bild länger bleiben. Auch private Screenshots können erfasst werden. Die Tastatur fügt nur auf Fingertipp ein.
 
@@ -241,7 +241,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.22**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
+> **v2.11.0-dev.23**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -768,7 +768,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | [Local word completion](#local-word-completion) | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
 | [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |
 | [On-device keyboard microphone](#on-device-keyboard-microphone) | Adds a keyboard microphone for offline German or US English dictation with confirmation. Requires a local speech service and microphone access. | • Use Samsung navigation microphone |
-| [Paste clipboard images](#paste-clipboard-images) | Save copied images in Samsung’s clipboard and preview them in the toolbar. With photo access, recent screenshots are added automatically. Hold the clipboard title for settings. |  |
+| [Paste clipboard images](#paste-clipboard-images) | Save copied images and recent screenshots in Samsung’s clipboard. Preview them on the central clipboard button when available. Hold the preview for history or the clipboard title for settings. |  |
 | [Personal local dictionary](#personal-local-dictionary) | Tap + to save individual words on this device or − to remove them. Includes Local word completion. Incompatible with Always incognito. |  |
 | [Remove internet permission](#remove-internet-permission) | Keeps the keyboard offline. GIFs, stickers, translation, AI tools and language downloads stop working. |  |
 | [Show GIFs in every region](#show-gifs-in-every-region) | Shows the GIF board where the phone's region turns it off. |  |

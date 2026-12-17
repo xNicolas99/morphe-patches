@@ -1,5 +1,10 @@
 # Nicolas Patches
 
+## 2.11.0-dev.23 (17. Dezember 2026)
+
+- **Paste clipboard images** entfernt die zusätzliche Miniatur am rechten Rand. Die Werkzeug- und Vorschlagsleiste behält ihre volle Breite.
+- In geeigneten Feldern kann eine Vorschau am mittig angeordneten Zwischenablageknopf erscheinen. Antippen fügt das Bild ein, Gedrückthalten öffnet den Verlauf. Samsung-Vorschläge bleiben frei. Die automatische Screenshot-Erkennung und das Speichern im Verlauf bleiben unverändert.
+
 ## 2.11.0-dev.22 (16. Dezember 2026)
 
 - **Paste clipboard images** übergibt Bilder an Samsungs Zwischenablage. Die zusätzliche Uhr und die Ordner-Schaltfläche entfallen. Die neueste Vorschau bleibt innerhalb der Samsung-Leiste.
