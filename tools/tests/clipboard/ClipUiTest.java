@@ -75,6 +75,24 @@ public final class ClipUiTest {
         }
     }
 
+    // Mirror Honeyboard's bee_item.xml, including the localized label on the parent tool.
+    private FrameLayout clipboardSlot(LinearLayout tools, android.content.res.Resources apk) {
+        String pkg = apk.getResourcePackageName(0x7f0a023a);
+        tools.setGravity(android.view.Gravity.CENTER);
+        LinearLayout tool = new LinearLayout(tools.getContext());
+        tool.setId(apk.getIdentifier("bee_item_layout", "id", pkg));
+        tool.setContentDescription(apk.getString(apk.getIdentifier("clipboard", "string", pkg)));
+        tool.setClickable(true);
+        FrameLayout slot = new FrameLayout(tools.getContext());
+        slot.setId(apk.getIdentifier("bee_image_view_frame", "id", pkg));
+        android.widget.ImageView glyph = new android.widget.ImageView(tools.getContext());
+        glyph.setId(apk.getIdentifier("bee_item_icon", "id", pkg));
+        slot.addView(glyph, 42, 42);
+        tool.addView(slot, -2, -2);
+        tools.addView(tool, -2, -2);
+        return slot;
+    }
+
     @Test public void liveClipboardReplacesPreviewWithoutExtraRow() throws Exception {
         android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
         WindowIme ime = Robolectric.buildService(WindowIme.class).get();
@@ -88,7 +106,8 @@ public final class ClipUiTest {
         header.setId(ime.apk.getIdentifier("layout_header", "id", ime.getPackageName()));
         LinearLayout tools = new LinearLayout(host);
         tools.setId(ime.apk.getIdentifier("layout_toolbar", "id", ime.getPackageName()));
-        tools.addView(new View(host), 48, 48);
+        FrameLayout slot = clipboardSlot(tools, ime.apk);
+        View glyph = slot.getChildAt(0);
         header.addView(tools, -1, -1);
         root.addView(header, -1, 48);
         ime.window.setContentView(root);
@@ -107,13 +126,18 @@ public final class ClipUiTest {
             assertEquals(1, header.getChildCount());
             clipboard.setPrimaryClip(new ClipData("image", new String[]{"image/png"}, new ClipData.Item(image)));
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120));
-            assertEquals(2, header.getChildCount());
-            assertTrue(header.getChildAt(1) instanceof ImageButton);
-            assertTrue(header.getChildAt(1).isEnabled());
+            waitFor(() -> slot.getChildCount() == 2);
+            assertEquals(1, header.getChildCount());
+            assertTrue(slot.getChildAt(1) instanceof ImageButton);
+            assertTrue(slot.getChildAt(1).isEnabled());
+            assertEquals(42, slot.getWidth());
+            assertEquals(View.INVISIBLE, glyph.getVisibility());
             assertEquals(48, header.getHeight());
-            assertEquals(48, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());
+            assertEquals(0, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());
             clipboard.setPrimaryClip(ClipData.newPlainText("test", "new text"));
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120));
+            assertEquals(1, slot.getChildCount());
+            assertTrue(glyph.isShown());
             assertEquals(1, root.getChildCount());
             assertEquals(1, header.getChildCount());
             assertEquals(0, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());
@@ -121,6 +145,64 @@ public final class ClipUiTest {
         } finally {
             ClipboardImages.stop(ime);
             ime.window.dismiss();
+            host.finish();
+        }
+    }
+
+    @Test public void centeredPreviewReleasesSlotOnFieldChangeAndIgnoresLateResults() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.apk = resources(host);
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.editor.contentMimeTypes = new String[]{"image/png"};
+        ime.connection = new BaseInputConnection(new View(host), false);
+        java.util.function.ToIntFunction<String> id = name -> ime.apk.getIdentifier(name, "id", ime.getPackageName());
+        FrameLayout root = new FrameLayout(host);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        FrameLayout header = new FrameLayout(host);
+        header.setId(id.applyAsInt("layout_header"));
+        root.addView(header, -1, 48);
+        LinearLayout tools = new LinearLayout(host);
+        tools.setId(id.applyAsInt("layout_toolbar"));
+        FrameLayout slot = clipboardSlot(tools, ime.apk);
+        View glyph = slot.getChildAt(0);
+        header.addView(tools, -1, -1);
+        host.setContentView(root);
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        ClipInline binding = new ClipInline(shelf, root, id);
+        try {
+            long now = System.currentTimeMillis();
+            shelf.store.prefs.edit().putString("tree", "test").putLong("shotSince", now - 15000).apply();
+            assertTrue(shelf.store.saveShot(sample(shelf.store), "image/png", now - 1000, () -> true));
+            File shot = shelf.store.latest();
+            org.robolectric.util.ReflectionHelpers.setField(shelf, "recent", shot);
+            binding.show(null, null, 0, shot);
+            waitFor(() -> slot.getChildCount() == 2);
+            assertEquals(1, header.getChildCount());
+            assertEquals(0, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());
+            View preview = slot.getChildAt(1);
+            ime.connection = new BaseInputConnection(new View(host), false);
+            binding.onGlobalLayout();
+            shadowOf(Looper.getMainLooper()).idle();
+            assertNull(preview.getParent());
+            assertTrue(glyph.isShown());
+            ime.connection = shelf.connection;
+            binding.onGlobalLayout();
+            shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1, slot.getChildCount());
+            binding.show(null, null, 0, shot);
+            binding.close();
+            java.util.concurrent.CountDownLatch drained = new java.util.concurrent.CountDownLatch(1);
+            ClipStore.run(drained::countDown);
+            assertTrue(drained.await(3, java.util.concurrent.TimeUnit.SECONDS));
+            shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1, slot.getChildCount());
+            assertEquals(1, header.getChildCount());
+            assertTrue(glyph.isShown());
+        } finally {
+            binding.close();
+            shelf.close();
             host.finish();
         }
     }
@@ -135,7 +217,7 @@ public final class ClipUiTest {
     }
 
     @Test public void nativeClipboardAndHeaderShareOnePreview() throws Exception {
-        Ime ime = Robolectric.buildService(Ime.class).get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
         ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
         ime.editor.contentMimeTypes = new String[]{"image/*"};
         java.util.List<Uri> commits = new java.util.ArrayList<>();
@@ -147,6 +229,7 @@ public final class ClipUiTest {
         };
         android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
         android.content.res.Resources apk = resources(host);
+        ime.apk = apk;
         String pkg = apk.getResourcePackageName(0x7f0a023a);
         java.util.function.ToIntFunction<String> id = name -> {
             int value = apk.getIdentifier(name, "id", pkg);
@@ -159,8 +242,11 @@ public final class ClipUiTest {
         root.addView(header, -1, 48);
         LinearLayout tools = new LinearLayout(host);
         tools.setId(id.applyAsInt("layout_toolbar"));
-        View nativeButton = new View(host);
-        tools.addView(nativeButton, 45, 45);
+        FrameLayout slot = clipboardSlot(tools, apk);
+        View nativeButton = tools.getChildAt(0);
+        View glyph = slot.getChildAt(0);
+        int[] opens = {0};
+        nativeButton.setOnClickListener(v -> opens[0]++);
         FrameLayout.LayoutParams original = new FrameLayout.LayoutParams(-1, -1);
         original.setMarginEnd(4);
         header.addView(tools, original);
@@ -240,7 +326,9 @@ public final class ClipUiTest {
             ImageButton copied = new ImageButton(ime);
             binding.show(copied, image, System.currentTimeMillis(), null);
             render.run();
-            assertSame(header, copied.getParent());
+            waitFor(() -> copied.getParent() == slot);
+            assertEquals(2, header.getChildCount());
+            assertEquals(4, original.getMarginEnd());
             for (int i = 0; i < 100 && copied.getDrawable() == null; i++) {
                 Thread.sleep(10);
                 shadowOf(Looper.getMainLooper()).idle();
@@ -256,10 +344,15 @@ public final class ClipUiTest {
             render.run();
             assertNull(copied.getParent());
             assertEquals(48, header.getHeight());
-            assertEquals(3, header.getChildCount());
+            assertEquals(2, header.getChildCount());
             assertSame(nativeButton, tools.getChildAt(0));
-            assertEquals(52, original.getMarginEnd());
-            ImageButton preview = (ImageButton) header.getChildAt(2);
+            assertEquals(4, original.getMarginEnd());
+            waitFor(() -> slot.getChildCount() == 2);
+            ImageButton preview = (ImageButton) slot.getChildAt(1);
+            assertEquals(View.INVISIBLE, glyph.getVisibility());
+            assertTrue(preview.performLongClick());
+            assertEquals(1, opens[0]);
+            assertTrue(commits.isEmpty());
             for (int i = 0; i < 100 && !(preview.getDrawable() instanceof android.graphics.drawable.BitmapDrawable); i++) {
                 Thread.sleep(10);
                 shadowOf(Looper.getMainLooper()).idle();
@@ -269,7 +362,9 @@ public final class ClipUiTest {
             tools.setVisibility(View.GONE);
             candidates.setVisibility(View.VISIBLE);
             render.run();
-            assertSame(header, preview.getParent());
+            assertNull(preview.getParent());
+            assertEquals(View.VISIBLE, glyph.getVisibility());
+            assertEquals(0, ((FrameLayout.LayoutParams) candidates.getLayoutParams()).getMarginEnd());
             assertEquals(4, original.getMarginEnd());
             assertEquals(1, candidates.getChildCount());
             assertEquals(48, header.getHeight());
@@ -283,13 +378,18 @@ public final class ClipUiTest {
             assertNull(find(content, ClipShelf.text("Screenshots zulassen", "Allow screenshots")));
             assertFalse(preview.isShown());
             assertNull(copied.getParent());
+            tools.setVisibility(View.VISIBLE);
+            candidates.setVisibility(View.GONE);
             for (int i = 0; i < 10; i++) {
                 board.setVisibility(View.GONE);
                 render.run();
-                assertEquals(3, header.getChildCount());
+                assertEquals(2, header.getChildCount());
+                assertEquals(2, slot.getChildCount());
+                assertSame(slot, preview.getParent());
                 assertEquals(48, header.getHeight());
                 assertFalse(title.hasOnLongClickListeners());
-                assertEquals(48, ((FrameLayout.LayoutParams) candidates.getLayoutParams()).getMarginEnd());
+                assertEquals(4, original.getMarginEnd());
+                assertEquals(0, ((FrameLayout.LayoutParams) candidates.getLayoutParams()).getMarginEnd());
                 board.setVisibility(View.VISIBLE);
                 render.run();
                 assertEquals(2, header.getChildCount());
@@ -297,10 +397,34 @@ public final class ClipUiTest {
                 assertEquals(1, content.getChildCount());
                 assertEquals(1, empty.getChildCount());
                 assertTrue(title.hasOnLongClickListeners());
+                assertTrue(glyph.isShown());
+                assertEquals(1, slot.getChildCount());
             }
             board.setVisibility(View.GONE);
             render.run();
             assertTrue(preview.isShown());
+            // A native smart suggestion has priority even while the toolbar is still visible.
+            candidates.setId(id.applyAsInt("layout_smart_candidate"));
+            candidates.setVisibility(View.VISIBLE);
+            render.run();
+            assertTrue(glyph.isShown());
+            assertNull(preview.getParent());
+            assertEquals(2, header.getChildCount());
+            candidates.setVisibility(View.GONE);
+            tools.setGravity(android.view.Gravity.END);
+            render.run();
+            assertTrue(glyph.isShown());
+            assertNull(preview.getParent());
+            assertEquals(4, original.getMarginEnd());
+            tools.setGravity(android.view.Gravity.CENTER);
+            CharSequence label = nativeButton.getContentDescription();
+            nativeButton.setContentDescription("Another tool");
+            render.run();
+            assertTrue(glyph.isShown());
+            assertNull(preview.getParent());
+            nativeButton.setContentDescription(label + ", Button");
+            render.run();
+            assertSame(slot, preview.getParent());
             assertTrue(commits.isEmpty());
             assertTrue(preview.performClick());
             assertEquals(java.util.Collections.singletonList(shelf.store.uri(shot)), commits);

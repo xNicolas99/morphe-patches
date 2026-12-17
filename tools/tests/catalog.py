@@ -83,8 +83,10 @@ with ZipFile(generated / name) as archive:
     # Check what Manager actually installs. A stale cached extension can pass source-only tests.
     dex = archive.read("extensions/samsungkeyboard.mpe")
     for marker in (b"Lorg/ungoogled/samsungkeyboard/ClipBridge;", b"RichcontentProvider/clipboard",
-                   b"clip_uri", b"android.permission.READ_MEDIA_IMAGES"):
+                   b"clip_uri", b"android.permission.READ_MEDIA_IMAGES",
+                   b"bee_item_layout", b"bee_image_view_frame", b"bee_item_icon"):
         assert marker in dex, f"Native image clipboard missing from the built keyboard: {marker!r}"
+    assert b"appliedEnd" not in dex, "Obsolete clipboard side slot in the built keyboard"
     for label in (b"Screenshots zulassen", b"Allow screenshots",
                   b"Bildverlauf und Einstellungen", b"Image history and settings"):
         assert label not in dex, f"Obsolete clipboard control shipped in the keyboard: {label!r}"

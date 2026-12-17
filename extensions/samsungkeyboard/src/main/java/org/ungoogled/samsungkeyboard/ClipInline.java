@@ -22,7 +22,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.ToIntFunction;
 
-/** One transient tile inside Honeyboard's header. The native clipboard provider owns every grid item. */
+/** Reuse the central clipboard icon only when Honeyboard is not showing its own suggestion. */
 final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
     // A slow external provider must not block local screenshots or the history worker.
     private static final ThreadPoolExecutor PREVIEWS = new ThreadPoolExecutor(0, 2, 5, TimeUnit.SECONDS,
@@ -35,7 +35,9 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
     private boolean closed, posted;
     private ImageButton first;
     private View reserved;
-    private int oldEnd, appliedEnd;
+    private final int item, imageFrame, icon;
+    private final String clipboardLabel;
+    private final int[] location = new int[2];
     private View title;
     private final View.OnLongClickListener settings = this::open;
     private volatile int version;
@@ -47,6 +49,12 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         toolbar = id.applyAsInt("layout_toolbar");
         candidate = id.applyAsInt("layout_candidate");
         smart = id.applyAsInt("layout_smart_candidate");
+        item = id.applyAsInt("bee_item_layout");
+        imageFrame = id.applyAsInt("bee_image_view_frame");
+        icon = id.applyAsInt("bee_item_icon");
+        android.content.res.Resources resources = shelf.service.getResources();
+        int name = resources.getIdentifier("clipboard", "string", shelf.service.getPackageName());
+        clipboardLabel = name == 0 ? "" : resources.getString(name);
         panel = id.applyAsInt("clipboardPanel");
         panelHeader = id.applyAsInt("header_main_view");
         label = id.applyAsInt("label");
@@ -68,13 +76,9 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
             ((ViewGroup) view.getParent()).removeView(view);
     }
 
-    private ImageButton tile(View action, String description) {
-        ImageButton button = action instanceof ImageButton ? (ImageButton) action : new ImageButton(shelf.service);
-        if (action == null) {
-            button.setEnabled(false);
-            button.setContentDescription(description + " · " + ClipStatus.EDITOR);
-            button.setImageResource(android.R.drawable.ic_menu_gallery);
-        }
+    private ImageButton tile(View action) {
+        if (!(action instanceof ImageButton)) return null;
+        ImageButton button = (ImageButton) action;
         button.setMinimumHeight(0);
         button.setMinimumWidth(0);
         button.setBackgroundColor(Color.TRANSPARENT);
@@ -89,9 +93,9 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         int ticket = ++version;
         release();
         boolean newer = shot != null && (source == null || shelf.store.prefs.getLong("lastShot", 0) > time);
-        ImageButton copy = newer || source == null ? null : tile(paste, ClipShelf.text("Kopiertes Bild", "Copied image"));
-        ImageButton camera = newer ? tile(shelf.quick(), "Screenshot") : null;
-        first = newer ? camera : copy;
+        first = null;
+        ImageButton copy = newer || source == null ? null : tile(paste);
+        ImageButton camera = newer ? tile(shelf.quick()) : null;
         if (camera != null) ClipStore.run(() -> set(camera, ClipStore.thumbnail(shot, ClipStore.mime(shot)), ticket));
         if (copy != null) PREVIEWS.execute(() -> {
             if (version != ticket) return;
@@ -129,7 +133,10 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
 
     private void set(ImageButton button, Bitmap image, int ticket) {
         if (image != null) shelf.main.post(() -> {
-            if (!closed && version == ticket && shelf.valid()) button.setImageBitmap(image);
+            if (closed || version != ticket || !shelf.valid()) return;
+            button.setImageBitmap(image);
+            first = button;
+            onGlobalLayout();
         });
     }
 
@@ -160,42 +167,71 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
             }
             unbindTitle();
             View top = first == null ? null : visible(root, header);
-            if (!(top instanceof FrameLayout) || top.getWidth() < dp(180) || top.getHeight() < dp(24)
-                    || top.getHeight() > dp(84)) {
+            View tools = visible(top, toolbar);
+            // Never reserve space at an edge, cover suggestions or fall back to another tool.
+            if (tools == null || top.getWidth() < dp(180) || top.getHeight() < dp(24)
+                    || top.getHeight() > dp(84) || populated(top, candidate) || populated(top, smart)) {
                 release();
                 return;
             }
-            FrameLayout frame = (FrameLayout) top;
-            View bar = null;
-            for (int i = frame.getChildCount() - 1; i >= 0; i--) {
-                View child = frame.getChildAt(i);
-                int id = child.getId();
-                if (id > 0 && (id == toolbar || id == candidate || id == smart)
-                        && child instanceof ViewGroup && ((ViewGroup) child).getChildCount() > 0
-                        && child.isShown() && child.getAlpha() > 0 && child.getHeight() > 0) {
-                    bar = child;
-                    break;
-                }
-            }
-            if (bar == null || !(bar.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
+            View button = clipboardButton(tools);
+            View slot = visible(button, imageFrame);
+            View glyph = slot == null || icon == 0 ? null : slot.findViewById(icon);
+            if (!(slot instanceof FrameLayout) || !(glyph instanceof ImageView) || glyph.getParent() != slot
+                    || slot.getWidth() <= 0 || slot.getHeight() <= 0 || !central(top, slot)) {
                 release();
                 return;
             }
-            int width = Math.min(dp(52), frame.getHeight());
-            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) bar.getLayoutParams();
-            if (reserved == bar && first.getParent() == frame && params.getMarginEnd() == appliedEnd
-                    && first.getLayoutParams().width == width) return;
+            if (reserved == glyph && first.getParent() == slot && glyph.getVisibility() == View.INVISIBLE) return;
             release();
-            oldEnd = params.getMarginEnd();
-            appliedEnd = oldEnd + width;
-            reserved = bar;
-            params.setMarginEnd(appliedEnd);
-            bar.setLayoutParams(params);
-            // MATCH_PARENT follows the measured strip. Never add height to Honeyboard or change insets.
-            frame.addView(first, new FrameLayout.LayoutParams(width, -1, Gravity.END | Gravity.CENTER_VERTICAL));
+            if (!glyph.isShown() || glyph.getAlpha() <= 0) return;
+            reserved = glyph;
+            // Keep the original icon measured. Reuse its frame, including the native background.
+            glyph.setVisibility(View.INVISIBLE);
+            first.setOnLongClickListener(v -> !closed && shelf.valid() && button.isShown() && button.performClick());
+            ((FrameLayout) slot).addView(first, new FrameLayout.LayoutParams(
+                    slot.getWidth(), slot.getHeight(), Gravity.CENTER));
         } catch (RuntimeException incompatible) {
             close();
         }
+    }
+
+    private static boolean populated(View header, int id) {
+        View bar = visible(header, id);
+        if (!(bar instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) bar;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.isShown() && child.getAlpha() > 0 && child.getHeight() > 0) return true;
+        }
+        return false;
+    }
+
+    private View clipboardButton(View view) {
+        if (!view.isShown() || view.getAlpha() <= 0 || clipboardLabel.isEmpty()) return null;
+        if (item != 0 && view.getId() == item) {
+            // Honeyboard appends accessibility hints after the localized tool name.
+            CharSequence description = view.getContentDescription();
+            return view.isEnabled() && view.isClickable() && description != null
+                    && (clipboardLabel.contentEquals(description) || description.toString().startsWith(clipboardLabel + ", "))
+                    ? view : null;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = clipboardButton(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private boolean central(View header, View slot) {
+        header.getLocationInWindow(location);
+        int middle = location[0] + header.getWidth() / 2;
+        slot.getLocationInWindow(location);
+        // Samsung reserves a narrow area for the overflow menu in the standard layout.
+        return Math.abs(location[0] + slot.getWidth() / 2 - middle) <= Math.min(dp(42), header.getWidth() / 9);
     }
 
     // A long press on the existing title opens settings without inserting a view in the grid.
@@ -221,16 +257,10 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
 
     private void release() {
         if (reserved == null) return;
-        View previous = reserved;
-        reserved = null;
         remove(first);
-        if (previous.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) previous.getLayoutParams();
-            if (p.getMarginEnd() == appliedEnd) {
-                p.setMarginEnd(oldEnd);
-                previous.setLayoutParams(p);
-            }
-        }
+        first.setOnLongClickListener(null);
+        if (reserved.getVisibility() == View.INVISIBLE) reserved.setVisibility(View.VISIBLE);
+        reserved = null;
     }
 
     void close() {
