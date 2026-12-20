@@ -198,13 +198,27 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
 
     private static boolean populated(View header, int id) {
         View bar = visible(header, id);
-        if (!(bar instanceof ViewGroup)) return false;
-        ViewGroup group = (ViewGroup) bar;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View child = group.getChildAt(i);
-            if (child.isShown() && child.getAlpha() > 0 && child.getHeight() > 0) return true;
+        return bar != null && hasContent(bar);
+    }
+
+    private static boolean hasContent(View view) {
+        if (view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0
+                || view.getWidth() <= 0 || view.getHeight() <= 0) return false;
+        // The suggestion bar can leave empty, measured containers behind after a word is cleared.
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                if (hasContent(group.getChildAt(i))) return true;
+            return !group.willNotDraw();
         }
-        return false;
+        if (view instanceof android.widget.TextView) {
+            android.widget.TextView text = (android.widget.TextView) view;
+            if (text.length() != 0 || !android.text.TextUtils.isEmpty(text.getHint())) return true;
+            for (android.graphics.drawable.Drawable icon : text.getCompoundDrawables())
+                if (icon != null) return true;
+            return false;
+        }
+        return !(view instanceof ImageView) || ((ImageView) view).getDrawable() != null;
     }
 
     private View clipboardButton(View view) {

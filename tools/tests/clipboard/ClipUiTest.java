@@ -411,6 +411,25 @@ public final class ClipUiTest {
             assertTrue(glyph.isShown());
             assertNull(preview.getParent());
             assertEquals(2, header.getChildCount());
+            // The smart bar may keep measured, empty wrappers between two suggestions.
+            candidates.removeAllViews();
+            FrameLayout placeholder = new FrameLayout(host);
+            android.widget.TextView word = new android.widget.TextView(host);
+            placeholder.addView(word, -1, -1);
+            candidates.addView(placeholder, 180, 48);
+            render.run();
+            assertSame(slot, preview.getParent());
+            word.setText("Test");
+            render.run();
+            assertNull(preview.getParent());
+            assertTrue(glyph.isShown());
+            word.setText("");
+            word.setHint("Test");
+            render.run();
+            assertNull(preview.getParent());
+            word.setHint("");
+            render.run();
+            assertSame(slot, preview.getParent());
             candidates.setVisibility(View.GONE);
             tools.setGravity(android.view.Gravity.END);
             render.run();
