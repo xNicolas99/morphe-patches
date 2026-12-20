@@ -482,6 +482,44 @@ public final class ClipUiTest {
         }
     }
 
+    @Test public void previousScreenshotCannotBePastedDuringRefresh() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.editor.contentMimeTypes = new String[]{"image/png"};
+        java.util.List<Uri> commits = new java.util.ArrayList<>();
+        ime.connection = new BaseInputConnection(new View(ime), false) {
+            @Override public boolean commitContent(android.view.inputmethod.InputContentInfo content, int flags, android.os.Bundle opts) {
+                commits.add(content.getContentUri());
+                return true;
+            }
+        };
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            long now = System.currentTimeMillis();
+            ClipStore store = shelf.store;
+            store.prefs.edit().putLong("since", now - 15000).putLong("shotSince", now - 10000).apply();
+            assertTrue(store.saveShot(sample(store), "image/png", now - 2000, () -> true));
+            File old = store.latest();
+            shelf.changed();
+            waitFor(() -> shelf.quick() != null);
+            View preview = shelf.quick();
+            host.setContentView(preview);
+            idle(80);
+            assertTrue(preview.isShown());
+            assertTrue(store.saveShot(sample(store), "image/png", now - 1000, () -> true));
+            assertTrue(preview.performClick());
+            assertTrue(commits.isEmpty());
+            assertNull(shelf.quick());
+            // Choosing the older image explicitly in history is still allowed.
+            shelf.paste(old);
+            assertEquals(java.util.Collections.singletonList(store.uri(old)), commits);
+        } finally {
+            shelf.close();
+            host.finish();
+        }
+    }
+
     @Test public void privateHistory() throws Exception {
         ClipStore store = new ClipStore(RuntimeEnvironment.getApplication());
         long now = System.currentTimeMillis();

@@ -199,7 +199,8 @@ final class ClipShelf {
     }
 
     private boolean compatibleShot(File file) {
-        return store.shotSince() > 0 && ClipboardImages.compatible(editor, ClipStore.mime(file))
+        return store.shotSince() > 0 && file.getName().equals(store.prefs.getString("latest", ""))
+                && ClipboardImages.compatible(editor, ClipStore.mime(file))
                 && System.currentTimeMillis() - store.prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
     }
 
