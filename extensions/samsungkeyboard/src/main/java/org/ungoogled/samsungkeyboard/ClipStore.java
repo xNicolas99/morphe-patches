@@ -220,7 +220,16 @@ final class ClipStore {
             if (thumbnail(stage, type) == null) throw new IOException();
             if (!valid.getAsBoolean() || (shot ? shotSince() : since()) != consent
                     || !preview && (since() == 0 || time < since())) return false;
-            if (!preview && !trim(files, 1, stage.length())) throw new Full();
+            if (!preview && !trim(files, 1, stage.length())) {
+                // A full set of pins blocks archival, but the normal short-lived shot can
+                // still feed the Samsung grid without evicting pins or exceeding the byte cap.
+                if (!shot) throw new Full();
+                long bytes = stage.length();
+                for (File entry : files) bytes += entry.length();
+                if (bytes > TOTAL_LIMIT) throw new Full();
+                preview = true;
+                file = new File(root, "s" + file.getName());
+            }
             if (!stage.renameTo(file)) throw new IOException();
             SharedPreferences.Editor edit = prefs.edit().putLong(key, time);
             if (shot) edit.putString("latest", file.getName());

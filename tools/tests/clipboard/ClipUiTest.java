@@ -448,6 +448,40 @@ public final class ClipUiTest {
         }
     }
 
+    @Test public void pinnedArchiveDoesNotBlockTemporaryScreenshotOrGrid() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 25;
+        ClipStore store = new ClipStore(ime);
+        Grid grid = grid(store);
+        store.prefs.edit().putLong("since", source.taken - 10000).putInt("count", 5).apply();
+        Uri image = sample(store);
+        for (int i = 5; i > 0; i--) {
+            assertTrue(store.save(image, "image/png", source.taken - 1000L * i, () -> true));
+            store.pin(store.list().get(0));
+        }
+        java.util.List<File> pins = store.list();
+        assertEquals(5, pins.size());
+        assertThrows(ClipStore.Full.class, () -> store.save(image, "image/png", source.taken, () -> true));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(350);
+            waitFor(() -> !scanning(shelf));
+            assertEquals(1, grid.entries.size());
+            waitFor(() -> shelf.quick() != null);
+            File file = store.latest();
+            assertTrue(file.getName().startsWith("s"));
+            assertEquals(pins, store.list());
+            assertEquals(store.uri(file).toString(), grid.entries.get(0).getAsString("clip_uri"));
+            store.prefs.edit().putLong("lastShot", System.currentTimeMillis() - ClipScreens.RECENT).apply();
+            assertEquals(pins, store.list());
+            assertFalse(file.exists());
+            for (File pin : pins) assertTrue(store.pinned(pin));
+        } finally {
+            shelf.close();
+        }
+    }
+
     @Test public void privateHistory() throws Exception {
         ClipStore store = new ClipStore(RuntimeEnvironment.getApplication());
         long now = System.currentTimeMillis();
