@@ -100,7 +100,11 @@ final class ClipShelf {
     boolean history() { return store.since() > 0; }
 
     boolean valid() {
-        return !closed && service.isInputViewShown() && service.getCurrentInputEditorInfo() == editor
+        return sameField() && service.isInputViewShown();
+    }
+
+    boolean sameField() {
+        return !closed && service.getCurrentInputEditorInfo() == editor
                 && service.getCurrentInputConnection() == connection && ClipboardImages.allowed(editor);
     }
 

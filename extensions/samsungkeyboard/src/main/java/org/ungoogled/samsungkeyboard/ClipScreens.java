@@ -27,7 +27,10 @@ final class ClipScreens {
     private final Runnable scan = this::scan;
     private final CancellationSignal cancel = new CancellationSignal();
     private boolean running, notified, incomplete;
-    private int retries;
+    private long scheduledAt;
+    private int retries, hiddenChecks;
+    private boolean restore;
+    private boolean awaitingPublication = true;
     private volatile boolean stopped;
 
     ClipScreens(ClipShelf shelf, Uri tree) {
@@ -39,7 +42,9 @@ final class ClipScreens {
                 : DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         observer = new ContentObserver(shelf.main) {
             @Override public void onChange(boolean self) {
+                awaitingPublication = true;
                 retries = 0;
+                hiddenChecks = 0;
                 if (running) notified = true;
                 else schedule(400);
             }
@@ -65,8 +70,12 @@ final class ClipScreens {
     }
 
     private void schedule(long delay) {
+        // A burst of media changes must not keep pushing the first scan into the future.
+        long at = android.os.SystemClock.uptimeMillis() + delay;
+        if (stopped || scheduledAt != 0 && scheduledAt <= at) return;
+        scheduledAt = at;
         shelf.main.removeCallbacks(scan);
-        if (!stopped) shelf.main.postDelayed(scan, delay);
+        shelf.main.postAtTime(scan, at);
     }
 
     void stop() {
@@ -76,11 +85,33 @@ final class ClipScreens {
         ClipStore.run(cancel::cancel);
     }
 
+    private boolean visible() {
+        if (stopped || !shelf.sameField()) return false;
+        if (shelf.service.isInputViewShown()) {
+            hiddenChecks = 0;
+            return true;
+        }
+        // The screenshot UI may briefly hide the IME without starting a new input session.
+        restore = true;
+        if (hiddenChecks++ < 4) schedule(500);
+        return false;
+    }
+
+    private void next(boolean retry) {
+        if (retry && retries < 2) schedule(++retries == 1 ? 700 : 1600);
+        else {
+            awaitingPublication = false;
+            retries = 0;
+            schedule(15000);
+        }
+    }
+
     private void scan() {
-        if (running || stopped || !shelf.valid()) return;
+        scheduledAt = 0;
+        if (running || !visible()) return;
         running = true;
         incomplete = false;
-        ClipStore.run(() -> {
+        if (!ClipStore.run(() -> {
             boolean changed = false;
             try {
                 if (!stopped) changed = newest();
@@ -96,20 +127,25 @@ final class ClipScreens {
                 boolean refresh = changed;
                 shelf.main.post(() -> {
                     running = false;
-                    if (stopped || !shelf.valid()) return;
+                    if (!visible()) return;
                     if (store.shotSince() <= 0) {
                         stop();
                         shelf.changed();
                         return;
                     }
-                    if (refresh) shelf.changed();
-                    boolean retry = notified || (incomplete && retries++ < 2);
+                    if (refresh || restore) shelf.changed();
+                    restore = false;
+                    // A pending MediaStore row can be completely absent from a successful query.
+                    // Retry briefly at entry and on changes, then return to the idle interval.
+                    boolean missing = awaitingPublication && !refresh && shelf.scanStatus == ClipStatus.SCANNED;
+                    next(notified || incomplete || missing);
                     notified = false;
-                    // Some file managers publish the row before writing its bytes.
-                    schedule(retry ? 700 : 15000);
                 });
             }
-        });
+        })) {
+            running = false;
+            next(true);
+        }
     }
 
     boolean newest() throws IOException {
@@ -175,6 +211,7 @@ final class ClipScreens {
         query.putInt(ContentResolver.QUERY_ARG_LIMIT, 12);
         long last = store.prefs.getLong("lastShot", 0);
         long previous = store.prefs.getLong("lastMediaId", -1);
+        long lastSource = store.prefs.getLong("lastMediaTime", last);
         long id = -1, latest = 0;
         String type = null;
         try (Cursor cursor = resolver.query(children, MEDIA_COLUMNS, query, cancel)) {
@@ -192,8 +229,9 @@ final class ClipScreens {
                     incomplete = true;
                     continue;
                 }
-                // DATE_ADDED has second precision. Two consecutive captures may share the same second.
-                if (time <= last && (taken > 0 || row <= previous || previous <= 0)) continue;
+                // Some providers round DATE_TAKEN too. Distinguish ties by ID, keeping the
+                // original timestamp separate from the monotonic clipboard timestamp.
+                if (time <= last && (previous <= 0 || row <= previous || taken > 0 && time < lastSource)) continue;
                 if (time < latest || time == latest && row < id) continue;
                 id = row;
                 type = mime;
@@ -201,8 +239,13 @@ final class ClipScreens {
             }
         }
         if (id < 0 || stopped) return false;
-        if (!save(ContentUris.withAppendedId(children, id), type, Math.max(last + 1, latest), since)) return false;
-        store.prefs.edit().putLong("lastMediaId", id).apply();
+        long timestamp = Math.max(last + 1, latest);
+        if (timestamp > now) {
+            incomplete = true;
+            return false;
+        }
+        if (!save(ContentUris.withAppendedId(children, id), type, timestamp, since)) return false;
+        store.prefs.edit().putLong("lastMediaId", id).putLong("lastMediaTime", latest).apply();
         return true;
     }
 }

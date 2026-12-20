@@ -41,12 +41,15 @@ final class ClipStore {
                 (device == null ? app : device).getSharedPreferences(name, Context.MODE_PRIVATE)};
     }
 
-    static void run(Runnable task) {
+    static boolean run(Runnable task) {
         try {
             IO.execute(() -> {
                 try { task.run(); } catch (RuntimeException ignored) {}
             });
-        } catch (RuntimeException ignored) {}
+            return true;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
     long since() { return prefs.getLong("since", 0); }

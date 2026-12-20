@@ -39,7 +39,8 @@ public final class ClipUiTest {
     public static class Ime extends InputMethodService {
         final EditorInfo editor = new EditorInfo();
         InputConnection connection;
-        @Override public boolean isInputViewShown() { return true; }
+        boolean shown = true;
+        @Override public boolean isInputViewShown() { return shown; }
         @Override public EditorInfo getCurrentInputEditorInfo() { return editor; }
         @Override public InputConnection getCurrentInputConnection() { return connection; }
         @Override public int checkUriPermission(Uri u, int pid, int uid, int flags) {
@@ -753,6 +754,146 @@ public final class ClipUiTest {
             assertEquals(1, grid.entries.size());
         } finally {
             ClipboardImages.stop(ime);
+        }
+    }
+
+    // MediaStore excludes pending rows from the selection. Publication need not send a second notification.
+    public static class PublishingShots extends Shots {
+        volatile int queries;
+        volatile long row;
+        long taken = System.currentTimeMillis() - 2000;
+
+        @Override public android.database.Cursor query(Uri uri, String[] columns, android.os.Bundle args,
+                                                        android.os.CancellationSignal cancellation) {
+            queries++;
+            android.database.MatrixCursor result = new android.database.MatrixCursor(columns);
+            if (row > 0) result.addRow(new Object[]{row, "DCIM/Screenshots/", "image/png",
+                    taken / 1000, taken, 12, 0, 0});
+            return result;
+        }
+
+        @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            return ParcelFileDescriptor.open(png, ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+    }
+
+    private PublishingShots prepareShots(Ime ime) throws Exception {
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.editor.contentMimeTypes = new String[]{"image/png"};
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipStore store = new ClipStore(ime);
+        PublishingShots source = Robolectric.setupContentProvider(PublishingShots.class, "media");
+        source.png = new File(sample(store).getPath());
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.READ_MEDIA_IMAGES);
+        store.prefs.edit().putLong("mediaSince", source.taken - 10000).apply();
+        return source;
+    }
+
+    private void idle(long ms) {
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
+    }
+
+    private boolean scanning(ClipShelf shelf) {
+        ClipScreens screens = org.robolectric.util.ReflectionHelpers.getField(shelf, "screens");
+        return org.robolectric.util.ReflectionHelpers.getField(screens, "running");
+    }
+
+    @Test public void delayedPublicationReachesGridAndPreviewWithoutSecondNotification() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        Grid grid = grid(shelf.store);
+        try {
+            idle(350);
+            waitFor(() -> source.queries == 1 && !scanning(shelf));
+            assertTrue(grid.entries.isEmpty());
+            source.row = 21;
+            idle(1200);
+            waitFor(() -> grid.entries.size() == 1 && shelf.quick() != null);
+            assertEquals(21, shelf.store.prefs.getLong("lastMediaId", 0));
+            idle(5000);
+            assertEquals(2, source.queries);
+            assertEquals(1, grid.entries.size());
+        } finally {
+            shelf.close();
+        }
+    }
+
+    @Test public void mediaBurstDoesNotPostponeScanOrStartContinuousPolling() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        Grid grid = grid(shelf.store);
+        try {
+            ClipScreens screens = org.robolectric.util.ReflectionHelpers.getField(shelf, "screens");
+            android.database.ContentObserver observer = org.robolectric.util.ReflectionHelpers.getField(screens, "observer");
+            for (int delay : new int[]{350, 800, 1700}) {
+                idle(delay);
+                waitFor(() -> !scanning(shelf));
+            }
+            idle(6000);
+            assertEquals(3, source.queries);
+            source.row = 25;
+            for (int i = 0; i < 5; i++) {
+                observer.onChange(false);
+                idle(100);
+            }
+            waitFor(() -> grid.entries.size() == 1 && shelf.quick() != null);
+            shelf.close();
+            idle(31000);
+            assertEquals(4, source.queries);
+        } finally {
+            shelf.close();
+        }
+    }
+
+    @Test public void temporaryHideDoesNotStopDetectionForSameEditor() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 24;
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        Grid grid = grid(shelf.store);
+        try {
+            ime.shown = false;
+            idle(350);
+            assertEquals(0, source.queries);
+            ime.shown = true;
+            idle(1200);
+            waitFor(() -> grid.entries.size() == 1 && shelf.quick() != null);
+            ime.connection = new BaseInputConnection(new View(ime), false);
+            source.row++;
+            idle(31000);
+            assertEquals(1, source.queries);
+            assertEquals(1, grid.entries.size());
+        } finally {
+            shelf.close();
+        }
+    }
+
+    @Test public void sameCaptureTimeUsesMediaIdOnceAndRejectsOlderImages() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        Grid grid = grid(shelf.store);
+        try {
+            ClipScreens screens = org.robolectric.util.ReflectionHelpers.getField(shelf, "screens");
+            java.util.concurrent.CountDownLatch drained = new java.util.concurrent.CountDownLatch(1);
+            ClipStore.run(drained::countDown);
+            assertTrue(drained.await(2, java.util.concurrent.TimeUnit.SECONDS));
+            for (int id = 21; id <= 23; id++) {
+                source.row = id;
+                assertTrue(screens.newest());
+                assertFalse(screens.newest());
+                assertEquals(id - 20, grid.entries.size());
+            }
+            source.row = 21;
+            assertFalse(screens.newest());
+            source.row = 24;
+            source.taken--;
+            assertFalse(screens.newest());
+            assertEquals(3, grid.entries.size());
+        } finally {
+            shelf.close();
         }
     }
 
