@@ -1,0 +1,361 @@
+package org.ungoogled.samsungkeyboard;
+
+import org.ungoogled.honeyboardexport.EmojiFontFile;
+import org.ungoogled.honeyboardexport.LanguagePackPolicy;
+
+import java.io.*;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.*;
+import java.util.*;
+import java.util.zip.*;
+
+/**
+ * Private snapshots. All names on disk are generated locally. A transaction first
+ * checks the complete input, then atomically replaces one small table of contents.
+ * No external archive entry is ever resolved as a path.
+ */
+public final class PackStore {
+    public static final String FONT = "emoji.ttf";
+    public static final String CATALOG = "honeyboard_manager/languages";
+    private static final String MODELS = "assets/honeyboard_de/";
+    private static final String EMOJI = "assets/honeyboard_emoji/emoji.ttf";
+    private static final long MB = 1024L * 1024L;
+    public static final long MAX_INPUT = 512 * MB;
+    private static final int MAX_INDEX = 768 * 1024;
+    private static final String INVALID = "Die Datei ist unvollständig oder kein unterstütztes Honeyboard-Paket.";
+    private final File dir;
+    private final Set<String> catalog;
+
+    public PackStore(File parent, Set<String> languages) {
+        dir = new File(parent, "hb-library-v1");
+        catalog = languages;
+    }
+
+    private static void require(boolean valid) throws IOException {
+        if (!valid) throw new IOException(INVALID);
+    }
+
+    private static MessageDigest digest() {
+        try { return MessageDigest.getInstance("SHA-256"); }
+        catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
+    }
+
+    private static String hex(byte[] value) {
+        StringBuilder text = new StringBuilder();
+        for (byte b : value) {
+            text.append(Character.forDigit((b & 255) >>> 4, 16));
+            text.append(Character.forDigit(b & 15, 16));
+        }
+        return text.toString();
+    }
+
+    private static String folder(String name) {
+        return name.equals(FONT) ? FONT : name.substring(0, name.indexOf('/'));
+    }
+
+    private static String key(String name) {
+        return LanguagePackPolicy.base(folder(name));
+    }
+
+    private static String leaf(String name) {
+        return name.substring(name.indexOf('/') + 1);
+    }
+
+    private static void checkName(String path) throws IOException {
+        if (FONT.equals(path)) return;
+        require(path.contains("/") && path.length() < 280);
+        require(folder(path).matches("[a-z]{2,5}(_[a-z]{2})?(_tf)?"));
+        require(LanguagePackPolicy.allowed(leaf(path), true));
+    }
+
+    private static final class Part {
+        final String hash;
+        final File file;
+        Part(String hash, File file) {
+            this.hash = hash;
+            this.file = file;
+        }
+    }
+
+    public static final class Snapshot {
+        private final TreeMap<String, Part> parts = new TreeMap<>();
+        public boolean hasFont() { return parts.containsKey(FONT); }
+        public File font() { return hasFont() ? parts.get(FONT).file : null; }
+        public boolean isEmpty() { return parts.isEmpty(); }
+        public Map<String, Long> sizes() {
+            TreeMap<String, Long> out = new TreeMap<>();
+            for (Map.Entry<String, Part> e : parts.entrySet()) {
+                String group = key(e.getKey());
+                out.put(group, out.getOrDefault(group, 0L) + e.getValue().file.length());
+            }
+            return out;
+        }
+        private void limits() throws IOException {
+            long total = 0;
+            int count = 0;
+            for (Map.Entry<String, Long> e : sizes().entrySet()) {
+                if (FONT.equals(e.getKey())) continue;
+                require(e.getValue() <= LanguagePackPolicy.MAX_MODEL);
+                total += e.getValue();
+                count++;
+            }
+            if (count > 32 || total > 384 * MB)
+                throw new IOException("Bis zu 32 Sprachpakete und 384 MiB sind möglich. Die bisherige Auswahl bleibt erhalten.");
+        }
+        private byte[] index(boolean includeFont) {
+            StringBuilder rows = new StringBuilder("#packs-v1\n");
+            for (Map.Entry<String, Part> e : parts.entrySet()) {
+                if (!includeFont && FONT.equals(e.getKey())) continue;
+                rows.append(e.getValue().hash).append(' ').append(e.getKey()).append('\n');
+            }
+            return rows.toString().getBytes(StandardCharsets.UTF_8);
+        }
+        InputStream openModel(String name) throws IOException {
+            if ("index".equals(name)) return new ByteArrayInputStream(index(false));
+            require(name.matches("[0-9]{1,4}\\.bin"));
+            int number = Integer.parseInt(name.substring(0, name.length() - 4));
+            for (Map.Entry<String, Part> e : parts.entrySet()) {
+                if (!FONT.equals(e.getKey()) && number-- == 0) return new FileInputStream(e.getValue().file);
+            }
+            throw new IOException(INVALID);
+        }
+        public void backup(OutputStream stream) throws IOException {
+            require(!isEmpty());
+            byte[] buf = new byte[65536];
+            try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(stream))) {
+                zip.setLevel(1);
+                for (Map.Entry<String, Part> e : parts.entrySet()) {
+                    zip.putNextEntry(new ZipEntry(e.getKey()));
+                    MessageDigest hash = digest();
+                    try (InputStream input = new FileInputStream(e.getValue().file)) {
+                        for (int n; (n = input.read(buf)) >= 0;) {
+                            zip.write(buf, 0, n);
+                            hash.update(buf, 0, n);
+                        }
+                    }
+                    require(hex(hash.digest()).equals(e.getValue().hash));
+                    zip.closeEntry();
+                }
+            }
+        }
+        public boolean same(Snapshot other) { return Arrays.equals(index(true), other.index(true)); }
+    }
+
+    private static Map<String,String> index(InputStream in) throws IOException {
+        byte[] raw = in.readNBytes(MAX_INDEX + 1);
+        require(raw.length <= MAX_INDEX);
+        String[] rows = new String(raw, StandardCharsets.UTF_8).split("\n", -1);
+        require(rows.length >= 2 && rows.length <= 2051 && "#packs-v1".equals(rows[0]) && rows[rows.length-1].isEmpty());
+        Map<String,String> paths = new LinkedHashMap<>();
+        for (int i = 1; i < rows.length - 1; i++) {
+            String row = rows[i];
+            require(row.length() > 65 && row.charAt(64) == ' ' && row.substring(0, 64).matches("[a-f0-9]{64}"));
+            String path = row.substring(65);
+            checkName(path);
+            require(paths.put(path, row.substring(0,64)) == null);
+        }
+        return paths;
+    }
+
+    // null means no manager import yet. An explicitly empty snapshot overrides APK assets.
+    public Snapshot current() throws IOException {
+        File marker = new File(dir, "current");
+        if (!marker.exists()) return null;
+        Snapshot s = new Snapshot();
+        try (InputStream in = new FileInputStream(marker)) {
+            for (Map.Entry<String,String> row : index(in).entrySet()) {
+                File f = new File(dir, row.getValue());
+                require(f.isFile() && f.length() > 0 && !Files.isSymbolicLink(f.toPath()));
+                s.parts.put(row.getKey(), new Part(row.getValue(), f));
+            }
+        }
+        s.limits();
+        return s;
+    }
+
+    private void save(Snapshot s) throws IOException {
+        s.limits();
+        byte[] rows = s.index(true);
+        require(rows.length <= MAX_INDEX);
+        File tmp = File.createTempFile("index-", ".tmp", dir);
+        try {
+            try (FileOutputStream stream = new FileOutputStream(tmp)) {
+                stream.write(rows);
+                stream.getFD().sync();
+            }
+            Files.move(tmp.toPath(), new File(dir, "current").toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally { tmp.delete(); }
+    }
+
+    public synchronized void remove(String id) throws IOException {
+        Snapshot s = current();
+        require(s != null && s.sizes().containsKey(id));
+        s.parts.keySet().removeIf(path -> key(path).equals(id));
+        save(s);
+        collect(s);
+    }
+
+    private void collect(Snapshot keep) {
+        HashSet<String> live = new HashSet<>();
+        for (Part p : keep.parts.values()) live.add(p.hash);
+        File[] list = dir.listFiles();
+        if (list != null) for (File f : list)
+            if (f.getName().matches("[a-f0-9]{64}") && !live.contains(f.getName())) f.delete();
+    }
+
+    public final class Change implements AutoCloseable {
+        public final Snapshot incoming = new Snapshot();
+        private final File work;
+        private Change() throws IOException {
+            require(dir.isDirectory() || dir.mkdirs());
+            work = Files.createTempDirectory(dir.toPath(), "import-").toFile();
+        }
+        public void apply() throws IOException {
+            synchronized (PackStore.this) {
+                require(!incoming.isEmpty() && work.isDirectory());
+                Snapshot combined = current();
+                if (combined == null) combined = new Snapshot();
+                final Set<String> updates = incoming.sizes().keySet();
+                combined.parts.keySet().removeIf(path -> updates.contains(key(path)));
+                combined.parts.putAll(incoming.parts);
+                combined.limits();
+                for (Part p : incoming.parts.values()) {
+                    Files.move(p.file.toPath(), new File(dir, p.hash).toPath(),
+                            StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                }
+                save(combined);
+                collect(combined);
+            }
+        }
+        @Override public void close() {
+            File[] files = work.listFiles();
+            if (files != null) for (File f : files) f.delete();
+            work.delete();
+        }
+    }
+
+    /** Reads only our public asset entries from a previously patched APK. Never runs its code. */
+    public static boolean embedded(ZipFile zip) {
+        return zip.getEntry("AndroidManifest.xml") != null &&
+                (zip.getEntry(MODELS + "index") != null || zip.getEntry(EMOJI) != null);
+    }
+
+    public Change prepare(File file) throws IOException {
+        require(file.isFile() && file.length() > 0 && file.length() <= MAX_INPUT);
+        Change change = new Change();
+        try {
+            try (ZipFile zip = new ZipFile(file)) { unpack(zip, change); }
+            return change;
+        } catch (IOException | RuntimeException e) {
+            change.close();
+            throw e;
+        }
+    }
+
+    private void unpack(ZipFile zip, Change change) throws IOException {
+        Map<String,ZipEntry> entries = new LinkedHashMap<>();
+        Map<String,String> expected = Collections.emptyMap();
+        if (embedded(zip)) {
+            ZipEntry list = zip.getEntry(MODELS + "index");
+            if (list != null) {
+                try (InputStream input = zip.getInputStream(list)) { expected = index(input); }
+                int i = 0;
+                for (String path : expected.keySet()) {
+                    require(!path.equals(FONT));
+                    entries.put(path, zip.getEntry(MODELS + (i++) + ".bin"));
+                }
+            }
+            if (zip.getEntry(EMOJI) != null) entries.put(FONT, zip.getEntry(EMOJI));
+        } else {
+            if (zip.getEntry("AndroidManifest.xml") != null)
+                throw new IOException("Diese APK enthält keine eingebetteten Pakete. Wähle die bisherige gepatchte Tastatur.");
+            require(zip.size() <= 2049);
+            Enumeration<? extends ZipEntry> files = zip.entries();
+            while (files.hasMoreElements()) {
+                ZipEntry entry = files.nextElement();
+                String name = entry.getName();
+                if (name.endsWith(".apk")) throw new IOException("Das ist eine Installations-ZIP. Wähle die Sicherung oder einen Export.");
+                checkName(name);
+                require(entries.put(name, entry) == null);
+            }
+        }
+        require(entries.size() > 0 && entries.size() <= 2049);
+        Set<String> names = new HashSet<>(), ids = new HashSet<>();
+        Map<String,List<String>> groups = new TreeMap<>();
+        long total = 0;
+        for (Map.Entry<String,ZipEntry> pair : entries.entrySet()) {
+            String path = pair.getKey();
+            ZipEntry entry = pair.getValue();
+            require(entry != null && !entry.isDirectory() && entry.getSize() > 0 &&
+                    entry.getSize() <= LanguagePackPolicy.MAX_MODEL && names.add(path.toLowerCase(Locale.ROOT)));
+            if (FONT.equals(path)) continue;
+            total += entry.getSize();
+            require(total <= 384 * MB);
+            String group = folder(path);
+            if (!groups.containsKey(group)) {
+                require(ids.add(key(path)) && ids.size() <= 32 && LanguagePackPolicy.supported(group, catalog));
+                groups.put(group, new ArrayList<>());
+            }
+            groups.get(group).add(leaf(path));
+            if (path.endsWith(".json") || path.endsWith("/.config") || path.endsWith("/config.xml"))
+                require(entry.getSize() <= 65536);
+        }
+        Map<String, LanguagePackPolicy.BinaryCheck> probes = new HashMap<>();
+        for (Map.Entry<String,List<String>> group : groups.entrySet()) {
+            String id = group.getKey();
+            List<String> paths = group.getValue();
+            require(paths.size() >= 2 && paths.size() <= 64 && LanguagePackPolicy.problem(id, paths) == null);
+            probes.put(id, new LanguagePackPolicy.BinaryCheck(id, paths));
+        }
+        byte[] buffer = new byte[65536];
+        for (Map.Entry<String,ZipEntry> pair : entries.entrySet()) {
+            String path = pair.getKey();
+            ZipEntry entry = pair.getValue();
+            File target = File.createTempFile("part-", ".tmp", change.work);
+            long count = 0;
+            boolean zero = false;
+            CRC32 crc = new CRC32();
+            MessageDigest hash = digest();
+            try (InputStream in = zip.getInputStream(entry); FileOutputStream out = new FileOutputStream(target)) {
+                int n;
+                while ((n = in.readNBytes(buffer, 0, buffer.length)) != 0) {
+                    require(count + n <= entry.getSize());
+                    if (count == 0) require(!LanguagePackPolicy.blockedHeader(buffer, n));
+                    if (!zero) for (int i = 0; i < n; i++) if (buffer[i] == 0) { zero = true; break; }
+                    count += n;
+                    hash.update(buffer, 0, n);
+                    crc.update(buffer, 0, n);
+                    out.write(buffer, 0, n);
+                }
+                out.getFD().sync();
+            }
+            require(count == entry.getSize() && crc.getValue() == entry.getCrc());
+            String fingerprint = hex(hash.digest());
+            if (expected.containsKey(path)) require(fingerprint.equals(expected.get(path)));
+            if (path.equals(FONT)) {
+                try (FileInputStream in = new FileInputStream(target)) {
+                    EmojiFontFile.validate(in.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, count));
+                }
+            } else {
+                probes.get(folder(path)).observe(leaf(path), count, zero);
+                if (leaf(path).equals("config.xml")) {
+                    String xml = new String(Files.readAllBytes(target.toPath()), StandardCharsets.UTF_8);
+                    require(!xml.contains("<!") && xml.matches("(?s).*<Version>\\s*[0-9]+(\\.[0-9]+)*\\s*</Version>.*"));
+                }
+            }
+            change.incoming.parts.put(path, new Part(fingerprint, target));
+        }
+        change.incoming.limits();
+        for (String id : groups.keySet()) {
+            require(probes.get(id).problem() == null);
+            for (String path : groups.get(id)) if (LanguagePackPolicy.companion(path)) {
+                try (InputStream in = new FileInputStream(change.incoming.parts.get(id + "/.config").file)) {
+                    require(LanguagePackPolicy.declared(path, in));
+                }
+            }
+        }
+    }
+}

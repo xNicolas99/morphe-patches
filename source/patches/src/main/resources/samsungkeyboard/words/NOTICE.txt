@@ -1,0 +1,64 @@
+German and English dictionaries for local typing
+Modified for Nicolas Patches (formerly Nicolas Keyboard Patches) on 14 December 2026.
+
+The UTF-8 lists are editable source data, one form per line. They include
+inflected forms. They contain no personal typing history, audio or Samsung
+model data. The generator is tools/words/generate.py in the corresponding
+source tree at https://github.com/xNicolas99/morphe-patches/tree/main
+It verifies input hashes and reads the two public archives without installing
+or executing their contents. The dictionaries are included with the patch.
+They require no runtime download.
+
+Common Voice and additional keyboard terms
+
+The first 6,479 German and 8,526 English words are derived from Mozilla
+Common Voice Sentence Collector data, contributed under CC0 1.0 Universal.
+The same dedication covers the additional handwritten messaging terms and
+the context data produced by tools/words/context.py. LICENSE contains CC0.
+The wording and frequency order reflect the sample of read-aloud sentences.
+They do not represent a complete language model.
+
+https://github.com/common-voice/common-voice/tree/081ceb28144c3176f7c07cbb59aacf536504d9c8/server/data
+de/sentence-collector.txt and en/sentence-collector.txt for both languages
+de/wiki.de.txt for German word counts
+
+German dictionary expansion in de.txt
+
+igerman98 - dictionaries for German language
+Copyright (C) 1999-2016 Björn Jacke <bjoern@j3e.de>.
+
+    This program is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License version 2 or 3 as
+    published by the Free Software Foundation.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program; if not, write to the Free Software
+    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+
+The modified German list is distributed under GPL version 3. See GPL-3.txt.
+The input is usr/share/dict/ngerman from Debian wngerman. We keep alphabetic
+entries found in the German sample or short enough for the supplementary
+vocabulary, rank them by counts, remove selected terms and duplicates, and
+append them after the Common Voice and messaging words. Upstream sources
+and the exact input are available at these addresses.
+https://deb.debian.org/debian/pool/main/i/igerman98/igerman98_20161207.orig.tar.bz2
+https://deb.debian.org/debian/pool/main/i/igerman98/wngerman_20161207-15_all.deb
+
+English dictionary expansion in en.txt
+
+Spell Checker Oriented Word Lists (SCOWL), version 2020.12.07.
+Copyright 2000-2018 by Kevin Atkinson and the contributors listed in
+SCOWL.txt. That file reproduces the complete upstream copyright, permissions
+and disclaimers, including the WordNet and VarCon notices.
+
+The English list is modified. We select lowercase alphabetic words from
+the English, American and British word files at levels 10 through 70,
+omit selected terms and duplicates, and sort by level and sentence counts
+before adding them to the initial vocabulary. Name lists, accented forms
+and levels 80 and 95 are excluded.
+https://deb.debian.org/debian/pool/main/s/scowl/scowl_2020.12.07.orig.tar.gz
