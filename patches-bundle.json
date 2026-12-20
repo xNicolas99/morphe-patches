@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-17T02:49:11",
-  "description": "Nicolas Patches covers 281 patches for 89 Android packages. The extra thumbnail at the edge of Samsung Keyboard is gone. The clipboard keeps images and screenshots.",
-  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c3e70ba46d9af8b0ff498f9829cb321361772b8/patches-2.11.0-dev.23.mpp",
-  "version": "2.11.0-dev.23",
+  "created_at": "2026-12-20T08:11:17",
+  "description": "Nicolas Patches covers 281 patches for 89 Android packages. Samsung Keyboard retries delayed screenshots and keeps its centered clipboard preview available when suggestions are empty.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/a5d2c98d5a59e889999e4bdf2c8d11f30b0d3eaf/patches-2.11.0-dev.24.mpp",
+  "version": "2.11.0-dev.24",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
   "page_url": "https://github.com/xNicolas99/morphe-patches/tree/main"
 }

@@ -3,7 +3,7 @@
 **Nicolas Patches** ist eine Sammlung für den [Morphe Manager](https://morphe.software). Damit kannst du unter anderem die Samsung-Tastatur auf Geräten ohne One UI nutzen, Google Maps anpassen und Funktionen in Waze, Gmail und Google Fotos ändern. Das Projekt ist ein unabhängiger Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches).
 
 <!-- APP_SUMMARY_START -->
-**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.23** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
+**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.24** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
 <!-- APP_SUMMARY_END -->
 
 ## Patch-Quelle einrichten
@@ -18,7 +18,7 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.
 
 Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App.
 
-Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c3e70ba46d9af8b0ff498f9829cb321361772b8/patches-2.11.0-dev.23.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c3e70ba46d9af8b0ff498f9829cb321361772b8/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
+Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/a5d2c98d5a59e889999e4bdf2c8d11f30b0d3eaf/patches-2.11.0-dev.24.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/a5d2c98d5a59e889999e4bdf2c8d11f30b0d3eaf/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
 
 ## Unterstützte Apps
 
@@ -126,7 +126,7 @@ Neben **Samsung Keyboard**, **Samsung Notes**, **Samsung Gallery** und **Good Lo
 
 ## Samsung Keyboard auf Geräten ohne One UI
 
-**Neu in dev.23** · Die zusätzliche Bildkachel am rechten Tastaturrand entfällt. **Paste clipboard images** lässt die Samsung-Leiste in voller Breite stehen. Eine eigene Vorschau kann nur am mittig platzierten Zwischenablageknopf erscheinen. Samsungs Vorschläge haben Vorrang.
+**Neu in dev.24** · **Paste clipboard images** prüft kurz nach, wenn Android einen Screenshot noch speichert, und unterscheidet Aufnahmen mit gleicher Zeitangabe. Leere Vorschlagsfelder lassen die mittige Miniatur wieder zu. Samsungs Wortvorschläge behalten Vorrang. Ein mit Pins belegtes Zusatzarchiv blockiert die Vorschau bei ausreichendem Speicherplatz nicht mehr.
 
 1. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten. Der Test auf HyperOS steht aus.
 2. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` (5.9.40.75, Build 594075400) auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
@@ -241,7 +241,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.23**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
+> **v2.11.0-dev.24**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>

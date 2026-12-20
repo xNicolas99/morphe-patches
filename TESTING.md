@@ -1,6 +1,22 @@
-# Tests der Vorschau 2.11.0-dev.23
+# Tests der Vorschau 2.11.0-dev.24
 
-Stand 17. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+Stand 20. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+
+## Zuverlässigkeit der Screenshot-Erkennung in dev.24
+
+Die 46 bisherigen Robolectric-Tests bestanden vor der Änderung. Gegen den unveränderten dev.23-Code scheiterten sieben Szenarien aus [ClipUiTest](tools/tests/clipboard/ClipUiTest.java) jeweils auf API 33 und 35. Mit dev.24 bestanden alle 58 Tests, darunter 36 zur Zwischenablage. Die Tests verwenden synthetische Bilder, simulierte Android-Anbieter und nachgebildete Ansichten mit den Ressourcen der gepatchten APK.
+
+- Die erste MediaStore-Abfrage liefert keine Zeile. Nach dem Speichern kommt keine zweite Meldung. Die nächste kurze Abfrage muss sowohl den Samsung-Anbieter erreichen als auch die Schnellvorschau bereitstellen.
+- Mehrere Änderungsmeldungen dürfen eine anstehende Prüfung nicht laufend verschieben. Ohne weitere Meldungen enden die kurzen Nachprüfungen. Nach dem Schließen darf keine weitere Abfrage starten.
+- Bei kurzzeitig unsichtbarer Tastatur pausiert die Abfrage. Sie darf nur im selben zulässigen Eingabefeld fortgesetzt werden.
+- Gleiche Aufnahmezeit und höhere MediaStore-ID kennzeichnen eine weitere Aufnahme. Wiederholte Zeilen und ältere Aufnahmen werden verworfen.
+- Füllen angeheftete Bilder das Zusatzarchiv, bleibt die zeitlich begrenzte Vorschau bei ausreichendem Speicherplatz möglich. Pins bleiben erhalten.
+- Leere, sichtbare Container in der Vorschlagsleiste geben die mittige Vorschau frei. Ein sichtbarer Vorschlag oder Hinweis hat Vorrang.
+- Während des Aktualisierens darf ein Tipp auf die überholte Vorschau kein altes Bild einfügen. Die gezielte Auswahl desselben Bildes im Verlauf bleibt möglich.
+
+Mit Morphe Desktop wurde die signierte MPP auf Samsung Keyboard 5.9.40.75, Build 594075400, angewendet. Das bisherige Profil mit 14 Patches und das weiter unten dokumentierte Profil mit acht Patches und aktivierter Samsung-Vorschlagsleiste bestanden die Prüfungen `Build594075400` und `KeyboardHooks`. Die Android-Berechtigungen im 14-Patch-Profil entsprechen dev.23. Von 83 Erweiterungen hat sich nur `samsungkeyboard.mpe` geändert. Auch im zweiten Profil bestanden alle 36 Zwischenablage-Tests. Beide APKs enthalten die aktualisierte MediaStore-Prüfung, den mittigen Symbolrahmen und die Übergabe an Samsungs Anbieter. Alle 46 nativen Bibliotheken entsprechen bytegenau der Original-APK.
+
+Auf HyperOS muss insbesondere geprüft werden, wann MediaStore die Aufnahme freigibt und ob Samsung das asynchron übergebene Bild im Raster speichert. Zur Rückkehr die originale APK mit derselben Auswahl und der signierten MPP von dev.23 erneut patchen. Den bisherigen Signierschlüssel der App beibehalten.
 
 ## Zwischenablage ohne Seitenkachel in dev.23
 
@@ -265,11 +281,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797475751
+export SOURCE_DATE_EPOCH=1797754277
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.23.mpp build/check2/patches-2.11.0-dev.23.mpp
+cmp build/portable/patches-2.11.0-dev.24.mpp build/check2/patches-2.11.0-dev.24.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -293,7 +309,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP von dev.23 umfasst 13.903.469 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.23 hat 13.903.613 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP von dev.24 umfasst 13.904.014 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.24 hat 13.904.158 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 926 Objekten und 839 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -322,6 +338,8 @@ b4753c04be0bd9f3f0e8d588294a1c7ebd73cbfd46999448a85522cbe1dbf313  patches-2.11.0
 decf370a4dc5a461103f0beef071693c59afcacc4e4e6deda3885258eaee932b  patches-2.11.0-dev.22.mpp (signiert)
 7b87c96dcac3fd3e89b9963a4c843f106d680ff0bc2f2d922b4a676752765992  patches-2.11.0-dev.23.mpp (vor der Signatur)
 0b2d32e1274d66f0a3fb73687c198eb4c6fcaf328d74db1976da4390c9d3a7c8  patches-2.11.0-dev.23.mpp (signiert)
+02edf35fc24d19939eff3a831fcbfcdfe09885cb611c3e80b6636be7c958cf9e  patches-2.11.0-dev.24.mpp (vor der Signatur)
+b9741e74973718b48f46c015f06c32fd26aa91682b055cf8937de09e42c209de  patches-2.11.0-dev.24.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
@@ -368,7 +386,7 @@ Zielgerät ist das Xiaomi 18 Pro Max mit HyperOS 4, Android 17 und ARM64. Kein R
 - **Tastaturmikrofon.** Ohne Textauswahl über das neue Symbol in der Zusatzleiste testen. Bei verweigerter Freigabe den Weg zu den Systemeinstellungen prüfen. Vor der Sprachwahl darf keine Aufnahme erfolgen. Nach Bestätigung muss der Text im ursprünglichen Feld erscheinen. Verbindungswechsel, Fokusverlust und Timeout prüfen. Der Originalknopf bleibt unabhängig.
 - **Bilder.** Mit `Paste clipboard images` ein einzelnes zum Lesen freigegebenes PNG kopieren und über das Bildsymbol einfügen. Ohne Leserecht, bei Clipwechsel während des Einfügens, abgelaufenem Clip und in reinen Textfeldern muss die Übernahme ausbleiben. Im leeren und gefüllten Raster genau einen neuen Eintrag prüfen. Auch ohne aktive Wortvorschläge dürfen keine zusätzlichen Schaltflächen, Zeilen oder Abstände entstehen. In Passwortfeldern dürfen keine Bildaktionen erscheinen.
 - **Bildverlauf.** Die Überschrift **Zwischenablage** gedrückt halten und das Zusatzarchiv aktivieren. Neue Testbilder kopieren, Verlauf erneut öffnen, Vorschau antippen und Empfänger prüfen. Ein Bild anheften und fünf weitere mit Limit 5 kopieren. Das angeheftete Bild bleibt. Nach zweifach bestätigtem Ausschalten muss der Verlauf leer sein.
-- **Screenshots.** Update mit vorhandenem Fotozugriff installieren. Ohne weitere Einrichtung einen neuen Test-Screenshot aufnehmen und in ein Chatfeld wechseln. Der Verlauf muss einen Bildeintrag enthalten. Die Leiste bleibt in voller Breite. Bei mittigem Zwischenablageknopf ohne Samsung-Vorschlag die Miniatur prüfen, bei seitlichem Knopf und während der Wortvorschläge jede zusätzliche Miniatur ausschließen. Gedrückthalten der Miniatur öffnet den Verlauf. Erst Antippen darf einfügen. Nach fünf Minuten muss die Schnellvorschau verschwinden. Samsung-Eintrag unabhängig löschen. Mit verweigertem Fotozugriff, optionaler Ordnerfreigabe und expliziter Abschaltung wiederholen. Keine alte Vorschau nach dem Wechsel in ein Passwortfeld.
+- **Screenshots.** Update mit vorhandenem Fotozugriff installieren. Ohne weitere Einrichtung einen neuen Test-Screenshot aufnehmen und in ein Chatfeld wechseln. Der Verlauf muss einen Bildeintrag enthalten. Mit bereits offener Tastatur wiederholen und zwei Screenshots kurz hintereinander machen. Das neueste Bild muss erscheinen. Mit belegtem Zusatzarchiv die Pins prüfen. Die Leiste bleibt in voller Breite. Bei mittigem Zwischenablageknopf ohne Samsung-Vorschlag die Miniatur prüfen, bei seitlichem Knopf und während der Wortvorschläge jede zusätzliche Miniatur ausschließen. Gedrückthalten der Miniatur öffnet den Verlauf. Erst Antippen darf einfügen. Nach fünf Minuten muss die Schnellvorschau verschwinden. Samsung-Eintrag unabhängig löschen. Mit verweigertem Fotozugriff, optionaler Ordnerfreigabe und expliziter Abschaltung wiederholen. Keine alte Vorschau nach dem Wechsel in ein Passwortfeld.
 
 ### Protokoll pro Versuch
 

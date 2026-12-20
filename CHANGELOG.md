@@ -1,5 +1,11 @@
 # Nicolas Patches
 
+## 2.11.0-dev.24 (20. Dezember 2026)
+
+- **Paste clipboard images** prüft beim Öffnen und bei Änderungsmeldungen kurz nach, wenn Android einen Screenshot noch speichert. Die Erkennung erholt sich nach kurzem Ausblenden der Tastatur. Bei gleicher Aufnahmezeit unterscheidet sie neuere Bilder anhand der MediaStore-ID.
+- Leere Vorschlagsfelder lassen die mittige Vorschau wieder zu. Echte Wortvorschläge haben Vorrang. Ein Tipp auf eine gerade überholte Miniatur fügt das vorige Bild nicht mehr ein.
+- Sind alle Plätze im optionalen Zusatzarchiv angeheftet, bleiben die Pins erhalten. Solange das Speicherlimit ausreicht, kann der neue Screenshot für fünf Minuten zur Vorschau und zur Übergabe an Samsungs Verlauf bereitstehen.
+
 ## 2.11.0-dev.23 (17. Dezember 2026)
 
 - **Paste clipboard images** entfernt die zusätzliche Miniatur am rechten Rand. Die Werkzeug- und Vorschlagsleiste behält ihre volle Breite.
