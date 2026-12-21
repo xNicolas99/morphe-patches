@@ -1374,6 +1374,181 @@ public final class ClipUiTest {
         }
     }
 
+    @Test public void screenshotButtonRecoversFromCredentialSettingOff() throws Exception {
+        exerciseScreenshotButton(0, false);
+    }
+
+    @Test public void screenshotButtonRecoversFromDeviceSettingAndLocalOptOut() throws Exception {
+        exerciseScreenshotButton(1, true);
+    }
+
+    private void exerciseScreenshotButton(int storage, boolean localOff) throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 81;
+        ClipStore store = new ClipStore(ime);
+        Grid grid = grid(store);
+        // Keep the old start time from prepareShots. Reusing it would import the old row.
+        store.settings[storage].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
+        if (localOff) store.prefs.edit().putBoolean("shotsOff", true).apply();
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        View title = new android.widget.TextView(host);
+        host.setContentView(title);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            assertTrue(shelf.open(title));
+            android.app.Dialog dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            View panel = dialog.getWindow().getDecorView();
+            String toggle = ClipShelf.text("Screenshots automatisch erkennen", "Detect screenshots automatically");
+            idle(500);
+            assertTrue(store.canReadPhotos());
+            assertFalse(store.settings[storage].getBoolean(ClipStore.SAMSUNG_SHOTS, true));
+            assertEquals(localOff, store.prefs.getBoolean("shotsOff", false));
+            assertTrue((dialog.getWindow().getAttributes().flags
+                    & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0);
+            assertEquals(0, store.shotSince());
+            assertEquals(0, source.queries);
+            assertNotNull(find(panel, toggle + ClipShelf.text(" · Aus", " · Off")));
+
+            long tap = System.currentTimeMillis();
+            assertTrue(find(panel, toggle).performClick());
+            idle(350);
+            assertTrue("An explicit tap with photo access must enable detection", store.shotSince() >= tap);
+            assertTrue(store.settings[0].getBoolean(ClipStore.SAMSUNG_SHOTS, false));
+            assertTrue(store.settings[storage].getBoolean(ClipStore.SAMSUNG_SHOTS, false));
+            assertFalse(store.prefs.contains("shotsOff"));
+            assertNotNull(find(panel, toggle + ClipShelf.text(" · An", " · On")));
+            waitFor(() -> source.queries > 0 && !scanning(shelf));
+            assertTrue(grid.entries.isEmpty());
+            assertNull(store.latest());
+
+            source.taken = System.currentTimeMillis();
+            source.row = 82;
+            shelf.clipboardOpened();
+            idle(350);
+            waitFor(() -> grid.entries.size() == 1 && shelf.quick() != null);
+            assertEquals(82, store.prefs.getLong("lastMediaId", 0));
+            assertTrue(find(panel, toggle).performClick());
+            idle(250);
+            assertFalse(store.settings[0].getBoolean(ClipStore.SAMSUNG_SHOTS, true));
+            assertEquals(0, store.shotSince());
+            assertNull(shelf.quick());
+            int count = source.queries;
+            source.row = 83;
+            source.taken = System.currentTimeMillis();
+            idle(16000);
+            assertEquals(count, source.queries);
+            assertEquals(1, grid.entries.size());
+
+            // A new session must keep the opt-out. Re-enabling must ignore row 83 too.
+            shelf.close();
+            ClipShelf reopened = new ClipShelf(ime, () -> {});
+            try {
+                assertTrue(reopened.open(title));
+                idle(500);
+                assertEquals(0, store.shotSince());
+                assertEquals(count, source.queries);
+                View settings = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+                waitFor(() -> System.currentTimeMillis() > source.taken);
+                assertTrue(find(settings, toggle).performClick());
+                idle(350);
+                assertTrue(store.shotSince() > source.taken);
+                waitFor(() -> source.queries > count && !scanning(reopened));
+                assertEquals(1, grid.entries.size());
+                assertNull(reopened.quick());
+            } finally {
+                reopened.close();
+            }
+        } finally {
+            shelf.close();
+            host.finish();
+        }
+    }
+
+    @Test public void enablingAgainPreservesThePreviouslySelectedFolderAndSeparateHistoryPreferences() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        ClipStore store = new ClipStore(ime);
+        Uri tree = android.provider.DocumentsContract.buildTreeDocumentUri(
+                "com.android.externalstorage.documents", "primary:DCIM/Screenshots");
+        Shots source = Robolectric.setupContentProvider(Shots.class, tree.getAuthority());
+        source.png = new File(sample(store).getPath());
+        ime.getContentResolver().takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        store.prefs.edit().remove("mediaSince").putLong("shotSince", System.currentTimeMillis() - 15000)
+                .putString("tree", tree.toString()).putBoolean("nativeHistory", false).apply();
+        store.settings[0].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        View title = new android.widget.TextView(host);
+        host.setContentView(title);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            assertTrue(shelf.open(title));
+            View panel = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+            String toggle = ClipShelf.text("Screenshots automatisch erkennen", "Detect screenshots automatically");
+            long tap = System.currentTimeMillis();
+            assertTrue(find(panel, toggle).performClick());
+            idle(350);
+            assertTrue(store.shotSince() >= tap);
+            waitFor(() -> !scanning(shelf));
+            assertEquals(tree.toString(), store.prefs.getString("tree", null));
+            assertEquals(0, media.queries);
+            assertFalse(store.prefs.contains("mediaSince"));
+            assertNull(store.latest());
+            assertFalse(store.nativeHistory());
+            assertEquals(0, store.since());
+            store.settings[0].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
+            idle(350);
+            assertEquals(0, store.shotSince());
+            assertNotNull(find(panel, toggle + ClipShelf.text(" · Aus", " · Off")));
+        } finally {
+            shelf.close();
+            host.finish();
+        }
+    }
+
+    @Test public void managedClipboardRestrictionsRemainInForce() {
+        assertFalse(ClipStore.locked(null));
+        for (String key : new String[]{"disableClipboard", "disableAllToolbarItems"}) {
+            android.os.Bundle restrictions = new android.os.Bundle();
+            android.os.Bundle rule = new android.os.Bundle();
+            rule.putBoolean("grayout", true);
+            restrictions.putBundle(key, rule);
+            assertTrue(ClipStore.locked(restrictions));
+            rule.putBoolean("grayout", false);
+            assertFalse(ClipStore.locked(restrictions));
+        }
+    }
+
+    @Test public void onlySuccessfulLocalFolderSelectionMayEnableScreenshots() throws Exception {
+        ClipStore store = new ClipStore(RuntimeEnvironment.getApplication());
+        store.settings[0].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
+        store.prefs.edit().putBoolean("shotsOff", true).putBoolean("nativeHistory", false).apply();
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.READ_MEDIA_IMAGES);
+        Uri tree = android.provider.DocumentsContract.buildTreeDocumentUri(
+                "com.android.externalstorage.documents", "primary:DCIM/Screenshots");
+        android.content.Intent result = new android.content.Intent().setData(tree)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        ClipPicker picker = Robolectric.buildActivity(ClipPicker.class).create().get();
+        picker.onActivityResult(1, android.app.Activity.RESULT_CANCELED, result);
+        assertFalse(store.screenshotsAllowed());
+        assertTrue(store.prefs.getBoolean("shotsOff", false));
+        assertFalse(store.prefs.contains("tree"));
+        picker = Robolectric.buildActivity(ClipPicker.class).create().get();
+        picker.onActivityResult(1, android.app.Activity.RESULT_OK, new android.content.Intent().setData(tree));
+        assertFalse(store.screenshotsAllowed());
+        assertFalse(store.prefs.contains("tree"));
+        picker = Robolectric.buildActivity(ClipPicker.class).create().get();
+        long tap = System.currentTimeMillis();
+        picker.onActivityResult(1, android.app.Activity.RESULT_OK, result);
+        assertEquals(tree.toString(), store.prefs.getString("tree", null));
+        assertTrue(store.shotSince() >= tap);
+        assertTrue(store.settings[0].getBoolean(ClipStore.SAMSUNG_SHOTS, false));
+        assertFalse(store.prefs.contains("mediaSince"));
+        assertFalse(store.nativeHistory());
+        assertEquals(0, store.since());
+    }
+
     public static class MediaShots extends Shots {
         volatile int queries, opens;
         long now = System.currentTimeMillis();

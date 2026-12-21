@@ -61,6 +61,56 @@ final class ClipStore {
                 == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
+    // These are Honeyboard's managed UI restrictions, separate from the user's preference.
+    static boolean locked(android.os.Bundle restrictions) {
+        if (restrictions == null) return false;
+        for (String key : new String[]{"disableClipboard", "disableAllToolbarItems"}) {
+            android.os.Bundle rule = restrictions.getBundle(key);
+            if (rule != null && rule.getBoolean("grayout", false)) return true;
+        }
+        return false;
+    }
+
+    boolean screenshotSettingLocked() {
+        try {
+            android.content.RestrictionsManager manager = app.getSystemService(android.content.RestrictionsManager.class);
+            return manager != null && locked(manager.getApplicationRestrictions());
+        } catch (RuntimeException unavailable) {
+            return true;
+        }
+    }
+
+    // Only the explicit switch or a confirmed local folder selection may change this setting.
+    private void setSamsungScreenshots(boolean enabled) {
+        settings[0].edit().putBoolean(SAMSUNG_SHOTS, enabled).apply();
+        // Synchronize an existing legacy copy. Do not introduce a second preference on new installs.
+        if (settings[1] != settings[0] && settings[1].contains(SAMSUNG_SHOTS))
+            settings[1].edit().putBoolean(SAMSUNG_SHOTS, enabled).apply();
+    }
+
+    boolean enableScreenshots(Uri folder) {
+        if (screenshotSettingLocked() || (folder == null ? !canReadPhotos() : !ClipPicker.allowed(folder)))
+            return false;
+        long now = System.currentTimeMillis();
+        // Restore the consent boundary before lifting any opt-out. Pre-existing scans, previews
+        // and pending deliveries from before this tap must not reappear after reactivation.
+        SharedPreferences.Editor edit = prefs.edit().remove("shotsOff").putLong("resumeAfter", now)
+                .remove("latest").remove("lastShot").remove("pendingGridShot")
+                .remove("lastMediaId").remove("lastMediaTime");
+        if (folder == null) edit.remove("tree").remove("shotSince").putLong("mediaSince", now);
+        else edit.remove("mediaSince").putString("tree", folder.toString()).putLong("shotSince", now);
+        edit.apply();
+        setSamsungScreenshots(true);
+        return shotSince() == now;
+    }
+
+    void disableScreenshots() {
+        prefs.edit().putBoolean("shotsOff", true).remove("tree").remove("shotSince")
+                .remove("mediaSince").remove("latest").remove("lastShot").remove("pendingGridShot")
+                .remove("lastMediaId").remove("lastMediaTime").apply();
+        if (!screenshotSettingLocked()) setSamsungScreenshots(false);
+    }
+
     // Respect explicit opt-outs, including Honeyboard's own credential/device protected settings.
     boolean screenshotsAllowed() {
         if (prefs.getBoolean("shotsOff", false)) return false;

@@ -24,6 +24,7 @@ enum ClipStatus {
     ACCESS(306, "Kein Fotozugriff oder freigegebener Screenshot-Ordner.", "No photo access or shared screenshots folder."),
     OFF(307, "Screenshot-Erkennung ist ausgeschaltet.", "Screenshot detection is off."),
     LOCAL(308, "Screenshot erkannt. Keine Übergabe an Samsung vorgesehen.", "Screenshot found. No submission to Samsung requested."),
+    LOCKED(309, "Verwaltung der Zwischenablage gesperrt. Gerätevorgaben prüfen.", "Clipboard settings locked. Check device restrictions."),
     PANEL(401, "Bildverlauf konnte nicht geöffnet werden.", "Cannot open image history.");
 
     final int code;

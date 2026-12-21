@@ -92,9 +92,11 @@ final class ClipShelf {
 
     private void syncFolder() {
         if (closed) return;
+        main.removeCallbacks(sync);
         if (screens != null) screens.stop();
         screens = null;
         recent = null;
+        scanStatus = null;
         main.removeCallbacks(expire);
         if (valid()) {
             startScreens();
@@ -349,14 +351,33 @@ final class ClipShelf {
                 ClipPicker.disable(store);
                 refresh.run();
                 render();
-            } else if (store.canReadPhotos()) {
-                store.prefs.edit().remove("shotsOff").putLong("resumeAfter", System.currentTimeMillis()).apply();
-                if (!store.screenshotsAllowed()) {
-                    Toast.makeText(service, text("Screenshots sind in den Samsung-Tastatureinstellungen ausgeschaltet.",
-                            "Screenshots are disabled in Samsung Keyboard settings."), Toast.LENGTH_LONG).show();
-                }
-                syncFolder();
-            } else requestScreenshots();
+                return;
+            }
+            if (store.screenshotSettingLocked()) {
+                Toast.makeText(service, ClipStatus.LOCKED.toString(), Toast.LENGTH_LONG).show();
+                return;
+            }
+            // Keep the scope of any previously selected folder, even with full photo access.
+            String tree = store.prefs.getString("tree", null);
+            Uri folder = tree == null ? null : Uri.parse(tree);
+            if (folder != null ? !hasFolderGrant(folder) : !store.canReadPhotos()) {
+                requestScreenshots();
+                return;
+            }
+            if (!store.enableScreenshots(folder))
+                Toast.makeText(service, ClipStatus.OFF.toString(), Toast.LENGTH_LONG).show();
+            syncFolder();
+        }
+
+        private boolean hasFolderGrant(Uri folder) {
+            if (!ClipPicker.allowed(folder)) return false;
+            try {
+                for (android.content.UriPermission permission : service.getContentResolver().getPersistedUriPermissions())
+                    if (permission.isReadPermission() && folder.equals(permission.getUri())) return true;
+            } catch (RuntimeException unavailable) {
+                // Let the user renew the selected folder grant.
+            }
+            return false;
         }
 
         void render() {
@@ -388,8 +409,8 @@ final class ClipShelf {
                         "Optional extra archive on this device. Up to 12 MiB each and 48 MiB total. Pinned images stay until deleted."));
                 button(body, text("Screenshots automatisch erkennen", "Detect screenshots automatically")
                         + (store.shotSince() > 0 ? text(" · An", " · On") : text(" · Aus", " · Off")), this::screenshots);
-                label(text("Mit Fotozugriff erkennt die Tastatur neue Screenshots automatisch. Die Vorschau bleibt fünf Minuten. Samsung verwaltet gespeicherte Bilder im Raster.",
-                        "With photo access, new screenshots are detected automatically. Previews last five minutes. Samsung manages saved images in its grid."));
+                label(text("Schaltet auch „Screenshot in Zwischenablage“ in dieser Tastatur um. Schließe zum Testen dieses geschützte Fenster und erstelle eine neue Aufnahme. Die Vorschau bleibt fünf Minuten.",
+                        "Also changes “Save screenshots to clipboard” in this keyboard. Close this protected window and take a new screenshot to test. Previews last five minutes."));
                 label(text("Höchstzahl inkl. angehefteter Bilder", "Maximum including pins"));
                 choices("count", store.limit(), new int[]{5, 10, 20}, new String[]{"5", "10", "20"});
                 label(text("Automatisch löschen beim nächsten Aufruf nach", "Delete on next use after"));
