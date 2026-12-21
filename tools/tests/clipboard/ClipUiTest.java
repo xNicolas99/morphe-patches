@@ -174,7 +174,7 @@ public final class ClipUiTest {
         ClipInline binding = new ClipInline(shelf, root, id);
         try {
             long now = System.currentTimeMillis();
-            shelf.store.prefs.edit().putString("tree", "test").putLong("shotSince", now - 15000).apply();
+            grantFolder(shelf.store, now - 15000);
             assertTrue(shelf.store.saveShot(sample(shelf.store), "image/png", now - 1000, () -> true));
             File shot = shelf.store.latest();
             org.robolectric.util.ReflectionHelpers.setField(shelf, "recent", shot);
@@ -337,7 +337,7 @@ public final class ClipUiTest {
             assertTrue(copied.getDrawable() instanceof android.graphics.drawable.BitmapDrawable);
             assertTrue(shelf.store.list().isEmpty());
             long now = System.currentTimeMillis();
-            shelf.store.prefs.edit().putString("tree", "test").putLong("shotSince", now - 15000).apply();
+            grantFolder(shelf.store, now - 15000);
             assertTrue(shelf.store.saveShot(sample(shelf.store), "image/png", now - 1000, () -> true));
             File shot = shelf.store.latest();
             org.robolectric.util.ReflectionHelpers.setField(shelf, "recent", shot);
@@ -517,7 +517,8 @@ public final class ClipUiTest {
         try {
             long now = System.currentTimeMillis();
             ClipStore store = shelf.store;
-            store.prefs.edit().putLong("since", now - 15000).putLong("shotSince", now - 10000).apply();
+            store.prefs.edit().putLong("since", now - 15000).apply();
+            grantFolder(store, now - 10000);
             assertTrue(store.saveShot(sample(store), "image/png", now - 2000, () -> true));
             File old = store.latest();
             shelf.changed();
@@ -610,9 +611,20 @@ public final class ClipUiTest {
         }
     }
 
-    @Test public void screenshotConsentAndExpiry() throws Exception {
-        Uri folder = android.provider.DocumentsContract.buildTreeDocumentUri(
+    private Uri screenshotFolder() {
+        return android.provider.DocumentsContract.buildTreeDocumentUri(
                 "com.android.externalstorage.documents", "primary:DCIM/Screenshots");
+    }
+
+    private Uri grantFolder(ClipStore store, long since) {
+        Uri folder = screenshotFolder();
+        store.app.getContentResolver().takePersistableUriPermission(folder, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        store.prefs.edit().remove("mediaSince").putString("tree", folder.toString()).putLong("shotSince", since).apply();
+        return folder;
+    }
+
+    @Test public void screenshotConsentAndExpiry() throws Exception {
+        Uri folder = screenshotFolder();
         assertTrue(ClipPicker.allowed(folder));
         assertFalse(ClipPicker.allowed(android.provider.DocumentsContract.buildTreeDocumentUri(
                 folder.getAuthority(), "primary:DCIM")));
@@ -623,7 +635,7 @@ public final class ClipUiTest {
         Uri source = sample(store);
         long now = System.currentTimeMillis();
         assertFalse(store.saveShot(source, "image/png", now, () -> true));
-        store.prefs.edit().putString("tree", folder.toString()).putLong("shotSince", now - 10000).apply();
+        grantFolder(store, now - 10000);
         assertFalse(store.saveShot(source, "image/png", now - 20000, () -> true));
         assertTrue(store.saveShot(source, "image/png", now - 4000, () -> true));
         File preview = store.latest();
@@ -750,13 +762,10 @@ public final class ClipUiTest {
         };
         ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
         ime.editor.contentMimeTypes = new String[]{"image/png"};
-        Uri folder = android.provider.DocumentsContract.buildTreeDocumentUri(
-                "com.android.externalstorage.documents", "primary:DCIM/Screenshots");
         ClipStore store = new ClipStore(ime);
+        Uri folder = grantFolder(store, System.currentTimeMillis() - 15000);
         Shots source = Robolectric.setupContentProvider(Shots.class, folder.getAuthority());
         source.png = new File(sample(store).getPath());
-        store.prefs.edit().putString("tree", folder.toString())
-                .putLong("shotSince", System.currentTimeMillis() - 15000).apply();
         android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
         ClipboardImages.watch(ime, s -> {});
         try {
@@ -853,11 +862,13 @@ public final class ClipUiTest {
     public static class PublishingShots extends Shots {
         volatile int queries;
         volatile long row;
+        volatile boolean denied;
         long taken = System.currentTimeMillis() - 2000;
 
         @Override public android.database.Cursor query(Uri uri, String[] columns, android.os.Bundle args,
                                                         android.os.CancellationSignal cancellation) {
             queries++;
+            if (denied) throw new SecurityException("Media provider denied the query");
             android.database.MatrixCursor result = new android.database.MatrixCursor(columns);
             if (row > 0) result.addRow(new Object[]{row, "DCIM/Screenshots/", "image/png",
                     taken / 1000, taken, 12, 0, 0});
@@ -1374,6 +1385,125 @@ public final class ClipUiTest {
         }
     }
 
+    public static class FolderShots extends Shots {
+        volatile int queries;
+        long taken;
+        boolean denied;
+
+        @Override public android.database.Cursor query(Uri uri, String[] columns, String selection, String[] args, String order) {
+            queries++;
+            if (denied) throw new SecurityException("Folder no longer readable");
+            android.database.MatrixCursor result = new android.database.MatrixCursor(columns);
+            result.addRow(new Object[]{"primary:DCIM/Screenshots/new.png", "image/png", taken, 20});
+            return result;
+        }
+    }
+
+    @Test public void providerObservesSamsungSwitchBeforeFirstInputSession() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        ClipStore store = new ClipStore(ime);
+        Grid grid = grid(store);
+        Uri tree = grantFolder(store, System.currentTimeMillis() - 15000);
+        FolderShots folder = Robolectric.setupContentProvider(FolderShots.class, tree.getAuthority());
+        folder.png = media.png;
+        android.content.SharedPreferences samsung = store.settings[0];
+        samsung.edit().putBoolean(ClipStore.SAMSUNG_SHOTS, true).apply();
+        Robolectric.setupContentProvider(ClipProvider.class, store.app.getPackageName() + ".hb.clipimages");
+        long old = System.currentTimeMillis() - 3000;
+        assertTrue(store.saveShot(Uri.fromFile(folder.png), "image/png", old, () -> true));
+        assertEquals(old, store.prefs.getLong("pendingGridShot", 0));
+        assertEquals(old, store.prefs.getLong("lastShot", 0));
+
+        samsung.edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
+        idle(350);
+        assertEquals(0, store.shotSince());
+        assertFalse(store.prefs.contains("lastShot"));
+        assertFalse(store.prefs.contains("pendingGridShot"));
+        folder.taken = System.currentTimeMillis();
+        waitFor(() -> System.currentTimeMillis() > folder.taken);
+        samsung.edit().putBoolean(ClipStore.SAMSUNG_SHOTS, true).apply();
+        idle(350);
+        long resumed = store.shotSince();
+        assertTrue(resumed > folder.taken);
+        assertNull(store.latest());
+        assertEquals(0, folder.queries);
+        assertEquals(0, media.queries);
+
+        waitFor(() -> System.currentTimeMillis() > resumed);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(350);
+            waitFor(() -> folder.queries > 0 && !scanning(shelf));
+            assertEquals(resumed, store.shotSince());
+            assertEquals(tree.toString(), store.prefs.getString("tree", null));
+            assertEquals(0, media.queries);
+            assertTrue(grid.entries.isEmpty());
+            assertNull(shelf.quick());
+            assertNull(store.latest());
+        } finally {
+            shelf.close();
+        }
+    }
+
+    @Test public void samsungSwitchSkipsCapturesWhileOffInSameSession() throws Exception {
+        exerciseSamsungSwitch(false);
+    }
+
+    @Test public void samsungSwitchSkipsCapturesWhileOffAcrossSessions() throws Exception {
+        exerciseSamsungSwitch(true);
+    }
+
+    private void exerciseSamsungSwitch(boolean reopen) throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 84;
+        ClipStore store = new ClipStore(ime);
+        Grid grid = grid(store);
+        android.content.SharedPreferences samsung = store.settings[0];
+        samsung.edit().putBoolean(ClipStore.SAMSUNG_SHOTS, true).apply();
+        ClipShelf first = new ClipShelf(ime, () -> {});
+        try {
+            idle(350);
+            waitFor(() -> !scanning(first) && grid.entries.size() == 1 && first.quick() != null);
+            int count = source.queries;
+            samsung.edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
+            idle(350);
+            assertEquals(ClipStatus.OFF, first.screenshotStatus());
+            assertEquals(0, store.shotSince());
+            assertNull(first.quick());
+            if (reopen) first.close();
+
+            source.taken = System.currentTimeMillis();
+            source.row = 85;
+            idle(16000);
+            assertEquals(count, source.queries);
+            waitFor(() -> System.currentTimeMillis() > source.taken);
+            samsung.edit().putBoolean(ClipStore.SAMSUNG_SHOTS, true).apply();
+            ClipShelf active = reopen ? new ClipShelf(ime, () -> {}) : first;
+            try {
+                idle(350);
+                assertTrue(store.shotSince() > source.taken);
+                waitFor(() -> source.queries > count && !scanning(active));
+                assertEquals(1, grid.entries.size());
+                assertNull(store.latest());
+                assertNull(active.quick());
+
+                source.taken = System.currentTimeMillis();
+                source.row = 86;
+                active.clipboardOpened();
+                idle(350);
+                waitFor(() -> grid.entries.size() == 2 && active.quick() != null);
+                assertEquals(86, store.prefs.getLong("lastMediaId", 0));
+                assertEquals(store.uri(store.latest()).toString(), grid.entries.get(1).getAsString("clip_uri"));
+            } finally {
+                if (reopen) active.close();
+            }
+        } finally {
+            first.close();
+        }
+    }
+
     @Test public void screenshotButtonRecoversFromCredentialSettingOff() throws Exception {
         exerciseScreenshotButton(0, false);
     }
@@ -1465,17 +1595,199 @@ public final class ClipUiTest {
         }
     }
 
+    private View disabledScreenshotButton(ClipShelf shelf, android.app.Activity host, int code) {
+        View title = new android.widget.TextView(host);
+        host.setContentView(title);
+        idle(350);
+        assertEquals(0, shelf.store.shotSince());
+        assertTrue(shelf.open(title));
+        View panel = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+        assertNotNull(find(panel, "HB-CL-" + code));
+        assertNull(find(panel, "HB-CL-306"));
+        String toggle = ClipShelf.text("Screenshots automatisch erkennen", "Detect screenshots automatically");
+        View button = find(panel, toggle + ClipShelf.text(" · Aus", " · Off"));
+        assertNotNull(button);
+        return button;
+    }
+
+    @Test public void zeroMediaStartNeedsAnExplicitTapEvenWithFullAccess() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        new ClipStore(ime).prefs.edit().putLong("mediaSince", 0).apply();
+        activateMediaFromPanel(ime, media, 311);
+    }
+
+    @Test public void samsungOnAloneDoesNotOverrideLocalOptOut() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        ClipStore store = new ClipStore(ime);
+        store.disableScreenshots();
+        store.settings[0].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, true).apply();
+        activateMediaFromPanel(ime, media, 307);
+    }
+
+    @Test public void explicitTapReconcilesConflictingSamsungSettingsInBothDirections() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        ClipStore store = new ClipStore(ime);
+        assertNotSame(store.settings[0], store.settings[1]);
+        for (boolean[] enabled : new boolean[][]{{true, false}, {false, true}, {false, false}}) {
+            store.settings[0].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, enabled[0]).apply();
+            store.settings[1].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, enabled[1]).apply();
+            assertFalse(store.screenshotsAllowed());
+            activateMediaFromPanel(ime, media, 307);
+            assertTrue(store.settings[1].getBoolean(ClipStore.SAMSUNG_SHOTS, false));
+        }
+    }
+
+    private void activateMediaFromPanel(Ime ime, PublishingShots media, int code) throws Exception {
+        int count = media.queries;
+        media.row = 87;
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            View button = disabledScreenshotButton(shelf, host, code);
+            assertTrue(shelf.store.canReadPhotos());
+            assertEquals(count, media.queries);
+            long tap = System.currentTimeMillis();
+            assertTrue(button.performClick());
+            idle(350);
+            ClipStore persisted = new ClipStore(ime);
+            assertTrue(persisted.shotSince() >= tap);
+            assertTrue(persisted.settings[0].getBoolean(ClipStore.SAMSUNG_SHOTS, false));
+            assertFalse(persisted.prefs.contains("shotsOff"));
+            waitFor(() -> media.queries > count && !scanning(shelf));
+            assertNull(persisted.latest());
+        } finally {
+            shelf.close();
+            host.finish();
+        }
+    }
+
+    private android.content.Intent launchFolderPicker(View button) {
+        assertTrue(button.performClick());
+        android.content.Intent intent = shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(ClipPicker.class.getName(), intent.getComponent().getClassName());
+        return intent;
+    }
+
+    @Config(sdk = 35)
+    @Test public void selectedPhotosAloneAreDistinctFromNoPhotoAccess() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.READ_MEDIA_IMAGES);
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.READ_MEDIA_VISUAL_USER_SELECTED");
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            View button = disabledScreenshotButton(shelf, host, 310);
+            assertFalse(shelf.store.canReadPhotos());
+            launchFolderPicker(button);
+            assertEquals(0, media.queries);
+        } finally {
+            shelf.close();
+            host.finish();
+        }
+    }
+
+    @Test public void deniedMediaQueryDoesNotReportALostFolderAndRecovers() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        media.denied = true;
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        Grid grid = grid(shelf.store);
+        try {
+            idle(350);
+            waitFor(() -> media.queries > 0 && !scanning(shelf));
+            assertEquals(312, shelf.screenshotStatus().code);
+            assertTrue(grid.entries.isEmpty());
+            assertFalse(shelf.store.prefs.contains("tree"));
+            media.denied = false;
+            media.row = 88;
+            shelf.clipboardOpened();
+            idle(350);
+            waitFor(() -> grid.entries.size() == 1 && shelf.quick() != null);
+            assertEquals(ClipStatus.SUBMITTED, shelf.screenshotStatus());
+        } finally {
+            shelf.close();
+        }
+    }
+
+    @Test public void deniedFolderQueryStopsDetectionEvenWithPersistedReadGrant() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        ClipStore store = new ClipStore(ime);
+        Uri tree = grantFolder(store, System.currentTimeMillis() - 15000);
+        FolderShots folder = Robolectric.setupContentProvider(FolderShots.class, tree.getAuthority());
+        folder.denied = true;
+        assertTrue(store.shotSince() > 0);
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(350);
+            waitFor(() -> folder.queries > 0 && store.shotSince() == 0);
+            assertEquals(tree, ime.getContentResolver().getPersistedUriPermissions().get(0).getUri());
+            shelf.clipboardOpened();
+            idle(31000);
+            assertEquals(1, folder.queries);
+            assertTrue(store.canReadPhotos());
+            launchFolderPicker(disabledScreenshotButton(shelf, host, 301));
+            assertEquals(0, store.shotSince());
+            assertEquals(tree.toString(), store.prefs.getString("tree", null));
+            assertFalse(store.prefs.contains("mediaSince"));
+            assertEquals(0, media.queries);
+        } finally {
+            shelf.close();
+            host.finish();
+        }
+    }
+
+    @Test public void revokedFolderRequiresReselectionEvenWithFullPhotoAccess() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        ClipStore store = new ClipStore(ime);
+        Uri tree = grantFolder(store, System.currentTimeMillis() - 15000);
+        Shots source = Robolectric.setupContentProvider(Shots.class, tree.getAuthority());
+        source.png = new File(sample(store).getPath());
+        assertTrue(store.shotSince() > 0);
+        ime.getContentResolver().releasePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        assertTrue(ime.getContentResolver().getPersistedUriPermissions().isEmpty());
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            View button = disabledScreenshotButton(shelf, host, 301);
+            assertTrue(store.canReadPhotos());
+            android.content.Intent intent = launchFolderPicker(button);
+            assertEquals(0, store.shotSince());
+            assertEquals(tree.toString(), store.prefs.getString("tree", null));
+            assertFalse(store.prefs.contains("mediaSince"));
+            assertEquals(0, media.queries);
+
+            ClipPicker picker = Robolectric.buildActivity(ClipPicker.class, intent).create().get();
+            long tap = System.currentTimeMillis();
+            picker.onActivityResult(1, android.app.Activity.RESULT_OK, folderResult(tree));
+            idle(350);
+            assertTrue(store.shotSince() >= tap);
+            waitFor(() -> !scanning(shelf));
+            assertEquals(tree.toString(), store.prefs.getString("tree", null));
+            assertFalse(store.prefs.contains("mediaSince"));
+            assertEquals(0, media.queries);
+            assertNull(store.latest());
+        } finally {
+            shelf.close();
+            host.finish();
+        }
+    }
+
     @Test public void enablingAgainPreservesThePreviouslySelectedFolderAndSeparateHistoryPreferences() throws Exception {
         Ime ime = Robolectric.buildService(Ime.class).get();
         PublishingShots media = prepareShots(ime);
         ClipStore store = new ClipStore(ime);
-        Uri tree = android.provider.DocumentsContract.buildTreeDocumentUri(
-                "com.android.externalstorage.documents", "primary:DCIM/Screenshots");
+        Uri tree = grantFolder(store, System.currentTimeMillis() - 15000);
         Shots source = Robolectric.setupContentProvider(Shots.class, tree.getAuthority());
         source.png = new File(sample(store).getPath());
-        ime.getContentResolver().takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        store.prefs.edit().remove("mediaSince").putLong("shotSince", System.currentTimeMillis() - 15000)
-                .putString("tree", tree.toString()).putBoolean("nativeHistory", false).apply();
+        store.prefs.edit().putBoolean("nativeHistory", false).apply();
         store.settings[0].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
         android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
         View title = new android.widget.TextView(host);
@@ -1519,16 +1831,19 @@ public final class ClipUiTest {
         }
     }
 
+    private android.content.Intent folderResult(Uri tree) {
+        return new android.content.Intent().setData(tree)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    }
+
     @Test public void onlySuccessfulLocalFolderSelectionMayEnableScreenshots() throws Exception {
         ClipStore store = new ClipStore(RuntimeEnvironment.getApplication());
         store.settings[0].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
         store.prefs.edit().putBoolean("shotsOff", true).putBoolean("nativeHistory", false).apply();
         shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.READ_MEDIA_IMAGES);
-        Uri tree = android.provider.DocumentsContract.buildTreeDocumentUri(
-                "com.android.externalstorage.documents", "primary:DCIM/Screenshots");
-        android.content.Intent result = new android.content.Intent().setData(tree)
-                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        Uri tree = screenshotFolder();
+        android.content.Intent result = folderResult(tree);
         ClipPicker picker = Robolectric.buildActivity(ClipPicker.class).create().get();
         picker.onActivityResult(1, android.app.Activity.RESULT_CANCELED, result);
         assertFalse(store.screenshotsAllowed());

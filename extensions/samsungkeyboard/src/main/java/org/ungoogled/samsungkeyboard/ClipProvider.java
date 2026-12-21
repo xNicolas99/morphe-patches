@@ -13,7 +13,16 @@ import java.io.FileNotFoundException;
 
 /** Non-exported. Android grants the receiving editor read access to a single committed URI. */
 public final class ClipProvider extends ContentProvider {
-    @Override public boolean onCreate() { return true; }
+    @Override public boolean onCreate() {
+        // Samsung settings can run before the first IME session. Observe only the switch here.
+        try {
+            android.os.UserManager users = getContext().getSystemService(android.os.UserManager.class);
+            if (users != null && users.isUserUnlocked()) new ClipStore(getContext()).observeSamsungSwitch();
+        } catch (RuntimeException unavailable) {
+            // Credential storage may not be ready. The first active shelf retries registration.
+        }
+        return true;
+    }
 
     private File find(Uri uri) {
         try {

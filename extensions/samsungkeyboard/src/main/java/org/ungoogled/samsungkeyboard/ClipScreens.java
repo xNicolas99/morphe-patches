@@ -135,20 +135,24 @@ final class ClipScreens {
         incomplete = false;
         if (!ClipStore.run(() -> {
             boolean changed = false;
+            ClipStatus result = ClipStatus.SCANNED;
             try {
                 if (!stopped) changed = newest();
-                shelf.scanStatus = ClipStatus.SCANNED;
             } catch (ClipStore.Full full) {
-                shelf.scanStatus = ClipStatus.LIMIT;
+                result = ClipStatus.LIMIT;
             } catch (SecurityException denied) {
-                shelf.scanStatus = ClipStatus.FOLDER;
+                result = tree == null ? ClipStatus.MEDIA_DENIED : ClipStatus.FOLDER;
             } catch (RuntimeException | IOException ignored) {
-                shelf.scanStatus = ClipStatus.SCAN;
+                result = ClipStatus.SCAN;
                 incomplete = true;
             } finally {
                 boolean refresh = changed;
+                ClipStatus status = result;
                 shelf.main.post(() -> {
                     running = false;
+                    if (stopped) return;
+                    boolean statusChanged = shelf.scanStatus != status;
+                    shelf.scanStatus = status;
                     if (!visible()) return;
                     if (store.shotSince() <= 0) {
                         stop();
@@ -156,6 +160,7 @@ final class ClipScreens {
                         return;
                     }
                     if (refresh || restore) shelf.changed();
+                    else if (statusChanged) shelf.update();
                     restore = false;
                     // A pending MediaStore row can be invisible even if an older screenshot
                     // was found. Keep the bounded follow-up after the first successful read.
@@ -178,7 +183,15 @@ final class ClipScreens {
         querying = true;
         try {
             if (stopped) return false;
-            boolean changed = tree == null ? newestMedia(now, since) : newestDocument(now, since);
+            boolean changed;
+            try {
+                changed = tree == null ? newestMedia(now, since) : newestDocument(now, since);
+            } catch (SecurityException denied) {
+                if (tree != null) shelf.main.post(() -> {
+                    if (!stopped) store.folderDenied(tree, since);
+                });
+                throw denied;
+            }
             boolean delivered = !stopped && deliverPending(since);
             return changed || delivered;
         } finally {

@@ -31,6 +31,11 @@ final class ClipStore {
     final Context app;
     final SharedPreferences prefs;
     final SharedPreferences[] settings;
+    // SharedPreferences keeps weak listeners. Keep one for the keyboard process, never an IME or view.
+    private static ClipStore observer;
+    private final SharedPreferences.OnSharedPreferenceChangeListener samsungChanges = (values, key) -> {
+        if (key == null || SAMSUNG_SHOTS.equals(key)) syncSamsungSwitch();
+    };
 
     ClipStore(Context context) {
         app = context.getApplicationContext();
@@ -61,6 +66,62 @@ final class ClipStore {
                 == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
+    boolean selectedPhotosOnly() {
+        return android.os.Build.VERSION.SDK_INT >= 34 && !canReadPhotos()
+                && app.checkSelfPermission(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    boolean hasFolderGrant(Uri folder) {
+        try {
+            if (!ClipPicker.allowed(folder)) return false;
+            for (android.content.UriPermission permission : app.getContentResolver().getPersistedUriPermissions())
+                if (permission.isReadPermission() && folder.equals(permission.getUri())) return true;
+        } catch (RuntimeException unavailable) {
+            // A malformed or unavailable grant must never switch us to the wider media library.
+        }
+        return false;
+    }
+
+    void folderDenied(Uri folder, long since) {
+        // The system can still list a grant after its provider has stopped accepting it.
+        if (folder.toString().equals(prefs.getString("tree", null)) && since == shotSince())
+            clearRecentShot().remove("shotSince").apply();
+    }
+
+    void observeSamsungSwitch() {
+        if (observer != null && observer.prefs == prefs) return;
+        if (observer != null)
+            for (SharedPreferences values : observer.settings)
+                values.unregisterOnSharedPreferenceChangeListener(observer.samsungChanges);
+        for (SharedPreferences values : settings)
+            values.registerOnSharedPreferenceChangeListener(samsungChanges);
+        observer = this;
+        syncSamsungSwitch();
+    }
+
+    private boolean samsungOff() {
+        for (SharedPreferences values : settings)
+            if (values.contains(SAMSUNG_SHOTS) && !values.getBoolean(SAMSUNG_SHOTS, false)) return true;
+        return false;
+    }
+
+    private SharedPreferences.Editor clearRecentShot() {
+        return prefs.edit().remove("latest").remove("lastShot").remove("pendingGridShot")
+                .remove("lastMediaId").remove("lastMediaTime");
+    }
+
+    // Called on the main thread even when Samsung settings are open without an input view.
+    // Remember a pause across process restarts. Never widen access or clear a local opt-out.
+    private void syncSamsungSwitch() {
+        boolean paused = samsungOff();
+        if (paused == prefs.getBoolean("samsungPaused", false)) return;
+        SharedPreferences.Editor edit = clearRecentShot();
+        if (paused) edit.putBoolean("samsungPaused", true);
+        else edit.remove("samsungPaused").putLong("resumeAfter", System.currentTimeMillis());
+        edit.apply();
+    }
+
     // These are Honeyboard's managed UI restrictions, separate from the user's preference.
     static boolean locked(android.os.Bundle restrictions) {
         if (restrictions == null) return false;
@@ -89,42 +150,37 @@ final class ClipStore {
     }
 
     boolean enableScreenshots(Uri folder) {
-        if (screenshotSettingLocked() || (folder == null ? !canReadPhotos() : !ClipPicker.allowed(folder)))
+        if (screenshotSettingLocked() || (folder == null ? !canReadPhotos() : !hasFolderGrant(folder)))
             return false;
+        // Keep the old source paused while the two Samsung stores notify their listeners.
+        prefs.edit().putBoolean("shotsOff", true).apply();
+        setSamsungScreenshots(true);
         long now = System.currentTimeMillis();
-        // Restore the consent boundary before lifting any opt-out. Pre-existing scans, previews
-        // and pending deliveries from before this tap must not reappear after reactivation.
-        SharedPreferences.Editor edit = prefs.edit().remove("shotsOff").putLong("resumeAfter", now)
-                .remove("latest").remove("lastShot").remove("pendingGridShot")
-                .remove("lastMediaId").remove("lastMediaTime");
+        SharedPreferences.Editor edit = clearRecentShot().remove("shotsOff").remove("samsungPaused")
+                .putLong("resumeAfter", now);
         if (folder == null) edit.remove("tree").remove("shotSince").putLong("mediaSince", now);
         else edit.remove("mediaSince").putString("tree", folder.toString()).putLong("shotSince", now);
         edit.apply();
-        setSamsungScreenshots(true);
         return shotSince() == now;
     }
 
     void disableScreenshots() {
-        prefs.edit().putBoolean("shotsOff", true).remove("tree").remove("shotSince")
-                .remove("mediaSince").remove("latest").remove("lastShot").remove("pendingGridShot")
-                .remove("lastMediaId").remove("lastMediaTime").apply();
+        clearRecentShot().putBoolean("shotsOff", true).remove("tree").remove("shotSince")
+                .remove("mediaSince").apply();
         if (!screenshotSettingLocked()) setSamsungScreenshots(false);
     }
 
     // Respect explicit opt-outs, including Honeyboard's own credential/device protected settings.
     boolean screenshotsAllowed() {
-        if (prefs.getBoolean("shotsOff", false)) return false;
-        for (SharedPreferences values : settings)
-            if (values.contains(SAMSUNG_SHOTS) && !values.getBoolean(SAMSUNG_SHOTS, false)) return false;
-        return true;
+        return !prefs.getBoolean("shotsOff", false) && !prefs.getBoolean("samsungPaused", false) && !samsungOff();
     }
 
     long shotSince() {
-        long folder = prefs.getLong("shotSince", 0);
-        long auto = prefs.getLong("mediaSince", 0);
-        if ((folder <= 0 && auto <= 0) || !screenshotsAllowed()) return 0;
-        if (folder > 0) return folder;
-        return canReadPhotos() ? auto : 0;
+        String tree = prefs.getString("tree", null);
+        long since = prefs.getLong(tree == null ? "mediaSince" : "shotSince", 0);
+        if (since <= 0 || !screenshotsAllowed()) return 0;
+        if (tree == null ? !canReadPhotos() : !hasFolderGrant(Uri.parse(tree))) return 0;
+        return Math.max(since, prefs.getLong("resumeAfter", 0));
     }
 
     // Only the opt-in image patch calls this, and only from a visible, eligible input session.

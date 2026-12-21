@@ -61,6 +61,7 @@ final class ClipShelf {
         editor = service.getCurrentInputEditorInfo();
         connection = service.getCurrentInputConnection();
         store = new ClipStore(service);
+        store.observeSamsungSwitch();
         store.prefs.registerOnSharedPreferenceChangeListener(grant);
         for (android.content.SharedPreferences prefs : store.settings)
             prefs.registerOnSharedPreferenceChangeListener(grant);
@@ -147,7 +148,7 @@ final class ClipShelf {
         });
     }
 
-    private void update() {
+    void update() {
         if (valid() && panel != null && panel.isShowing()) panel.render();
     }
 
@@ -228,7 +229,11 @@ final class ClipShelf {
 
     ClipStatus screenshotStatus() {
         if (!store.screenshotsAllowed()) return ClipStatus.OFF;
-        if (store.shotSince() <= 0) return ClipStatus.ACCESS;
+        if (store.shotSince() <= 0) {
+            if (store.prefs.contains("tree")) return ClipStatus.FOLDER;
+            if (store.selectedPhotosOnly()) return ClipStatus.PARTIAL;
+            return store.canReadPhotos() ? ClipStatus.RESTART : ClipStatus.ACCESS;
+        }
         if (scanStatus != null && scanStatus != ClipStatus.SCANNED) return scanStatus;
         if (!currentShot(recent)) return scanStatus;
         if (inHistory(recent)) return ClipStatus.SUBMITTED;
@@ -360,24 +365,14 @@ final class ClipShelf {
             // Keep the scope of any previously selected folder, even with full photo access.
             String tree = store.prefs.getString("tree", null);
             Uri folder = tree == null ? null : Uri.parse(tree);
-            if (folder != null ? !hasFolderGrant(folder) : !store.canReadPhotos()) {
+            if (folder != null ? store.prefs.getLong("shotSince", 0) <= 0 || !store.hasFolderGrant(folder)
+                    : !store.canReadPhotos()) {
                 requestScreenshots();
                 return;
             }
             if (!store.enableScreenshots(folder))
                 Toast.makeText(service, ClipStatus.OFF.toString(), Toast.LENGTH_LONG).show();
             syncFolder();
-        }
-
-        private boolean hasFolderGrant(Uri folder) {
-            if (!ClipPicker.allowed(folder)) return false;
-            try {
-                for (android.content.UriPermission permission : service.getContentResolver().getPersistedUriPermissions())
-                    if (permission.isReadPermission() && folder.equals(permission.getUri())) return true;
-            } catch (RuntimeException unavailable) {
-                // Let the user renew the selected folder grant.
-            }
-            return false;
         }
 
         void render() {
