@@ -173,6 +173,10 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         onGlobalLayout();
     }
 
+    void discardCopy() {
+        if (copied != null) clearPreview();
+    }
+
     private void clearPreview() {
         version++;
         loading = false;

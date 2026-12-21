@@ -225,6 +225,24 @@ public final class ClipUiTest {
             assertTrue(glyph.isShown());
             tapClipboard(slot);
             assertEquals(3, opens[0]);
+            // A hidden clipboard change must invalidate the old preview before the next layout.
+            clipboard.setPrimaryClip(new ClipData("image", new String[]{"image/png"}, new ClipData.Item(image)));
+            preview(slot);
+            ime.shown = false;
+            root.requestLayout();
+            idle(32);
+            assertEquals(1, slot.getChildCount());
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", "changed while hidden"));
+            idle(16);
+            ime.shown = true;
+            root.requestLayout();
+            idle(48);
+            assertEquals(1, slot.getChildCount());
+            assertTrue(glyph.isShown());
+            idle(150);
+            assertEquals(1, slot.getChildCount());
+            tapClipboard(slot);
+            assertEquals(4, opens[0]);
             assertEquals(1, root.getChildCount());
             assertEquals(1, header.getChildCount());
             assertEquals(0, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());

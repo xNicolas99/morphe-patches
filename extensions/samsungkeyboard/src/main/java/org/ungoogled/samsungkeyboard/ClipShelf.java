@@ -181,6 +181,10 @@ final class ClipShelf {
         return screens == null ? null : screens.preparedThumbnail(file);
     }
 
+    void discardCopy() {
+        if (inline != null) inline.discardCopy();
+    }
+
     void present(Uri source, long time) {
         if (inline == null) {
             View decor = service.getWindow().getWindow().getDecorView();

@@ -140,7 +140,11 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         try {
             if (service == null) detach();
             else if (service.isInputViewShown()) refresh.accept(service);
-            else retryStart();
+            else {
+                // A toolbar layout may run before we can read the replacement clip.
+                if (shelf != null) shelf.discardCopy();
+                retryStart();
+            }
         } catch (RuntimeException ignored) {
             if (active == this) detach();
         }
