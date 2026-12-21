@@ -32,7 +32,8 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
     private final ViewTreeObserver observer;
     private final int header, toolbar, candidate, smart, panel, panelHeader, label;
     private final Runnable layout = this::place;
-    private boolean closed, posted;
+    private boolean closed, posted, panelVisible;
+    private File historyOnly;
     private ImageButton first;
     private View reserved;
     private final int item, imageFrame, icon;
@@ -95,7 +96,16 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         boolean newer = shot != null && (source == null || shelf.store.prefs.getLong("lastShot", 0) > time);
         first = null;
         ImageButton copy = newer || source == null ? null : tile(paste);
-        ImageButton camera = newer ? tile(shelf.quick()) : null;
+        historyOnly = null;
+        View action = newer ? shelf.quick() : null;
+        // A text-only editor can still open Samsung history. Never force a paste into it.
+        if (newer && action == null && shelf.inHistory(shot)) {
+            historyOnly = shot;
+            action = new ImageButton(shelf.service);
+            action.setFilterTouchesWhenObscured(true);
+            action.setContentDescription(ClipShelf.text("Screenshot im Verlauf öffnen", "Open screenshot history"));
+        }
+        ImageButton camera = tile(action);
         if (camera != null) ClipStore.run(() -> set(camera, ClipStore.thumbnail(shot, ClipStore.mime(shot)), ticket));
         if (copy != null) PREVIEWS.execute(() -> {
             if (version != ticket) return;
@@ -161,10 +171,13 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
                 return;
             }
             if (visible(root, panel) != null) {
+                if (!panelVisible) shelf.clipboardOpened();
+                panelVisible = true;
                 release();
                 bindTitle(visible(visible(root, panelHeader), label));
                 return;
             }
+            panelVisible = false;
             unbindTitle();
             View top = first == null ? null : visible(root, header);
             View tools = visible(top, toolbar);
@@ -189,6 +202,10 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
             // Keep the original icon measured. Reuse its frame, including the native background.
             glyph.setVisibility(View.INVISIBLE);
             first.setOnLongClickListener(v -> !closed && shelf.valid() && button.isShown() && button.performClick());
+            if (historyOnly != null) first.setOnClickListener(v -> {
+                if (v.isShown() && !closed && shelf.valid() && button.isShown() && shelf.inHistory(historyOnly))
+                    button.performClick();
+            });
             ((FrameLayout) slot).addView(first, new FrameLayout.LayoutParams(
                     slot.getWidth(), slot.getHeight(), Gravity.CENTER));
         } catch (RuntimeException incompatible) {
@@ -273,6 +290,7 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         if (reserved == null) return;
         remove(first);
         first.setOnLongClickListener(null);
+        if (historyOnly != null) first.setOnClickListener(null);
         if (reserved.getVisibility() == View.INVISIBLE) reserved.setVisibility(View.VISIBLE);
         reserved = null;
     }

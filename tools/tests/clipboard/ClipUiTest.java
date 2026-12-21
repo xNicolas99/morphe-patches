@@ -1278,6 +1278,97 @@ public final class ClipUiTest {
         }
     }
 
+    @Test public void openingNativeClipboardRechecksAfterStartupRetriesEnd() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.apk = resources(host);
+        PublishingShots source = prepareShots(ime);
+        Grid grid = grid(new ClipStore(ime));
+        FrameLayout root = new FrameLayout(host);
+        FrameLayout panel = new FrameLayout(host);
+        panel.setId(ime.apk.getIdentifier("clipboardPanel", "id", ime.getPackageName()));
+        panel.setVisibility(View.GONE);
+        root.addView(panel, -1, -1);
+        host.setContentView(root);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        ClipInline binding = new ClipInline(shelf, root, name -> ime.apk.getIdentifier(name, "id", ime.getPackageName()));
+        try {
+            for (int delay : new int[]{350, 800, 1700}) {
+                idle(delay);
+                waitFor(() -> !scanning(shelf));
+            }
+            assertTrue(grid.entries.isEmpty());
+            assertEquals(3, source.queries);
+            source.row = 75;
+            panel.setVisibility(View.VISIBLE);
+            binding.onGlobalLayout();
+            idle(150);
+            waitFor(() -> grid.entries.size() == 1 && shelf.quick() != null);
+            for (int i = 0; i < 10; i++) {
+                binding.onGlobalLayout();
+                idle(10);
+            }
+            assertEquals(4, source.queries);
+            assertEquals(1, grid.entries.size());
+            assertEquals(0, panel.getChildCount());
+        } finally {
+            binding.close();
+            shelf.close();
+            host.finish();
+        }
+    }
+
+    @Test public void screenshotInTextOnlyChatOpensNativeGridWithoutSendingContent() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.window = new android.app.Dialog(host, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        ime.apk = resources(host);
+        PublishingShots source = prepareShots(ime);
+        source.row = 76;
+        ime.editor.contentMimeTypes = null;
+        ime.connection = new BaseInputConnection(new View(host), false) {
+            @Override public boolean commitContent(android.view.inputmethod.InputContentInfo content, int flags, android.os.Bundle opts) {
+                throw new AssertionError("This editor cannot accept an image");
+            }
+        };
+        Grid grid = grid(new ClipStore(ime));
+        FrameLayout header = new FrameLayout(host);
+        header.setId(ime.apk.getIdentifier("layout_header", "id", ime.getPackageName()));
+        LinearLayout tools = new LinearLayout(host);
+        tools.setId(ime.apk.getIdentifier("layout_toolbar", "id", ime.getPackageName()));
+        FrameLayout slot = clipboardSlot(tools, ime.apk);
+        int[] opens = {0};
+        tools.getChildAt(0).setOnClickListener(v -> opens[0]++);
+        header.addView(tools, -1, -1);
+        FrameLayout root = new FrameLayout(host);
+        root.addView(header, -1, 48);
+        ime.window.setContentView(root);
+        ime.window.show();
+        try {
+            ClipboardImages.watch(ime, ClipboardImages::update);
+            ClipboardImages.update(ime);
+            idle(350);
+            waitFor(() -> grid.entries.size() == 1);
+            waitFor(() -> slot.getChildCount() == 2);
+            View tile = slot.getChildAt(1);
+            assertEquals(0, opens[0]);
+            assertEquals(ClipShelf.text("Screenshot im Verlauf öffnen", "Open screenshot history"),
+                    tile.getContentDescription());
+            assertTrue(tile.performClick());
+            assertEquals(1, opens[0]);
+            assertTrue(tile.performLongClick());
+            assertEquals(2, opens[0]);
+            assertEquals(1, grid.entries.size());
+            assertEquals(1, header.getChildCount());
+            ClipboardImages.stop(ime);
+            assertEquals(1, slot.getChildCount());
+        } finally {
+            ClipboardImages.stop(ime);
+            ime.window.dismiss();
+            host.finish();
+        }
+    }
+
     public static class MediaShots extends Shots {
         volatile int queries, opens;
         long now = System.currentTimeMillis();

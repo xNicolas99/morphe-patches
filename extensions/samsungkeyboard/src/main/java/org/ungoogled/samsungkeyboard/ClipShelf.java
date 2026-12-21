@@ -192,6 +192,10 @@ final class ClipShelf {
         }
     }
 
+    void clipboardOpened() {
+        if (screens != null && valid()) screens.clipboardOpened();
+    }
+
     View quick() {
         File file = recent;
         if (file == null || !compatibleShot(file)) return null;
@@ -205,10 +209,19 @@ final class ClipShelf {
         return button;
     }
 
-    private boolean compatibleShot(File file) {
-        return store.shotSince() > 0 && file.getName().equals(store.prefs.getString("latest", ""))
-                && ClipboardImages.compatible(editor, ClipStore.mime(file))
+    private boolean currentShot(File file) {
+        return file != null && file.equals(recent) && store.shotSince() > 0
+                && file.getName().equals(store.prefs.getString("latest", ""))
                 && System.currentTimeMillis() - store.prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
+    }
+
+    private boolean compatibleShot(File file) {
+        return currentShot(file) && ClipboardImages.compatible(editor, ClipStore.mime(file));
+    }
+
+    boolean inHistory(File file) {
+        return currentShot(file) && store.nativeHistory()
+                && store.prefs.getLong("gridShot", 0) == store.prefs.getLong("lastShot", 0);
     }
 
     boolean open(View anchor) {
