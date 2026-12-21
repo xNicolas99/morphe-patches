@@ -1,5 +1,11 @@
 # Nicolas Patches
 
+## 2.11.0-dev.26 (21. Dezember 2026)
+
+- **Paste clipboard images** korrigiert den Schalter „Screenshots automatisch erkennen“. Ein bewusster Tipp schaltet die zugehörige Samsung-Einstellung in der gepatchten Tastatur mit um. Installation und Update lassen ein gespeichertes „Aus“ bestehen.
+- Nach dem Einschalten berücksichtigt die Tastatur nur neue Aufnahmen. Eine vorhandene Ordnerfreigabe bleibt auf den gewählten Ordner beschränkt. Wird die Ordnerauswahl abgebrochen, bleibt die Erkennung aus.
+- Der Dialog „Bilder“ erklärt, dass er selbst vor Screenshots geschützt ist. Der lokale Diagnosecode `HB-CL-309` weist auf gesperrte Verwaltungseinstellungen hin.
+
 ## 2.11.0-dev.25 (21. Dezember 2026)
 
 - **Paste clipboard images** startet die Suche auch dann, wenn das Chatfeld erst nach der Tastatur bereit ist oder die App die Eingabeverbindung ersetzt. Beim Öffnen des Verlaufs prüft die Tastatur erneut auf frische Screenshots.

@@ -23,8 +23,9 @@ Beim Patchen erscheint der Code im Morphe-Protokoll. Ab dev.22 in der Tastatur d
 | HB-CL-304 | Die Übergabe des Screenshots an Samsung ist ohne gemeldeten Fehler zurückgekehrt. | Die Speicherung im Raster erfolgt asynchron. Fehlt das Bild weiterhin, diesen Code zusammen mit der Patchversion melden. |
 | HB-CL-305 | Screenshot erkannt, Übergabe noch offen. | Die Tastatur versucht es bei vorübergehenden Fehlern erneut. Den Verlauf noch einmal öffnen. |
 | HB-CL-306 | Weder Fotozugriff noch eine nutzbare Ordnerfreigabe. | Fotozugriff oder die Freigabe des Screenshot-Ordners prüfen. |
-| HB-CL-307 | Screenshot-Erkennung deaktiviert. | Bei Bedarf die Einstellung in der Samsung-Tastatur und in den Bildoptionen prüfen. |
+| HB-CL-307 | Screenshot-Erkennung deaktiviert. | In den Bildoptionen „Screenshots automatisch erkennen · Aus“ antippen. Ab dev.26 schaltet dies „Screenshot in Zwischenablage“ in der gepatchten Tastatur mit ein. Das geschützte Fenster schließen und einen neuen Test-Screenshot machen. |
 | HB-CL-308 | Screenshot erkannt, keine Übergabe vorgesehen. | Der Schalter „Samsung-Zwischenablage“ wirkt nur auf neue Einträge. |
+| HB-CL-309 | Eine verwaltete Einstellung blockiert die Änderung oder die Vorgabe konnte nicht geprüft werden. | Bei einem verwalteten Gerät die Vorgaben für die Zwischenablage und die Tastaturleiste prüfen lassen. |
 | HB-CL-401 | Tastaturfenster nicht verfügbar. | Tastatur erneut öffnen. |
 
 ## Kosmic Shimmer

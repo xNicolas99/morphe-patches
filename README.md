@@ -3,7 +3,7 @@
 **Nicolas Patches** ist eine Sammlung für den [Morphe Manager](https://morphe.software). Damit kannst du unter anderem die Samsung-Tastatur auf Geräten ohne One UI nutzen, Google Maps anpassen und Funktionen in Waze, Gmail und Google Fotos ändern. Das Projekt ist ein unabhängiger Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches).
 
 <!-- APP_SUMMARY_START -->
-**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.25** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
+**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.26** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
 <!-- APP_SUMMARY_END -->
 
 ## Patch-Quelle einrichten
@@ -18,7 +18,7 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.
 
 Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App.
 
-Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/c4bc6ed5d3b051a6c18ff6173bf0edade8c3b25d/patches-2.11.0-dev.25.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/c4bc6ed5d3b051a6c18ff6173bf0edade8c3b25d/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
+Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/7cfe00022487c23c347b014ca0725a7656583cf0/patches-2.11.0-dev.26.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/7cfe00022487c23c347b014ca0725a7656583cf0/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
 
 ## Unterstützte Apps
 
@@ -126,7 +126,7 @@ Neben **Samsung Keyboard**, **Samsung Notes**, **Samsung Gallery** und **Good Lo
 
 ## Samsung Keyboard auf Geräten ohne One UI
 
-**Neu in dev.25** · **Paste clipboard images** prüft beim Wechsel ins Chatfeld und beim Öffnen des Samsung-Verlaufs auf neue Screenshots. Wenn eine Übergabe fehlschlägt, kann die Tastatur sie im nächsten geeigneten Eingabefeld nachholen. Die lokale Diagnose unterscheidet die Erkennung auf dem Gerät von der Übergabe an Samsung.
+**Neu in dev.26** · Mit **Paste clipboard images** schaltet „Screenshots automatisch erkennen“ auch „Screenshot in Zwischenablage“ in der gepatchten Tastatur um. Eine frühere Abschaltung bleibt beim Update erhalten. Zum Einschalten die Zwischenablage öffnen, die Überschrift **Zwischenablage** gedrückt halten und **Screenshots automatisch erkennen · Aus** einmal antippen. Sobald **An** erscheint, das Fenster schließen und einen neuen Screenshot machen.
 
 1. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten. Der Test auf HyperOS steht aus.
 2. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` (5.9.40.75, Build 594075400) auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
@@ -232,7 +232,7 @@ Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK 
 
 **Wenn ein Screenshot fehlt**, öffne den Verlauf und halte die Überschrift **Zwischenablage** gedrückt. Unter **Lokale Diagnose** bedeutet `HB-CL-303`, dass die Tastatur keine aktuelle Aufnahme gefunden hat. `HB-CL-305` zeigt eine noch offene Übergabe an. Bei `HB-CL-304` hat die Tastatur das Bild an Samsung übergeben. Ob Samsung es im Raster speichert, kann die Tastatur nicht bestätigen. Für die Fehlersuche reicht der [Code](HONEYBOARD_ERRORS.md#paste-clipboard-images).
 
-**Optionen.** Halte in der geöffneten Zwischenablage die Überschrift **Zwischenablage** gedrückt. Hier kannst du neue Bildeinträge im Samsung-Verlauf und die automatische Screenshot-Erkennung getrennt abschalten. Ohne Fotofreigabe lässt sich alternativ ein lokaler Screenshot-Ordner wählen. Eine ausdrückliche Abschaltung in den Samsung-Einstellungen bleibt wirksam. Der zusätzliche private **Bildverlauf** ist standardmäßig aus. Du kannst dort 5, 10 oder 20 Plätze und 1 Stunde, 24 Stunden oder 7 Tage wählen. Angeheftete Bilder belegen einen Platz und bleiben bis zum Löschen. Bestätigtes Ausschalten löscht das Zusatzarchiv einschließlich angehefteter Bilder. Bereits gespeicherte Samsung-Einträge bleiben erhalten.
+**Optionen.** Halte in der geöffneten Zwischenablage die Überschrift **Zwischenablage** gedrückt. Hier kannst du neue Bildeinträge im Samsung-Verlauf und die automatische Screenshot-Erkennung getrennt abschalten. Ohne Fotofreigabe lässt sich alternativ ein lokaler Screenshot-Ordner wählen. Der Dialog „Bilder“ schützt seinen Inhalt vor Bildschirmaufnahmen. Für einen Test das Fenster schließen. Die Erkennung erfasst nach erneutem Einschalten nur neue Aufnahmen. Wenn du „Screenshot in Zwischenablage“ in den Samsung-Einstellungen ausschaltest, stoppt die Erkennung ebenfalls. Der zusätzliche private **Bildverlauf** ist standardmäßig aus. Du kannst dort 5, 10 oder 20 Plätze und 1 Stunde, 24 Stunden oder 7 Tage wählen. Angeheftete Bilder belegen einen Platz und bleiben bis zum Löschen. Bestätigtes Ausschalten löscht das Zusatzarchiv einschließlich angehefteter Bilder. Bereits gespeicherte Samsung-Einträge bleiben erhalten.
 
 **Fehlersuche.** Halte die Überschrift **Zwischenablage** gedrückt und gehe zu **Lokale Diagnose**. Bei `HB-CL-103` das Bild erneut kopieren, bei `HB-CL-106` ein bildfähiges Chatfeld auswählen. Die Diagnose speichert keine Inhalte. Die Anzeige im Samsung-Verlauf auf HyperOS steht noch zur Geräteprüfung aus.
 
@@ -243,7 +243,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.25**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
+> **v2.11.0-dev.26**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>

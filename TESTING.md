@@ -1,6 +1,16 @@
-# Tests der Vorschau 2.11.0-dev.25
+# Tests der Vorschau 2.11.0-dev.26
 
 Stand 21. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+
+## Screenshot-Schalter in dev.26
+
+Vor der Änderung bestanden 80 Robolectric-Tests. Die beiden neuen Prüfungen des sichtbaren Schalters und die Ordnerauswahl scheiterten gegen dev.25 jeweils auf API 33 und 35. Ein gespeichertes „Aus“ für `SETTINGS_SAVE_SCREENSHOTS_TO_CLIPBOARD` blieb selbst bei erteiltem Fotozugriff und nach einem Tipp auf „Screenshots automatisch erkennen“ wirksam. Die bisherige Bestätigung bei Ordnerauswahl konnte Erfolg anzeigen, obwohl die Erkennung ausgeschaltet blieb.
+
+[ClipUiTest](tools/tests/clipboard/ClipUiTest.java) stellt diese Fälle mit lokalen Testbildern nach. Das Öffnen des Dialogs allein darf keine Einstellung ändern. Nach dem Einschalten muss die Anzeige „An“ lauten. Eine ältere Aufnahme muss ausgeschlossen bleiben und erst eine neue Aufnahme darf die Vorschau und den Testanbieter erreichen. Ausschalten, erneutes Öffnen, Wiedereinschalten, geschütztes Fenster, abgebrochene Ordnerwahl, fehlendes Leserecht, beibehaltene Ordnerfreigabe und verwaltete Einschränkungen werden getrennt geprüft.
+
+Mit der signierten MPP von dev.26 bestanden 90 Tests auf API 33 und 35, darunter 68 für die Zwischenablage. Mit dem zweiten Profil bestanden die 68 Zwischenablage-Tests ebenfalls. Beide Profile ließen sich mit Morphe Desktop auf Samsung Keyboard 5.9.40.75, Build 594075400, anwenden. `Build594075400` und `KeyboardHooks` bestätigten die erwarteten Optionen in beiden APKs. Die neuen Methoden zur Synchronisierung der Schalter sind in beiden DEX-Ausgaben vorhanden. Die Android-Berechtigungen sind pro Profil identisch zu dev.25, die 46 nativen Bibliotheken entsprechen dem Original. Nur `samsungkeyboard.mpe` hat sich unter den 83 Erweiterungen geändert.
+
+**Test auf dem Gerät** · In der gepatchten Tastatur die Zwischenablage öffnen, die Überschrift gedrückt halten und bei „Screenshots automatisch erkennen · Aus“ einmal tippen. Prüfen, ob „An“ auch nach erneutem Öffnen erscheint. Das Fenster schließen und außerhalb davon einen neutralen Screenshot machen. In ChatGPT und WhatsApp den Verlauf prüfen. Der Bilderdialog selbst ist durch `FLAG_SECURE` geschützt. Für eine Rückmeldung genügt der [Diagnosecode](HONEYBOARD_ERRORS.md#paste-clipboard-images). Der Gerätetest auf HyperOS steht aus. Zur Rückkehr die originale APK mit dev.25 und denselben Optionen und demselben App-Signierschlüssel patchen.
 
 ## App-Wechsel und Zwischenablage in dev.25
 
@@ -297,11 +307,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797839392
+export SOURCE_DATE_EPOCH=1797840415
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.25.mpp build/check2/patches-2.11.0-dev.25.mpp
+cmp build/portable/patches-2.11.0-dev.26.mpp build/check2/patches-2.11.0-dev.26.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -325,7 +335,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP von dev.25 umfasst 13.905.861 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.25 hat 13.906.005 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP von dev.26 umfasst 13.906.704 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.26 hat 13.906.848 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 926 Objekten und 839 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -358,6 +368,8 @@ decf370a4dc5a461103f0beef071693c59afcacc4e4e6deda3885258eaee932b  patches-2.11.0
 b9741e74973718b48f46c015f06c32fd26aa91682b055cf8937de09e42c209de  patches-2.11.0-dev.24.mpp (signiert)
 df35fb89338a1a5631e9a3a478e3933dcec34df9caa0b685add40a4b3ed44b65  patches-2.11.0-dev.25.mpp (vor der Signatur)
 67af48be21802636f7c2a7a07fbe59e025bde71b9ae2ee9d6776178fda9da7fc  patches-2.11.0-dev.25.mpp (signiert)
+2a407c60b1971dd2c3d89c543e60d600276b057536d33e01ac885d25877c0d09  patches-2.11.0-dev.26.mpp (vor der Signatur)
+74ed76334f370b97022b31308dc400a98d3b10a08632e3347729375dccb25269  patches-2.11.0-dev.26.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
