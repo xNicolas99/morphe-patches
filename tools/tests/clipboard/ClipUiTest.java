@@ -691,6 +691,7 @@ public final class ClipUiTest {
             find(panel, grid).performClick();
             assertTrue(store.nativeHistory());
             assertNotNull(find(panel, "HB-CL-106"));
+            assertNotNull(find(panel, "HB-CL-306"));
             String history = ClipShelf.text("Bildverlauf", "Image history");
             find(panel, history).performClick();
             assertTrue(store.since() > 0);
@@ -1159,6 +1160,7 @@ public final class ClipUiTest {
             idle(350);
             waitFor(() -> grid.attempts > 0 && !scanning(first));
             assertTrue(grid.entries.isEmpty());
+            waitFor(() -> first.screenshotStatus() == ClipStatus.PENDING);
             saved = first.store.latest();
             assertNotNull(saved);
         } finally {
@@ -1175,6 +1177,7 @@ public final class ClipUiTest {
         try {
             idle(350);
             waitFor(() -> !scanning(second) && !grid.entries.isEmpty());
+            waitFor(() -> second.screenshotStatus() == ClipStatus.SUBMITTED);
             assertEquals(second.store.uri(saved).toString(), grid.entries.get(0).getAsString("clip_uri"));
             assertEquals(source.taken, (long) grid.entries.get(0).getAsLong("time_stamp"));
             for (int delay : new int[]{900, 1800, 16000}) {
@@ -1199,6 +1202,7 @@ public final class ClipUiTest {
         try {
             idle(350);
             waitFor(() -> !scanning(first) && first.quick() != null);
+            assertEquals(ClipStatus.LOCAL, first.screenshotStatus());
             assertTrue(grid.entries.isEmpty());
         } finally {
             first.close();
@@ -1299,6 +1303,7 @@ public final class ClipUiTest {
             }
             assertTrue(grid.entries.isEmpty());
             assertEquals(3, source.queries);
+            assertEquals(ClipStatus.SCANNED, shelf.screenshotStatus());
             source.row = 75;
             panel.setVisibility(View.VISIBLE);
             binding.onGlobalLayout();
@@ -1434,6 +1439,7 @@ public final class ClipUiTest {
             store.settings[0].edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
             shadowOf(Looper.getMainLooper()).idle();
             assertNull(shelf.quick());
+            assertEquals(ClipStatus.OFF, shelf.screenshotStatus());
             assertNull(store.latest());
             assertNull(store.find(store.uri(file)));
             int count = source.queries;

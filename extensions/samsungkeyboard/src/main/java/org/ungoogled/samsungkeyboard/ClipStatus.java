@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /** Fixed messages only, held in memory for this input session. */
 enum ClipStatus {
-    EMPTY(101, "Kein Bild in der Zwischenablage.", "No image on the clipboard."),
+    EMPTY(101, "Kein kopiertes Bild in der Android-Zwischenablage.", "No copied image in the Android clipboard."),
     SENSITIVE(102, "Als sensibel markiert. Übersprungen.", "Marked sensitive. Skipped."),
     GRANT(103, "Leserecht fehlt. Bild erneut kopieren.", "No read grant. Copy the image again."),
     TYPE(104, "Bildtyp unbekannt oder unpassend.", "Unknown or mismatched image format."),
@@ -18,7 +18,12 @@ enum ClipStatus {
     SAVED(203, "Bild lokal gespeichert.", "Image saved locally."),
     FOLDER(301, "Lokalen Ordner Screenshots erneut auswählen.", "Select the local Screenshots folder again."),
     SCAN(302, "Screenshot noch nicht lesbar.", "Screenshot not yet readable."),
-    SCANNED(303, "Screenshot-Ordner geprüft.", "Screenshots folder checked."),
+    SCANNED(303, "Keine aktuelle Aufnahme in der freigegebenen Quelle gefunden.", "No recent screenshot found in the allowed source."),
+    SUBMITTED(304, "Screenshot an Samsung übergeben. Anzeige im Verlauf unbestätigt.", "Screenshot submitted to Samsung. History display unconfirmed."),
+    PENDING(305, "Screenshot erkannt. Übergabe an Samsung noch offen.", "Screenshot found. Submission to Samsung pending."),
+    ACCESS(306, "Kein Fotozugriff oder freigegebener Screenshot-Ordner.", "No photo access or shared screenshots folder."),
+    OFF(307, "Screenshot-Erkennung ist ausgeschaltet.", "Screenshot detection is off."),
+    LOCAL(308, "Screenshot erkannt. Keine Übergabe an Samsung vorgesehen.", "Screenshot found. No submission to Samsung requested."),
     PANEL(401, "Bildverlauf konnte nicht geöffnet werden.", "Cannot open image history.");
 
     final int code;

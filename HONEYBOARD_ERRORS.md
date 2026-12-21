@@ -19,7 +19,12 @@ Beim Patchen erscheint der Code im Morphe-Protokoll. Ab dev.22 in der Tastatur d
 | HB-CL-109 / 203 | Bild ist bereit oder wurde lokal gespeichert. | Auf Bildsymbol oder Vorschau tippen. |
 | HB-CL-201 / 202 | Speichern fehlgeschlagen oder Verlauf voll. | Leserecht, Größe, freien Platz und angeheftete Bilder prüfen. |
 | HB-CL-301 / 302 | Die Bildquelle fehlt oder die Aufnahme ist noch nicht lesbar. | Speichervorgang abwarten. Bei vorhandener Ordnerfreigabe deren Gültigkeit prüfen, sonst den Fotozugriff. |
-| HB-CL-303 | Die Quelle wurde geprüft. | Bei Bedarf einen neuen Test-Screenshot in einem unterstützten Ordner erstellen. |
+| HB-CL-303 | Keine aktuelle Aufnahme in der freigegebenen Quelle gefunden. | Im Screenshot-Ordner prüfen, ob der neue Screenshot bereits gespeichert ist. Öffnen der Zwischenablage löst eine neue Prüfung aus. |
+| HB-CL-304 | Die Übergabe des Screenshots an Samsung ist ohne gemeldeten Fehler zurückgekehrt. | Die Speicherung im Raster erfolgt asynchron. Fehlt das Bild weiterhin, diesen Code zusammen mit der Patchversion melden. |
+| HB-CL-305 | Screenshot erkannt, Übergabe noch offen. | Die Tastatur versucht es bei vorübergehenden Fehlern erneut. Den Verlauf noch einmal öffnen. |
+| HB-CL-306 | Weder Fotozugriff noch eine nutzbare Ordnerfreigabe. | Fotozugriff oder die Freigabe des Screenshot-Ordners prüfen. |
+| HB-CL-307 | Screenshot-Erkennung deaktiviert. | Bei Bedarf die Einstellung in der Samsung-Tastatur und in den Bildoptionen prüfen. |
+| HB-CL-308 | Screenshot erkannt, keine Übergabe vorgesehen. | Der Schalter „Samsung-Zwischenablage“ wirkt nur auf neue Einträge. |
 | HB-CL-401 | Tastaturfenster nicht verfügbar. | Tastatur erneut öffnen. |
 
 ## Kosmic Shimmer

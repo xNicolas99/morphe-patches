@@ -224,6 +224,16 @@ final class ClipShelf {
                 && store.prefs.getLong("gridShot", 0) == store.prefs.getLong("lastShot", 0);
     }
 
+    ClipStatus screenshotStatus() {
+        if (!store.screenshotsAllowed()) return ClipStatus.OFF;
+        if (store.shotSince() <= 0) return ClipStatus.ACCESS;
+        if (scanStatus != null && scanStatus != ClipStatus.SCANNED) return scanStatus;
+        if (!currentShot(recent)) return scanStatus;
+        if (inHistory(recent)) return ClipStatus.SUBMITTED;
+        if (store.nativeHistory() && store.prefs.contains("pendingGridShot")) return ClipStatus.PENDING;
+        return ClipStatus.LOCAL;
+    }
+
     boolean open(View anchor) {
         if (!valid() || !anchor.isShown() || anchor.getWindowToken() == null) return false;
         try {
@@ -387,7 +397,10 @@ final class ClipShelf {
                 label(text("Lokale Diagnose · aktuelles Eingabefeld", "Local diagnostics · current field"));
                 label(status.toString());
                 if (history() && storageStatus != null) label(storageStatus.toString());
-                if (store.shotSince() > 0 && scanStatus != null) label(scanStatus.toString());
+                ClipStatus screenshot = screenshotStatus();
+                if (screenshot != null) label(screenshot.toString());
+                if (currentShot(recent) && status != ClipStatus.EDITOR && !compatibleShot(recent))
+                    label(ClipStatus.EDITOR.toString());
                 button(body, text("Anzeige aktualisieren", "Refresh status"), this::render);
             } else if (!history() && recent == null) {
                 label(text("Der Bildverlauf ist aus. Du kannst ihn in den Einstellungen aktivieren.",
