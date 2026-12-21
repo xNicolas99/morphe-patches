@@ -1,6 +1,22 @@
-# Tests der Vorschau 2.11.0-dev.24
+# Tests der Vorschau 2.11.0-dev.25
 
-Stand 20. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+Stand 21. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+
+## App-Wechsel und Zwischenablage in dev.25
+
+Alle 58 bisherigen Robolectric-Tests bestanden vor der Änderung. Gegen dev.24 scheiterten sieben zusätzliche Abläufe auf API 33 und 35. Zwei weitere Tests zeigten vor der Änderung an der Leiste, dass der Verlauf beim Öffnen nicht nachprüfte und die Miniatur in reinen Textfeldern fehlte. Mit dev.25 bestanden alle 80 Tests, darunter 58 zur Zwischenablage.
+
+[ClipUiTest](tools/tests/clipboard/ClipUiTest.java) stellt den Wechsel zwischen Chatfeldern mit lokal erzeugten Bildern, simulierten Android-Anbietern und Android-Ressourcen der gepatchten Tastatur nach. Es wurden keine privaten Nachrichten oder Screenshots verwendet.
+
+- Eine verspätete Editorinformation, ein Clipwechsel bei ausgeblendeter Tastatur mit verspäteter Verbindung und eine ersetzte Eingabeverbindung dürfen die Suche nicht verhindern. Nach dem Schließen oder im Passwortfeld darf eine verspätete Verbindung keinen Zugriff starten.
+- Ein nach 100 ms neu gestarteter Editor darf die Suche nicht dauerhaft verschieben. Auch wenn eine ältere Aufnahme sofort gefunden wird, muss die Nachprüfung eine anschließend sichtbare neue Aufnahme erfassen.
+- Beim Wechsel muss die alte blockierte Providerabfrage abbrechen können. Eine fehlgeschlagene Übergabe darf im nächsten geeigneten Feld nachgeholt werden. Eine erfolgreiche Übergabe mit Rückgabe `null` darf keinen doppelten Eintrag auslösen. Bei abgeschaltetem Verlauf gibt es keine nachträgliche Übertragung.
+- Das Öffnen des Samsung-Verlaufs nach Ablauf der kurzen Nachprüfungen muss eine neue Suche auslösen. Eine Layoutänderung bei bereits geöffnetem Verlauf darf das nicht wiederholen. In einem Textfeld ohne Bildannahme öffnet die mittige Miniatur nur den Verlauf.
+- Die Diagnose unterscheidet fehlenden Zugang, explizite Abschaltung, fehlende Aufnahme, lokale Erkennung, eine offene Übergabe und den fehlerfrei zurückgekehrten Aufruf des Samsung-Anbieters. Der Status enthält keine Bilddaten, Pfade oder App-Namen.
+
+Morphe Desktop hat die signierte MPP auf die originale Samsung-Tastatur 5.9.40.75, Build 594075400, mit beiden Profilen aus dev.24 angewendet. Die Berechtigungen blieben gegenüber dem jeweiligen Vorgängerprofil unverändert. `Build594075400` und `KeyboardHooks` bestätigten die Eingabemethoden und die erwarteten Optionen in beiden APKs. Alle 46 nativen Bibliotheken entsprechen dem Original. Die einzige geänderte Erweiterung der MPP ist `samsungkeyboard.mpe`.
+
+**Gerätetest auf HyperOS steht aus.** Einen neutralen Screenshot aufnehmen, direkt ins Chatfeld von ChatGPT wechseln, den Verlauf öffnen und denselben Eintrag in WhatsApp prüfen. Bei fehlendem Bild die Überschrift **Zwischenablage** gedrückt halten und unter **Lokale Diagnose** den aktuellen Code auslesen. Ein zweiter Test mit bereits sichtbarer Tastatur deckt die Benachrichtigung beim Speichern ab. Die Testdoubles bestätigen weder die tatsächlichen Feldmerkmale der Apps noch die asynchrone Speicherung durch Samsung. Für die Rückkehr zur vorherigen Version dieselbe Original-APK mit dev.24, denselben Optionen und demselben App-Signierschlüssel patchen.
 
 ## Zuverlässigkeit der Screenshot-Erkennung in dev.24
 
@@ -281,11 +297,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797754277
+export SOURCE_DATE_EPOCH=1797839392
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.24.mpp build/check2/patches-2.11.0-dev.24.mpp
+cmp build/portable/patches-2.11.0-dev.25.mpp build/check2/patches-2.11.0-dev.25.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -309,7 +325,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP von dev.24 umfasst 13.904.014 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.24 hat 13.904.158 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP von dev.25 umfasst 13.905.861 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.25 hat 13.906.005 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 926 Objekten und 839 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -340,6 +356,8 @@ decf370a4dc5a461103f0beef071693c59afcacc4e4e6deda3885258eaee932b  patches-2.11.0
 0b2d32e1274d66f0a3fb73687c198eb4c6fcaf328d74db1976da4390c9d3a7c8  patches-2.11.0-dev.23.mpp (signiert)
 02edf35fc24d19939eff3a831fcbfcdfe09885cb611c3e80b6636be7c958cf9e  patches-2.11.0-dev.24.mpp (vor der Signatur)
 b9741e74973718b48f46c015f06c32fd26aa91682b055cf8937de09e42c209de  patches-2.11.0-dev.24.mpp (signiert)
+df35fb89338a1a5631e9a3a478e3933dcec34df9caa0b685add40a4b3ed44b65  patches-2.11.0-dev.25.mpp (vor der Signatur)
+67af48be21802636f7c2a7a07fbe59e025bde71b9ae2ee9d6776178fda9da7fc  patches-2.11.0-dev.25.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.

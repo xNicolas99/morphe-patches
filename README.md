@@ -3,7 +3,7 @@
 **Nicolas Patches** ist eine Sammlung für den [Morphe Manager](https://morphe.software). Damit kannst du unter anderem die Samsung-Tastatur auf Geräten ohne One UI nutzen, Google Maps anpassen und Funktionen in Waze, Gmail und Google Fotos ändern. Das Projekt ist ein unabhängiger Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches).
 
 <!-- APP_SUMMARY_START -->
-**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.24** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
+**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.25** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
 <!-- APP_SUMMARY_END -->
 
 ## Patch-Quelle einrichten
@@ -18,7 +18,7 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.
 
 Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App.
 
-Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/a5d2c98d5a59e889999e4bdf2c8d11f30b0d3eaf/patches-2.11.0-dev.24.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/a5d2c98d5a59e889999e4bdf2c8d11f30b0d3eaf/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
+Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/c4bc6ed5d3b051a6c18ff6173bf0edade8c3b25d/patches-2.11.0-dev.25.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/c4bc6ed5d3b051a6c18ff6173bf0edade8c3b25d/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
 
 ## Unterstützte Apps
 
@@ -126,7 +126,7 @@ Neben **Samsung Keyboard**, **Samsung Notes**, **Samsung Gallery** und **Good Lo
 
 ## Samsung Keyboard auf Geräten ohne One UI
 
-**Neu in dev.24** · **Paste clipboard images** prüft kurz nach, wenn Android einen Screenshot noch speichert, und unterscheidet Aufnahmen mit gleicher Zeitangabe. Leere Vorschlagsfelder lassen die mittige Miniatur wieder zu. Samsungs Wortvorschläge behalten Vorrang. Ein mit Pins belegtes Zusatzarchiv blockiert die Vorschau bei ausreichendem Speicherplatz nicht mehr.
+**Neu in dev.25** · **Paste clipboard images** prüft beim Wechsel ins Chatfeld und beim Öffnen des Samsung-Verlaufs auf neue Screenshots. Wenn eine Übergabe fehlschlägt, kann die Tastatur sie im nächsten geeigneten Eingabefeld nachholen. Die lokale Diagnose unterscheidet die Erkennung auf dem Gerät von der Übergabe an Samsung.
 
 1. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten. Der Test auf HyperOS steht aus.
 2. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` (5.9.40.75, Build 594075400) auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
@@ -226,9 +226,11 @@ Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK 
 | On-device keyboard microphone | Mikrofon in der Zusatzleiste antippen, ggf. in den App-Einstellungen freigeben, Sprache auswählen und die Vorschau bestätigen. Lokaler Android-Erkennungsdienst mit Offline-Sprachpaket erforderlich. |
 | Paste clipboard images | Kopierte Bilder und aktuelle Screenshots im Samsung-Verlauf. Mittige Vorschau zum Einfügen antippen oder für den Verlauf gedrückt halten. |
 
-**Bilder auf der Tastatur.** Kopiere ein Bild oder mache einen Screenshot. Liegt der Zwischenablageknopf mittig und nimmt die App Bilder an, kann dort die neueste Vorschau erscheinen. Zum Einfügen antippen. Halte die Miniatur gedrückt, um den normalen Verlauf zu öffnen. Zeigt Samsung bereits Vorschläge oder liegt der Knopf seitlich, bleibt die Leiste unverändert. Im Verlauf lassen sich lesbare Bilder zusammen mit den Texten verwalten. Samsung speichert eine eigene Kopie. Lösche diese bei Bedarf im normalen Zwischenablageverlauf.
+**Bilder auf der Tastatur.** Kopiere ein Bild oder mache einen Screenshot. Liegt der Zwischenablageknopf mittig, kann dort die neueste Vorschau erscheinen. In einem geeigneten Feld fügt Antippen das Bild ein. Nimmt das Feld keine Bilder an, öffnet ein Tipp auf die Screenshot-Vorschau den Samsung-Verlauf, sofern die Tastatur das Bild bereits übergeben hat. Gedrückthalten öffnet ebenfalls den Verlauf. Zeigt Samsung bereits Vorschläge oder liegt der Knopf seitlich, bleibt die Leiste unverändert. Im Verlauf lassen sich lesbare Bilder zusammen mit den Texten verwalten. Samsung speichert eine eigene Kopie. Lösche diese bei Bedarf im normalen Zwischenablageverlauf.
 
 **Screenshots.** Bei sichtbarer Tastatur und erlaubtem Fotozugriff wird der neueste Screenshot aus den üblichen Screenshot-Ordnern angeboten, zum Beispiel `DCIM/Screenshots` auf Xiaomi. Eine bereits erteilte Ordnerfreigabe bleibt vorrangig. Die Schnellvorschau gilt für fünf Minuten. Im Samsung-Verlauf kann das Bild länger bleiben. Auch private Screenshots können erfasst werden. Die Tastatur fügt nur auf Fingertipp ein.
+
+**Wenn ein Screenshot fehlt**, öffne den Verlauf und halte die Überschrift **Zwischenablage** gedrückt. Unter **Lokale Diagnose** bedeutet `HB-CL-303`, dass die Tastatur keine aktuelle Aufnahme gefunden hat. `HB-CL-305` zeigt eine noch offene Übergabe an. Bei `HB-CL-304` hat die Tastatur das Bild an Samsung übergeben. Ob Samsung es im Raster speichert, kann die Tastatur nicht bestätigen. Für die Fehlersuche reicht der [Code](HONEYBOARD_ERRORS.md#paste-clipboard-images).
 
 **Optionen.** Halte in der geöffneten Zwischenablage die Überschrift **Zwischenablage** gedrückt. Hier kannst du neue Bildeinträge im Samsung-Verlauf und die automatische Screenshot-Erkennung getrennt abschalten. Ohne Fotofreigabe lässt sich alternativ ein lokaler Screenshot-Ordner wählen. Eine ausdrückliche Abschaltung in den Samsung-Einstellungen bleibt wirksam. Der zusätzliche private **Bildverlauf** ist standardmäßig aus. Du kannst dort 5, 10 oder 20 Plätze und 1 Stunde, 24 Stunden oder 7 Tage wählen. Angeheftete Bilder belegen einen Platz und bleiben bis zum Löschen. Bestätigtes Ausschalten löscht das Zusatzarchiv einschließlich angehefteter Bilder. Bereits gespeicherte Samsung-Einträge bleiben erhalten.
 
@@ -241,7 +243,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.24**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
+> **v2.11.0-dev.25**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>

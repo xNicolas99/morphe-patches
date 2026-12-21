@@ -1,5 +1,12 @@
 # Nicolas Patches
 
+## 2.11.0-dev.25 (21. Dezember 2026)
+
+- **Paste clipboard images** startet die Suche auch dann, wenn das Chatfeld erst nach der Tastatur bereit ist oder die App die Eingabeverbindung ersetzt. Beim Öffnen des Verlaufs prüft die Tastatur erneut auf frische Screenshots.
+- Eine blockierte Medienabfrage der vorherigen App lässt sich beim Wechsel abbrechen. Ein älterer Treffer verhindert die kurze Nachprüfung auf eine noch nicht fertig gespeicherte Aufnahme nicht mehr.
+- Fehlgeschlagene Übergaben können beim nächsten geeigneten Chatfeld nachgeholt werden. Die lokale Diagnose unterscheidet fehlende Aufnahmen, ausstehende Übergaben und Bilder, die Samsung bereits erhalten hat.
+- In Feldern ohne direkte Bildannahme öffnet die mittige Screenshot-Vorschau nach der Übergabe an Samsung den Verlauf. Die Leiste behält ihre Größe.
+
 ## 2.11.0-dev.24 (20. Dezember 2026)
 
 - **Paste clipboard images** prüft beim Öffnen und bei Änderungsmeldungen kurz nach, wenn Android einen Screenshot noch speichert. Die Erkennung erholt sich nach kurzem Ausblenden der Tastatur. Bei gleicher Aufnahmezeit unterscheidet sie neuere Bilder anhand der MediaStore-ID.
