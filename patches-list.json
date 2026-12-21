@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.27",
+  "version": "2.11.0-dev.28",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -9831,7 +9831,7 @@
     },
     {
       "name": "Paste clipboard images",
-      "description": "Save copied images and recent screenshots in Samsung’s clipboard. Preview them on the central clipboard button when available. Hold the preview for history or the clipboard title for settings.",
+      "description": "Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history and select an image there to paste. Hold the clipboard title for settings.",
       "default": false,
       "category": null,
       "dependencies": [

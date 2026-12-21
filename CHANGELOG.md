@@ -1,5 +1,11 @@
 # Nicolas Patches
 
+## 2.11.0-dev.28 (21. Dezember 2026)
+
+- **Paste clipboard images** öffnet beim Antippen des Zwischenablageknopfs immer den Samsung-Verlauf, auch wenn dort ein Screenshot oder ein kopiertes Bild zu sehen ist. Erst im Verlauf wählst du ein Bild zum Einfügen aus.
+- Beim Aktualisieren derselben Vorschau bleibt die Miniatur an ihrem Platz. Blendet sich die Tastatur im selben Eingabefeld kurz aus, kann sie das Bild erneut anzeigen, ohne es neu zu laden. Ersetzt du ein kopiertes Bild bei geschlossener Tastatur durch Text, verwirft die Tastatur die alte Miniatur.
+- Die Tastatur prüft die erste Medienmeldung sofort und verwendet die beim Speichern erzeugte Miniatur weiter. Ist die Leiste beim Öffnen noch im Aufbau, prüft sie deren Position für kurze Zeit erneut.
+
 ## 2.11.0-dev.27 (21. Dezember 2026)
 
 - **Paste clipboard images** überspringt Screenshots aus ausgeschalteten Zeiträumen auch dann, wenn du den Schalter in Samsungs Einstellungen bei geschlossener Tastatur bedienst. Beim Ausschalten verfallen die Vorschau und noch ausstehende Übergaben.

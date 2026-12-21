@@ -16,7 +16,7 @@ Beim Patchen erscheint der Code im Morphe-Protokoll. Ab dev.22 in der Tastatur d
 | HB-CL-104 / 105 | Format ungeeignet oder Bildquelle nicht erreichbar. | Einzelnes PNG oder JPEG aus einer anderen App testen. |
 | HB-CL-106 / 108 | Eingabefeld unterstützt das Format nicht oder die App hat das Bild abgelehnt. | In einem bildfähigen Chatfeld testen. |
 | HB-CL-107 | Bild oder Eingabefeld hat gewechselt. | Auswahl im gewünschten Chat wiederholen. |
-| HB-CL-109 / 203 | Bild ist bereit oder wurde lokal gespeichert. | Auf Bildsymbol oder Vorschau tippen. |
+| HB-CL-109 / 203 | Bild ist bereit oder wurde lokal gespeichert. | Zwischenablage öffnen und im Verlauf das Bild auswählen. |
 | HB-CL-201 / 202 | Speichern fehlgeschlagen oder Verlauf voll. | Leserecht, Größe, freien Platz und angeheftete Bilder prüfen. |
 | HB-CL-301 | Die Tastatur kann die gespeicherte Ordnerfreigabe nicht mehr nutzen. | Bei „Screenshots automatisch erkennen“ auf „Aus“ tippen und den lokalen Screenshot-Ordner erneut wählen. |
 | HB-CL-302 | Die Aufnahme ist noch nicht lesbar. | Speichervorgang abwarten und die Zwischenablage erneut öffnen. |
