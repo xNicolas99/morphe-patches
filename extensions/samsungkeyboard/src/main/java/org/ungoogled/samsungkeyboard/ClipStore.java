@@ -232,7 +232,12 @@ final class ClipStore {
             }
             if (!stage.renameTo(file)) throw new IOException();
             SharedPreferences.Editor edit = prefs.edit().putLong(key, time);
-            if (shot) edit.putString("latest", file.getName());
+            if (shot) {
+                edit.putString("latest", file.getName());
+                // Remember only new, opted-in handoffs. Never backfill an old or deleted grid entry.
+                if (nativeHistory()) edit.putLong("pendingGridShot", time);
+                else edit.remove("pendingGridShot");
+            }
             edit.apply();
             if (preview) list();
             return true;

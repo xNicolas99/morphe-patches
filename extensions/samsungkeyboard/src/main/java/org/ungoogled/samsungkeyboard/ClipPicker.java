@@ -27,7 +27,7 @@ public final class ClipPicker extends Activity {
     static void disable(ClipStore store) {
         String previous = store.prefs.getString("tree", null);
         store.prefs.edit().putBoolean("shotsOff", true).remove("tree").remove("shotSince")
-                .remove("mediaSince").remove("latest").remove("lastShot")
+                .remove("mediaSince").remove("latest").remove("lastShot").remove("pendingGridShot")
                 .remove("lastMediaId").remove("lastMediaTime").apply();
         ClipStore.run(store::list);
         if (previous != null) {

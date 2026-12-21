@@ -13,10 +13,17 @@ import android.provider.MediaStore;
 import android.provider.MediaStore.Images.Media;
 
 import java.io.IOException;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /** Watch only recent screenshots in a visible, eligible session. Never request media permissions. */
 final class ClipScreens {
     static final long RECENT = 5 * 60000L;
+    // Cancellation must not queue behind the provider query it needs to unblock.
+    // Only one query can run on ClipStore's serial worker.
+    private static final ThreadPoolExecutor CANCELLATIONS = new ThreadPoolExecutor(0, 1, 5,
+            TimeUnit.SECONDS, new ArrayBlockingQueue<>(1), new ThreadPoolExecutor.DiscardOldestPolicy());
     private static final String[] COLUMNS = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE,
             Document.COLUMN_LAST_MODIFIED, Document.COLUMN_SIZE};
     private final ClipShelf shelf;
@@ -30,8 +37,10 @@ final class ClipScreens {
     private long scheduledAt;
     private int retries, hiddenChecks;
     private boolean restore;
+    private long deliveryTime;
+    private int deliveryAttempts;
     private boolean awaitingPublication = true;
-    private volatile boolean stopped;
+    private volatile boolean stopped, querying;
 
     ClipScreens(ClipShelf shelf, Uri tree) {
         this.shelf = shelf;
@@ -84,7 +93,9 @@ final class ClipScreens {
         stopped = true;
         shelf.main.removeCallbacks(scan);
         try { resolver.unregisterContentObserver(observer); } catch (RuntimeException ignored) {}
-        ClipStore.run(cancel::cancel);
+        if (querying) CANCELLATIONS.execute(() -> {
+            try { cancel.cancel(); } catch (RuntimeException ignored) {}
+        });
     }
 
     private boolean visible() {
@@ -155,7 +166,18 @@ final class ClipScreens {
         long now = System.currentTimeMillis();
         long since = store.shotSince();
         if (since <= 0 || stopped) return false;
-        if (tree == null) return newestMedia(now, since);
+        querying = true;
+        try {
+            if (stopped) return false;
+            boolean changed = tree == null ? newestMedia(now, since) : newestDocument(now, since);
+            if (!stopped) deliverPending(since);
+            return changed;
+        } finally {
+            querying = false;
+        }
+    }
+
+    private boolean newestDocument(long now, long since) throws IOException {
         long latest = Math.max(now - RECENT, Math.max(since, store.prefs.getLong("lastShot", 0)));
         String id = null, type = null;
         try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null, cancel)) {
@@ -182,12 +204,29 @@ final class ClipScreens {
     }
 
     private boolean save(Uri source, String type, long time, long since) throws IOException {
-        if (store.shotSince() != since || !store.saveShot(source, type, time, () -> !stopped
-                && (tree == null ? !store.prefs.contains("tree") : tree.toString().equals(store.prefs.getString("tree", null)))))
-            return false;
+        return store.shotSince() == since && store.saveShot(source, type, time, () -> !stopped
+                && (tree == null ? !store.prefs.contains("tree") : tree.toString().equals(store.prefs.getString("tree", null))));
+    }
+
+    // Runs only on the serial clipboard worker. Never infer a missing insert from an empty
+    // Samsung grid. The user may have cleared it, and successful inserts return null.
+    private void deliverPending(long since) {
+        long time = store.prefs.getLong("pendingGridShot", 0);
+        if (time <= 0) return;
         java.io.File file = store.latest();
-        if (!stopped && file != null) ClipBridge.send(store, store.uri(file), type, time, true);
-        return true;
+        if (!store.nativeHistory() || file == null || time < since || time != store.prefs.getLong("lastShot", 0)
+                || time <= store.prefs.getLong("gridShot", 0)) {
+            store.prefs.edit().remove("pendingGridShot").apply();
+            return;
+        }
+        if (deliveryTime != time) {
+            deliveryTime = time;
+            deliveryAttempts = 0;
+        }
+        if (stopped || deliveryAttempts >= 3 || store.shotSince() != since) return;
+        deliveryAttempts++;
+        ClipBridge.send(store, store.uri(file), ClipStore.mime(file), time, true);
+        if (store.prefs.contains("pendingGridShot") && deliveryAttempts < 3) incomplete = true;
     }
 
     private static final String[] MEDIA_COLUMNS = {Media._ID, Media.RELATIVE_PATH, Media.MIME_TYPE,

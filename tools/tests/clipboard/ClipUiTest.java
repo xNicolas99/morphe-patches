@@ -1136,6 +1136,148 @@ public final class ClipUiTest {
         }
     }
 
+    public static class RestartingGrid extends Grid {
+        volatile boolean available;
+        volatile int attempts;
+
+        @Override public Uri insert(Uri uri, android.content.ContentValues values) {
+            attempts++;
+            if (!available) throw new IllegalStateException("Synthetic provider restarting");
+            return super.insert(uri, values); // Successful inserts return null on Samsung.
+        }
+    }
+
+    @Test public void failedGridInsertSurvivesEditorSwitchAndSucceedsOnlyOnce() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 32;
+        ClipShelf first = new ClipShelf(ime, () -> {});
+        RestartingGrid grid = Robolectric.setupContentProvider(RestartingGrid.class,
+                first.store.app.getPackageName() + ".provider.RichcontentProvider");
+        File saved;
+        try {
+            idle(350);
+            waitFor(() -> grid.attempts > 0 && !scanning(first));
+            assertTrue(grid.entries.isEmpty());
+            saved = first.store.latest();
+            assertNotNull(saved);
+        } finally {
+            first.close();
+        }
+
+        // No new capture or notification. A text-only editor must still recover the pending grid item.
+        source.row = 0;
+        grid.available = true;
+        int failedAttempts = grid.attempts;
+        ime.editor.contentMimeTypes = null;
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipShelf second = new ClipShelf(ime, () -> {});
+        try {
+            idle(350);
+            waitFor(() -> !scanning(second) && !grid.entries.isEmpty());
+            assertEquals(second.store.uri(saved).toString(), grid.entries.get(0).getAsString("clip_uri"));
+            assertEquals(source.taken, (long) grid.entries.get(0).getAsLong("time_stamp"));
+            for (int delay : new int[]{900, 1800, 16000}) {
+                idle(delay);
+                waitFor(() -> !scanning(second));
+            }
+            assertEquals(failedAttempts + 1, grid.attempts);
+            assertEquals(1, grid.entries.size());
+        } finally {
+            second.close();
+        }
+    }
+
+    @Test public void historyOptOutDoesNotBackfillOnNextEditor() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 33;
+        ClipStore store = new ClipStore(ime);
+        store.prefs.edit().putBoolean("nativeHistory", false).apply();
+        Grid grid = grid(store);
+        ClipShelf first = new ClipShelf(ime, () -> {});
+        try {
+            idle(350);
+            waitFor(() -> !scanning(first) && first.quick() != null);
+            assertTrue(grid.entries.isEmpty());
+        } finally {
+            first.close();
+        }
+        store.prefs.edit().putBoolean("nativeHistory", true).apply();
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipShelf second = new ClipShelf(ime, () -> {});
+        try {
+            for (int delay : new int[]{350, 900, 1800}) {
+                idle(delay);
+                waitFor(() -> !scanning(second));
+            }
+            assertTrue(grid.entries.isEmpty());
+        } finally {
+            second.close();
+        }
+    }
+
+    public static class SlowShots extends PublishingShots {
+        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        volatile boolean cancelled;
+
+        @Override public android.database.Cursor query(Uri uri, String[] columns, android.os.Bundle args,
+                                                        android.os.CancellationSignal cancellation) {
+            if (entered.getCount() > 0) {
+                cancellation.setOnCancelListener(() -> {
+                    cancelled = true;
+                    release.countDown();
+                });
+                entered.countDown();
+                try {
+                    release.await(3, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                }
+                cancellation.throwIfCanceled();
+            }
+            return super.query(uri, columns, args, cancellation);
+        }
+    }
+
+    @Test public void switchingEditorCancelsBlockedQueryBeforeNextScan() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.editor.contentMimeTypes = new String[]{"image/png"};
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipStore store = new ClipStore(ime);
+        SlowShots source = Robolectric.setupContentProvider(SlowShots.class, "media");
+        source.png = new File(sample(store).getPath());
+        source.row = 34;
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.READ_MEDIA_IMAGES);
+        store.prefs.edit().putLong("mediaSince", source.taken - 10000).apply();
+        Grid grid = grid(store);
+        try {
+            ClipShelf first = new ClipShelf(ime, () -> {});
+            try {
+                idle(350);
+                assertTrue(source.entered.await(1, java.util.concurrent.TimeUnit.SECONDS));
+            } finally {
+                first.close();
+            }
+            ime.connection = new BaseInputConnection(new View(ime), false);
+            ClipShelf second = new ClipShelf(ime, () -> {});
+            try {
+                idle(350);
+                assertTrue("Cancellation queued behind its own query",
+                        source.release.await(1, java.util.concurrent.TimeUnit.SECONDS));
+                assertTrue(source.cancelled);
+                waitFor(() -> grid.entries.size() == 1 && second.quick() != null);
+                assertEquals(1, source.queries);
+            } finally {
+                second.close();
+            }
+        } finally {
+            source.release.countDown();
+        }
+    }
+
     public static class MediaShots extends Shots {
         volatile int queries, opens;
         long now = System.currentTimeMillis();

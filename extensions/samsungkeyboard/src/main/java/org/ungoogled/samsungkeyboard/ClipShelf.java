@@ -47,6 +47,7 @@ final class ClipShelf {
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener grant =
             (prefs, key) -> {
                 if ("shotSince".equals(key) || "shotsOff".equals(key) || ClipStore.SAMSUNG_SHOTS.equals(key)) {
+                    clearDisabledHandoff();
                     main.removeCallbacks(sync);
                     main.post(sync);
                 }
@@ -74,7 +75,13 @@ final class ClipShelf {
         return "de".equals(Locale.getDefault().getLanguage()) ? de : en;
     }
 
+    private void clearDisabledHandoff() {
+        if (store.prefs.contains("pendingGridShot") && !store.screenshotsAllowed())
+            store.prefs.edit().remove("pendingGridShot").apply();
+    }
+
     private void startScreens() {
+        clearDisabledHandoff();
         store.startMedia();
         if (store.shotSince() <= 0) return;
         String folder = store.prefs.getString("tree", null);
@@ -338,7 +345,8 @@ final class ClipShelf {
             if (settings) {
                 button(body, text("Samsung-Zwischenablage", "Samsung clipboard")
                         + (store.nativeHistory() ? text(" · An", " · On") : text(" · Aus", " · Off")), () -> {
-                    store.prefs.edit().putBoolean("nativeHistory", !store.nativeHistory()).apply();
+                    store.prefs.edit().putBoolean("nativeHistory", !store.nativeHistory())
+                            .remove("pendingGridShot").apply();
                     render();
                 });
                 label(text("Samsung verwaltet Bilder und Texte gemeinsam. Ausschalten stoppt neue Bildeinträge.",

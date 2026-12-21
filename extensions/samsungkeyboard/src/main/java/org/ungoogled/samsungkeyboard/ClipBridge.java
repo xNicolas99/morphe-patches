@@ -27,7 +27,9 @@ final class ClipBridge {
             Uri target = Uri.parse("content://" + store.app.getPackageName() + ".provider.RichcontentProvider/clipboard");
             // Build 594075400 returns null even when its coroutine accepted the insert.
             store.app.getContentResolver().insert(target, values);
-            store.prefs.edit().putLong(key, time).apply();
+            android.content.SharedPreferences.Editor result = store.prefs.edit().putLong(key, time);
+            if (shot) result.remove("pendingGridShot");
+            result.apply();
         } catch (RuntimeException ignored) {
             // A missing vendor provider must never break the independent tap-to-paste action.
         }
