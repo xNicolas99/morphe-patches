@@ -317,6 +317,7 @@ def session_test(work, sdk, auto, images_only=False):
         }""",
         pkg + ".ClipboardImages": """class ClipboardImages {
             static void update(Object s) { throw new AssertionError(); }
+            static void resumeIfNeeded(Object s) { throw new AssertionError(); }
             static boolean allowed(Object info) { throw new AssertionError(); }
             static void watch(Object s,java.util.function.Consumer<android.inputmethodservice.InputMethodService> f) {throw new AssertionError();}
             static void stop(Object s) { throw new AssertionError(); }
@@ -325,12 +326,13 @@ def session_test(work, sdk, auto, images_only=False):
     })
     if images_only:
         app[pkg + ".ClipboardImages"] = """class ClipboardImages {
-            static int updates, stops;
+            static int updates, stops, resumeChecks;
             static java.util.function.Consumer<android.inputmethodservice.InputMethodService> refresh;
             static void watch(Object service, java.util.function.Consumer<android.inputmethodservice.InputMethodService> callback) {
                 refresh = callback;
             }
             static void update(Object service) { updates++; }
+            static void resumeIfNeeded(Object service) { resumeChecks++; }
             static void stop(Object service) { stops++; }
             public static void main(String[] args) {
                 var service = new android.inputmethodservice.InputMethodService();
@@ -345,9 +347,13 @@ def session_test(work, sdk, auto, images_only=False):
                 android.os.Handler.drain();
                 var out = new android.inputmethodservice.InputMethodService.Insets();
                 LocalSuggestions.insets(out);
+                assert resumeChecks == 2;
                 assert updates == 2 && frame.getChildCount() == 0;
                 assert out.contentTopInsets == 500 && out.visibleTopInsets == 500;
                 LocalSuggestions.clear(service);
+                LocalSuggestions.insets(out);
+                LocalSuggestions.changed(service, 1, 1, 2, 2);
+                assert resumeChecks == 2;
                 assert stops == 1 && frame.getChildCount() == 0;
                 System.out.println("Image-only session keeps Samsung insets and never creates a candidate row");
             }

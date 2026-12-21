@@ -47,6 +47,39 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     private volatile int revision;
     private int retries;
     private boolean scheduled;
+    private int startRetries;
+    private boolean startPosted, resumePosted;
+
+    // A clipboard change invalidates a URI probe, but not an editor that is still starting.
+    private void retryStart() {
+        if (active != this || startPosted || startRetries >= 4) return;
+        startPosted = true;
+        main.postDelayed(() -> {
+            startPosted = false;
+            InputMethodService service = owner.get();
+            if (active == this && service != null && (shelf == null || !checked)) update(service);
+        }, 150 << startRetries++);
+    }
+
+    // Selection and layout can signal a newly connected editor after the startup window.
+    // Never touch the clipboard or change the view hierarchy inside a layout callback.
+    static void resumeIfNeeded(InputMethodService service) {
+        ClipboardImages session = active;
+        if (session == null || session.owner.get() != service || session.resumePosted) return;
+        try {
+            if (session.shelf != null) {
+                if (session.checked && session.shelf.valid()) return;
+            } else if (!service.isInputViewShown() || service.getCurrentInputConnection() == null
+                    || !allowed(service.getCurrentInputEditorInfo())) return;
+            session.resumePosted = true;
+            session.main.post(() -> {
+                session.resumePosted = false;
+                if (active == session) update(service);
+            });
+        } catch (RuntimeException ignored) {
+            // The input view can disappear during layout.
+        }
+    }
 
     private void retry() {
         if (scheduled || retries >= 2 || active != this) return;
@@ -107,6 +140,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         try {
             if (service == null) detach();
             else if (service.isInputViewShown()) refresh.accept(service);
+            else retryStart();
         } catch (RuntimeException ignored) {
             if (active == this) detach();
         }
@@ -146,8 +180,15 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         ClipboardImages session = active;
         if (session == null || session.owner.get() != service) return;
         try {
-            if (!service.isInputViewShown() || service.getCurrentInputConnection() == null) {
-                session.retry();
+            if (session.shelf != null && !session.shelf.valid()) {
+                // Discard the old editor's pending taps, thumbnail requests and media observer.
+                watch(service, session.refresh);
+                session = active;
+                if (session == null) return;
+            }
+            if (!service.isInputViewShown() || service.getCurrentInputConnection() == null
+                    || service.getCurrentInputEditorInfo() == null) {
+                session.retryStart();
                 return;
             }
             View paste = create(service, true);

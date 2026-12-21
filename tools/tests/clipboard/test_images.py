@@ -11,6 +11,34 @@ JAVA = HERE.parents[2] / "extensions/samsungkeyboard/src/main/java"
 SDK = Path(os.getenv("ANDROID_JAR", os.getenv("ANDROID_HOME", "") + "/platforms/android-36/android.jar"))
 
 STUBS = {
+    "org.ungoogled.samsungkeyboard.ResumeChecks": """
+        public static void main(String[] args) throws Exception {
+            var ime = new android.inputmethodservice.InputMethodService();
+            var connection = ime.connection;
+            ime.connection = null;
+            ime.clipboard.set(new android.content.ClipData("text/plain", null));
+            ClipboardImages.watch(ime, ClipboardImages::update);
+            ClipboardImages.update(ime);
+            var handler = android.os.Handler.main;
+            for (int i = 0; handler.timeout != null; i++) {
+                assert i < 5;
+                Runnable retry = handler.timeout;
+                handler.timeout = null;
+                retry.run();
+            }
+            assert ime.clipboard.descriptions == 0;
+            ime.connection = connection;
+            for (int i = 0; i < 20; i++) ClipboardImages.resumeIfNeeded(ime);
+            assert handler.tasks.size() == 1;
+            assert ime.clipboard.descriptions == 0;
+            handler.complete();
+            for (int i = 0; i < 100; i++) ClipboardImages.resumeIfNeeded(ime);
+            assert handler.tasks.isEmpty();
+            assert ime.clipboard.descriptions == 1;
+            ClipboardImages.stop(ime);
+            assert ime.clipboard.listener == null;
+        }
+    """,
     "org.ungoogled.samsungkeyboard.ClipShelf": """
         static ClipShelf instance;
         ClipShelf(android.inputmethodservice.InputMethodService service, Runnable refresh) { instance = this; }
@@ -121,10 +149,10 @@ STUBS = {
         public interface OnPrimaryClipChangedListener { void onPrimaryClipChanged(); }
         public OnPrimaryClipChangedListener listener;
         public ClipData clip;
-        public int reads;
+        public int reads, descriptions;
         public void set(ClipData data) { clip = data; if (listener != null) listener.onPrimaryClipChanged(); }
         public ClipData getPrimaryClip() { reads++; return clip; }
-        public ClipDescription getPrimaryClipDescription() { return clip == null ? null : clip.description; }
+        public ClipDescription getPrimaryClipDescription() { descriptions++; return clip == null ? null : clip.description; }
         public void addPrimaryClipChangedListener(OnPrimaryClipChangedListener l) { listener = l; }
         public void removePrimaryClipChangedListener(OnPrimaryClipChangedListener l) {
             assert listener == l;
@@ -193,6 +221,7 @@ class ClipboardImageTest(unittest.TestCase):
             subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", SDK,
                             "-sourcepath", JAVA, "-d", temp, *sources], check=True)
             subprocess.run(["java", "-ea", "-cp", temp, "org.ungoogled.samsungkeyboard.ImageChecks"], check=True)
+            subprocess.run(["java", "-ea", "-cp", temp, "org.ungoogled.samsungkeyboard.ResumeChecks"], check=True)
 
 
 if __name__ == "__main__":

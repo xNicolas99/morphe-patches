@@ -1029,6 +1029,113 @@ public final class ClipUiTest {
         assertEquals(1, grid.entries.size());
     }
 
+    public static class PublishingIme extends Ime {
+        EditorInfo current = editor;
+        @Override public EditorInfo getCurrentInputEditorInfo() { return current; }
+    }
+
+    @Test public void delayedEditorStartsDiscoveryEvenWithoutImagePasteSupport() throws Exception {
+        PublishingIme ime = Robolectric.buildService(PublishingIme.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 31;
+        ime.editor.inputType |= InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+        ime.editor.contentMimeTypes = null;
+        ime.current = null;
+        Grid grid = grid(new ClipStore(ime));
+        ClipboardImages.watch(ime, ClipboardImages::update);
+        try {
+            ClipboardImages.update(ime);
+            idle(100);
+            assertEquals(0, source.queries);
+            ime.current = ime.editor;
+            idle(1000);
+            waitFor(() -> grid.entries.size() == 1);
+            assertFalse(ClipboardImages.compatible(ime.editor, "image/png"));
+        } finally {
+            ClipboardImages.stop(ime);
+        }
+    }
+
+    @Test public void lateConnectionSurvivesClipboardChangeWhileHidden() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 32;
+        ime.shown = false;
+        InputConnection connection = ime.connection;
+        ime.connection = null;
+        Grid grid = grid(new ClipStore(ime));
+        ClipboardImages.watch(ime, ClipboardImages::update);
+        try {
+            ClipboardImages.update(ime);
+            ime.getApplicationContext().getSystemService(ClipboardManager.class)
+                    .setPrimaryClip(ClipData.newPlainText("test", "test"));
+            idle(500);
+            ime.shown = true;
+            idle(500);
+            assertEquals(0, source.queries);
+            ime.connection = connection;
+            idle(2300);
+            waitFor(() -> grid.entries.size() == 1);
+        } finally {
+            ClipboardImages.stop(ime);
+        }
+    }
+
+    @Test public void replacementEditorRestartsDiscoveryAndHonorsPrivacy() throws Exception {
+        PublishingIme ime = Robolectric.buildService(PublishingIme.class).get();
+        PublishingShots source = prepareShots(ime);
+        Grid grid = grid(new ClipStore(ime));
+        ClipboardImages.watch(ime, ClipboardImages::update);
+        try {
+            ClipboardImages.update(ime);
+            idle(350);
+            waitFor(() -> source.queries > 0);
+            ime.current = new EditorInfo();
+            ime.current.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+            ime.current.contentMimeTypes = new String[]{"*/*", "image/*", "video/*"};
+            ime.connection = new BaseInputConnection(new View(ime), false);
+            source.row = 33;
+            ClipboardImages.update(ime);
+            idle(1000);
+            waitFor(() -> grid.entries.size() == 1);
+            int count = source.queries;
+            ime.current.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+            source.row = 34;
+            ClipboardImages.update(ime);
+            idle(16000);
+            assertEquals(count, source.queries);
+            assertEquals(1, grid.entries.size());
+        } finally {
+            ClipboardImages.stop(ime);
+        }
+    }
+
+    @Test public void lateEditorCannotStartAfterStopOrInPasswordField() throws Exception {
+        PublishingIme ime = Robolectric.buildService(PublishingIme.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 35;
+        Grid grid = grid(new ClipStore(ime));
+        ime.current = null;
+        ClipboardImages.watch(ime, ClipboardImages::update);
+        ClipboardImages.update(ime);
+        ClipboardImages.stop(ime);
+        ime.current = ime.editor;
+        idle(5000);
+        assertEquals(0, source.queries);
+        ime.current = null;
+        ClipboardImages.watch(ime, ClipboardImages::update);
+        try {
+            ClipboardImages.update(ime);
+            ime.editor.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
+            ime.current = ime.editor;
+            idle(5000);
+            assertEquals(0, source.queries);
+            assertTrue(grid.entries.isEmpty());
+        } finally {
+            ClipboardImages.stop(ime);
+        }
+    }
+
     public static class MediaShots extends Shots {
         volatile int queries, opens;
         long now = System.currentTimeMillis();

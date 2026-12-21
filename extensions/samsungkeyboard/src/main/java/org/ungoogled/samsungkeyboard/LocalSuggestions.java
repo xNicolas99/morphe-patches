@@ -129,6 +129,7 @@ public final class LocalSuggestions {
     public static void insets(InputMethodService.Insets out) {
         SamsungCandidates bar = row.get();
         InputMethodService service = owner.get();
+        if (useImages() && service != null && !restarting) ClipboardImages.resumeIfNeeded(service);
         if (bar == null || service == null || bar.getContext() != service || out == null) return;
         bar.position(out);
     }
@@ -179,7 +180,9 @@ public final class LocalSuggestions {
     }
 
     public static void changed(InputMethodService service, int oldStart, int oldEnd, int start, int end) {
-        if (owner.get() != service || restarting || (!useWords() && !useMic())) return;
+        if (owner.get() != service || restarting) return;
+        if (useImages()) ClipboardImages.resumeIfNeeded(service);
+        if (!useWords() && !useMic()) return;
         if (useMic()) KeyboardMic.stop(service);
         if (start != end || start < 0) {
             generation++;
