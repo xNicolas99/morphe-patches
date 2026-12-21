@@ -11,7 +11,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 
 import java.io.File;
@@ -33,8 +32,13 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
     private final int header, toolbar, candidate, smart, panel, panelHeader, label;
     private final Runnable layout = this::place;
     private boolean closed, posted, panelVisible;
-    private File historyOnly;
-    private ImageButton first;
+    private File screenshot;
+    private Uri copied;
+    private long copyTime;
+    private ImageView preview;
+    private boolean loading;
+    private int retries;
+    private final Runnable retry = this::onGlobalLayout;
     private View reserved;
     private final int item, imageFrame, icon;
     private final String clipboardLabel;
@@ -77,43 +81,51 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
             ((ViewGroup) view.getParent()).removeView(view);
     }
 
-    private ImageButton tile(View action) {
-        if (!(action instanceof ImageButton)) return null;
-        ImageButton button = (ImageButton) action;
-        button.setMinimumHeight(0);
-        button.setMinimumWidth(0);
-        button.setBackgroundColor(Color.TRANSPARENT);
-        button.setPadding(dp(2), dp(2), dp(2), dp(2));
-        button.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        button.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
-        button.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        return button;
-    }
-
-    void show(View paste, Uri source, long time, File shot) {
-        int ticket = ++version;
-        release();
+    // A thumbnail is decoration. The existing Samsung frame owns gestures and accessibility.
+    void show(Uri source, long time, File shot) {
         boolean newer = shot != null && (source == null || shelf.store.prefs.getLong("lastShot", 0) > time);
-        first = null;
-        ImageButton copy = newer || source == null ? null : tile(paste);
-        historyOnly = null;
-        View action = newer ? shelf.quick() : null;
-        // A text-only editor can still open Samsung history. Never force a paste into it.
-        if (newer && action == null && shelf.inHistory(shot)) {
-            historyOnly = shot;
-            action = new ImageButton(shelf.service);
-            action.setFilterTouchesWhenObscured(true);
-            action.setContentDescription(ClipShelf.text("Screenshot im Verlauf öffnen", "Open screenshot history"));
+        File file = newer && shelf.previewable(shot) ? shot : null;
+        Uri uri = newer ? null : source;
+        if ((preview != null || loading) && java.util.Objects.equals(screenshot, file)
+                && java.util.Objects.equals(copied, uri) && (uri == null || copyTime == time)) {
+            onGlobalLayout();
+            return;
         }
-        ImageButton camera = tile(action);
-        if (camera != null) ClipStore.run(() -> set(camera, ClipStore.thumbnail(shot, ClipStore.mime(shot)), ticket));
-        if (copy != null) PREVIEWS.execute(() -> {
+
+        int ticket = ++version;
+        screenshot = file;
+        copied = uri;
+        copyTime = time;
+        retries = 0;
+        shelf.main.removeCallbacks(retry);
+        loading = file != null || uri != null;
+        Bitmap prepared = file == null ? null : shelf.preparedThumbnail(file);
+        if (prepared != null) {
+            set(prepared, ticket);
+            return;
+        }
+        release();
+        preview = null;
+        if (file != null) {
+            loading = ClipStore.run(() -> {
+                Bitmap image = null;
+                try {
+                    if (ticket == version) image = ClipStore.thumbnail(file, ClipStore.mime(file));
+                } finally {
+                    Bitmap result = image;
+                    shelf.main.post(() -> set(result, ticket));
+                }
+            });
+        } else if (uri != null) PREVIEWS.execute(() -> {
             if (version != ticket) return;
+            Bitmap image = null;
             try {
-                set(copy, preview(shelf.store.app.getContentResolver(), source), ticket);
+                image = preview(shelf.store.app.getContentResolver(), uri);
             } catch (IOException | RuntimeException ignored) {
-                // A provider can support pasting without supporting thumbnail decoding.
+                // A failed preview must leave the native history button intact.
             }
+            Bitmap result = image;
+            shelf.main.post(() -> set(result, ticket));
         });
         onGlobalLayout();
     }
@@ -141,13 +153,34 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         }
     }
 
-    private void set(ImageButton button, Bitmap image, int ticket) {
-        if (image != null) shelf.main.post(() -> {
-            if (closed || version != ticket || !shelf.valid()) return;
-            button.setImageBitmap(image);
-            first = button;
-            onGlobalLayout();
-        });
+    private void set(Bitmap image, int ticket) {
+        if (closed || version != ticket) return;
+        loading = false;
+        if (image == null || !shelf.sameField() || screenshot != null && !shelf.previewable(screenshot)) {
+            clearPreview();
+            return;
+        }
+        if (preview == null) {
+            preview = new ImageView(shelf.service);
+            preview.setBackgroundColor(Color.TRANSPARENT);
+            preview.setPadding(dp(2), dp(2), dp(2), dp(2));
+            preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            preview.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+            preview.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
+        preview.setImageBitmap(image);
+        onGlobalLayout();
+    }
+
+    private void clearPreview() {
+        version++;
+        loading = false;
+        release();
+        preview = null;
+        screenshot = null;
+        copied = null;
+        shelf.main.removeCallbacks(retry);
     }
 
     @Override public void onGlobalLayout() {
@@ -162,14 +195,17 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         posted = false;
         if (closed) return;
         try {
-            if (!shelf.valid()) {
-                // Invalidate queued decodes too. An old editor must never regain its image on reattachment.
-                version++;
-                release();
-                first = null;
+            if (!shelf.sameField()) {
+                clearPreview();
                 unbindTitle();
                 return;
             }
+            if (!shelf.service.isInputViewShown()) {
+                release();
+                unbindTitle();
+                return;
+            }
+            if (screenshot != null && !shelf.previewable(screenshot)) clearPreview();
             if (visible(root, panel) != null) {
                 if (!panelVisible) shelf.clipboardOpened();
                 panelVisible = true;
@@ -179,7 +215,7 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
             }
             panelVisible = false;
             unbindTitle();
-            View top = first == null ? null : visible(root, header);
+            View top = preview == null ? null : visible(root, header);
             View tools = visible(top, toolbar);
             // Never reserve space at an edge, cover suggestions or fall back to another tool.
             if (tools == null || top.getWidth() < dp(180) || top.getHeight() < dp(24)
@@ -195,21 +231,26 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
                 release();
                 return;
             }
-            if (reserved == glyph && first.getParent() == slot && glyph.getVisibility() == View.INVISIBLE) return;
+            if (reserved == glyph && preview.getParent() == slot) {
+                // Samsung may rebind the icon while keeping the same frame.
+                if (glyph.getVisibility() == View.VISIBLE) glyph.setVisibility(View.INVISIBLE);
+                return;
+            }
             release();
             if (!glyph.isShown() || glyph.getAlpha() <= 0) return;
             reserved = glyph;
-            // Keep the original icon measured. Reuse its frame, including the native background.
             glyph.setVisibility(View.INVISIBLE);
-            first.setOnLongClickListener(v -> !closed && shelf.valid() && button.isShown() && button.performClick());
-            if (historyOnly != null) first.setOnClickListener(v -> {
-                if (v.isShown() && !closed && shelf.valid() && button.isShown() && shelf.inHistory(historyOnly))
-                    button.performClick();
-            });
-            ((FrameLayout) slot).addView(first, new FrameLayout.LayoutParams(
+            // The icon still measures the native frame. Never size it from the image.
+            ((FrameLayout) slot).addView(preview, new FrameLayout.LayoutParams(
                     slot.getWidth(), slot.getHeight(), Gravity.CENTER));
         } catch (RuntimeException incompatible) {
             close();
+        } finally {
+            // Binding a label or ending a fade need not trigger another layout.
+            if (!closed && preview != null && reserved == null && !panelVisible
+                    && retries < 4 && !shelf.main.hasCallbacks(retry)) {
+                shelf.main.postDelayed(retry, 80L << retries++);
+            }
         }
     }
 
@@ -288,21 +329,17 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
 
     private void release() {
         if (reserved == null) return;
-        remove(first);
-        first.setOnLongClickListener(null);
-        if (historyOnly != null) first.setOnClickListener(null);
+        remove(preview);
         if (reserved.getVisibility() == View.INVISIBLE) reserved.setVisibility(View.VISIBLE);
         reserved = null;
     }
 
     void close() {
         closed = true;
-        version++;
+        clearPreview();
         shelf.main.removeCallbacks(layout);
         ViewTreeObserver current = observer.isAlive() ? observer : root.getViewTreeObserver();
         if (current.isAlive()) current.removeOnGlobalLayoutListener(this);
-        release();
         unbindTitle();
-        first = null;
     }
 }

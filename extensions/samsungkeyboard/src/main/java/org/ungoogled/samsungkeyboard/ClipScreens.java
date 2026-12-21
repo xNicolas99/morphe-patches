@@ -4,6 +4,7 @@ import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.database.ContentObserver;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -12,6 +13,7 @@ import android.provider.DocumentsContract.Document;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Images.Media;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -34,7 +36,9 @@ final class ClipScreens {
     private final Runnable scan = this::scan;
     private final CancellationSignal cancel = new CancellationSignal();
     private boolean running, notified, incomplete;
-    private long scheduledAt;
+    private long scheduledAt, nextNotification;
+    private File preparedFile;
+    private Bitmap prepared;
     private int retries, hiddenChecks;
     private boolean restore;
     private long deliveryTime;
@@ -51,7 +55,11 @@ final class ClipScreens {
                 : DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         observer = new ContentObserver(shelf.main) {
             @Override public void onChange(boolean self) {
-                requestScan(400);
+                // First signal is immediate. Coalesce any burst of related notifications.
+                long now = android.os.SystemClock.uptimeMillis();
+                long delay = Math.max(0, nextNotification - now);
+                if (delay == 0) nextNotification = now + 600;
+                requestScan(delay);
             }
         };
         if (tree == null) {
@@ -100,6 +108,7 @@ final class ClipScreens {
 
     void stop() {
         stopped = true;
+        clearThumbnail();
         shelf.main.removeCallbacks(scan);
         try { resolver.unregisterContentObserver(observer); } catch (RuntimeException ignored) {}
         if (querying) CANCELLATIONS.execute(() -> {
@@ -115,7 +124,7 @@ final class ClipScreens {
         }
         // The screenshot UI may briefly hide the IME without starting a new input session.
         restore = true;
-        if (hiddenChecks++ < 4) schedule(500);
+        if (hiddenChecks++ < 4) schedule(hiddenChecks == 1 ? 100 : 650);
         return false;
     }
 
@@ -227,7 +236,22 @@ final class ClipScreens {
 
     private boolean save(Uri source, String type, long time, long since) throws IOException {
         return store.shotSince() == since && store.saveShot(source, type, time, () -> !stopped
-                && (tree == null ? !store.prefs.contains("tree") : tree.toString().equals(store.prefs.getString("tree", null))));
+                && (tree == null ? !store.prefs.contains("tree") : tree.toString().equals(store.prefs.getString("tree", null))),
+                (file, image) -> shelf.main.post(() -> {
+                    if (stopped) return;
+                    preparedFile = file;
+                    prepared = image;
+                }));
+    }
+
+    // Reuse the already validated, sampled bitmap only in this session for this exact file.
+    Bitmap preparedThumbnail(File file) {
+        return file != null && file.equals(preparedFile) ? prepared : null;
+    }
+
+    void clearThumbnail() {
+        prepared = null;
+        preparedFile = null;
     }
 
     // Runs only on the serial clipboard worker. Never infer a missing insert from an empty

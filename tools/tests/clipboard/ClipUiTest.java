@@ -4,15 +4,19 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
 import android.net.Uri;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.text.InputType;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ImageButton;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -86,12 +90,83 @@ public final class ClipUiTest {
         tool.setClickable(true);
         FrameLayout slot = new FrameLayout(tools.getContext());
         slot.setId(apk.getIdentifier("bee_image_view_frame", "id", pkg));
-        android.widget.ImageView glyph = new android.widget.ImageView(tools.getContext());
+        ImageView glyph = new ImageView(tools.getContext());
         glyph.setId(apk.getIdentifier("bee_item_icon", "id", pkg));
         slot.addView(glyph, 42, 42);
         tool.addView(slot, -2, -2);
         tools.addView(tool, -2, -2);
         return slot;
+    }
+
+    private ImageView preview(FrameLayout slot) throws Exception {
+        waitFor(() -> slot.getChildCount() == 2);
+        idle(32);
+        View tile = slot.getChildAt(1);
+        assertEquals(ImageView.class, tile.getClass());
+        assertFalse(tile.isClickable());
+        assertFalse(tile.isLongClickable());
+        assertFalse(tile.hasOnClickListeners());
+        assertFalse(tile.hasOnLongClickListeners());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, tile.getImportantForAccessibility());
+        assertTrue(tile.isShown());
+        assertEquals(slot.getWidth(), tile.getWidth());
+        assertEquals(slot.getHeight(), tile.getHeight());
+        ImageView image = (ImageView) tile;
+        assertTrue(image.getDrawable() instanceof BitmapDrawable);
+        return image;
+    }
+
+    // Dispatch through bee_item_layout so the frame and the image both get first chance at DOWN.
+    private void tapClipboard(FrameLayout slot) {
+        View button = (View) slot.getParent();
+        int[] downs = {0};
+        slot.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) downs[0]++;
+            return false;
+        });
+        long start = android.os.SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(start, android.os.SystemClock.uptimeMillis(), action,
+                    slot.getLeft() + slot.getWidth() / 2f, slot.getTop() + slot.getHeight() / 2f, 0);
+            try {
+                assertTrue(button.dispatchTouchEvent(event));
+            } finally {
+                event.recycle();
+            }
+            idle(16);
+        }
+        slot.setOnTouchListener(null);
+        assertEquals(1, downs[0]);
+    }
+
+    private void assertStablePreview(FrameLayout slot, Runnable refresh) throws Exception {
+        ImageView tile = preview(slot);
+        Drawable drawable = tile.getDrawable();
+        View glyph = slot.getChildAt(0);
+        int[] mutations = {0};
+        slot.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+            @Override public void onChildViewAdded(View parent, View child) { mutations[0]++; }
+            @Override public void onChildViewRemoved(View parent, View child) { mutations[0]++; }
+        });
+        try {
+            for (int i = 0; i < 5; i++) {
+                refresh.run();
+                idle(32);
+                assertSame(tile, slot.getChildAt(1));
+                assertSame(drawable, tile.getDrawable());
+                assertEquals(View.INVISIBLE, glyph.getVisibility());
+            }
+            // Honeyboard refreshes its glyph in place, even when the clipboard is unchanged.
+            glyph.setVisibility(View.VISIBLE);
+            slot.requestLayout();
+            idle(64);
+            assertEquals(View.INVISIBLE, glyph.getVisibility());
+            assertSame(tile, slot.getChildAt(1));
+            assertSame(drawable, tile.getDrawable());
+            assertEquals(0, mutations[0]);
+        } finally {
+            slot.setOnHierarchyChangeListener(null);
+        }
     }
 
     @Test public void liveClipboardReplacesPreviewWithoutExtraRow() throws Exception {
@@ -101,7 +176,11 @@ public final class ClipUiTest {
         ime.apk = resources(host);
         ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
         ime.editor.contentMimeTypes = new String[]{"image/png"};
-        ime.connection = new BaseInputConnection(new View(host), false);
+        ime.connection = new BaseInputConnection(new View(host), false) {
+            @Override public boolean commitContent(android.view.inputmethod.InputContentInfo content, int flags, android.os.Bundle opts) {
+                throw new AssertionError("Tapping a copy must only open Samsung history");
+            }
+        };
         FrameLayout root = new FrameLayout(host);
         FrameLayout header = new FrameLayout(host);
         header.setId(ime.apk.getIdentifier("layout_header", "id", ime.getPackageName()));
@@ -109,6 +188,8 @@ public final class ClipUiTest {
         tools.setId(ime.apk.getIdentifier("layout_toolbar", "id", ime.getPackageName()));
         FrameLayout slot = clipboardSlot(tools, ime.apk);
         View glyph = slot.getChildAt(0);
+        int[] opens = {0};
+        tools.getChildAt(0).setOnClickListener(v -> opens[0]++);
         header.addView(tools, -1, -1);
         root.addView(header, -1, 48);
         ime.window.setContentView(root);
@@ -125,11 +206,14 @@ public final class ClipUiTest {
             ClipboardImages.update(ime);
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120));
             assertEquals(1, header.getChildCount());
+            tapClipboard(slot);
+            assertEquals(1, opens[0]);
             clipboard.setPrimaryClip(new ClipData("image", new String[]{"image/png"}, new ClipData.Item(image)));
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120));
-            waitFor(() -> slot.getChildCount() == 2);
+            assertStablePreview(slot, () -> ClipboardImages.update(ime));
+            tapClipboard(slot);
+            assertEquals(2, opens[0]);
             assertEquals(1, header.getChildCount());
-            assertTrue(slot.getChildAt(1) instanceof ImageButton);
             assertTrue(slot.getChildAt(1).isEnabled());
             assertEquals(42, slot.getWidth());
             assertEquals(View.INVISIBLE, glyph.getVisibility());
@@ -139,6 +223,8 @@ public final class ClipUiTest {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120));
             assertEquals(1, slot.getChildCount());
             assertTrue(glyph.isShown());
+            tapClipboard(slot);
+            assertEquals(3, opens[0]);
             assertEquals(1, root.getChildCount());
             assertEquals(1, header.getChildCount());
             assertEquals(0, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());
@@ -150,61 +236,177 @@ public final class ClipUiTest {
         }
     }
 
-    @Test public void centeredPreviewReleasesSlotOnFieldChangeAndIgnoresLateResults() throws Exception {
-        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
-        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
-        ime.apk = resources(host);
-        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
-        ime.editor.contentMimeTypes = new String[]{"image/png"};
-        ime.connection = new BaseInputConnection(new View(host), false);
-        java.util.function.ToIntFunction<String> id = name -> ime.apk.getIdentifier(name, "id", ime.getPackageName());
-        FrameLayout root = new FrameLayout(host);
-        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        FrameLayout header = new FrameLayout(host);
-        header.setId(id.applyAsInt("layout_header"));
-        root.addView(header, -1, 48);
-        LinearLayout tools = new LinearLayout(host);
-        tools.setId(id.applyAsInt("layout_toolbar"));
-        FrameLayout slot = clipboardSlot(tools, ime.apk);
-        View glyph = slot.getChildAt(0);
-        header.addView(tools, -1, -1);
-        host.setContentView(root);
-        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100));
-        ClipShelf shelf = new ClipShelf(ime, () -> {});
-        ClipInline binding = new ClipInline(shelf, root, id);
-        try {
-            long now = System.currentTimeMillis();
-            grantFolder(shelf.store, now - 15000);
-            assertTrue(shelf.store.saveShot(sample(shelf.store), "image/png", now - 1000, () -> true));
-            File shot = shelf.store.latest();
-            org.robolectric.util.ReflectionHelpers.setField(shelf, "recent", shot);
-            binding.show(null, null, 0, shot);
-            waitFor(() -> slot.getChildCount() == 2);
-            assertEquals(1, header.getChildCount());
-            assertEquals(0, ((FrameLayout.LayoutParams) tools.getLayoutParams()).getMarginEnd());
-            View preview = slot.getChildAt(1);
+    private final class CenteredToolbar implements AutoCloseable {
+        final android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        final WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        final FrameLayout root = new FrameLayout(host), header = new FrameLayout(host), slot;
+        final LinearLayout tools = new LinearLayout(host);
+        final View glyph;
+        final ClipShelf shelf;
+        final ClipInline binding;
+        final File shot;
+
+        CenteredToolbar() throws Exception {
+            ime.apk = resources(host);
+            ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+            ime.editor.contentMimeTypes = new String[]{"image/png"};
             ime.connection = new BaseInputConnection(new View(host), false);
+            java.util.function.ToIntFunction<String> id = name -> ime.apk.getIdentifier(name, "id", ime.getPackageName());
+            root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            header.setId(id.applyAsInt("layout_header"));
+            root.addView(header, -1, 48);
+            tools.setId(id.applyAsInt("layout_toolbar"));
+            slot = clipboardSlot(tools, ime.apk);
+            glyph = slot.getChildAt(0);
+            header.addView(tools, -1, -1);
+            host.setContentView(root);
+            idle(100);
+            ClipStore store = new ClipStore(ime);
+            long now = System.currentTimeMillis();
+            grantFolder(store, now - 15000);
+            assertTrue(store.saveShot(sample(store), "image/png", now - 1000, () -> true));
+            shot = store.latest();
+            shelf = new ClipShelf(ime, () -> {});
+            waitFor(() -> shelf.quick() != null);
+            binding = new ClipInline(shelf, root, id);
+        }
+
+        void show() { binding.show(null, 0, shot); }
+
+        void layout() {
             binding.onGlobalLayout();
-            shadowOf(Looper.getMainLooper()).idle();
-            assertNull(preview.getParent());
-            assertTrue(glyph.isShown());
-            ime.connection = shelf.connection;
-            binding.onGlobalLayout();
-            shadowOf(Looper.getMainLooper()).idle();
-            assertEquals(1, slot.getChildCount());
-            binding.show(null, null, 0, shot);
-            binding.close();
-            java.util.concurrent.CountDownLatch drained = new java.util.concurrent.CountDownLatch(1);
-            ClipStore.run(drained::countDown);
-            assertTrue(drained.await(3, java.util.concurrent.TimeUnit.SECONDS));
-            shadowOf(Looper.getMainLooper()).idle();
-            assertEquals(1, slot.getChildCount());
-            assertEquals(1, header.getChildCount());
-            assertTrue(glyph.isShown());
-        } finally {
+            idle(64);
+        }
+
+        @Override public void close() {
             binding.close();
             shelf.close();
             host.finish();
+        }
+    }
+
+    @Test public void samsungFrameOwnsTheWholeTapWithAndWithoutAScreenshot() throws Exception {
+        try (CenteredToolbar ui = new CenteredToolbar()) {
+            int[] opens = {0};
+            // Honeyboard binds both the outer item and bee_image_view_frame.
+            ui.tools.getChildAt(0).setOnClickListener(v -> fail("The frame should handle this tap"));
+            ui.slot.setOnClickListener(v -> opens[0]++);
+            tapClipboard(ui.slot);
+            assertEquals(1, opens[0]);
+            ui.show();
+            waitFor(() -> ui.slot.getChildCount() == 2);
+            idle(64);
+            tapClipboard(ui.slot);
+            assertEquals(2, opens[0]);
+            View first = ui.slot.getChildAt(1);
+            ui.show();
+            assertSame(first, ui.slot.getChildAt(1));
+            assertEquals(View.INVISIBLE, ui.glyph.getVisibility());
+            tapClipboard(ui.slot);
+            assertEquals(3, opens[0]);
+        }
+    }
+
+    @Test public void centeredPreviewSurvivesOnlyTemporaryHidingOfTheSameField() throws Exception {
+        try (CenteredToolbar ui = new CenteredToolbar()) {
+            ui.show();
+            assertStablePreview(ui.slot, ui::show);
+            assertEquals(1, ui.header.getChildCount());
+            assertEquals(0, ((FrameLayout.LayoutParams) ui.tools.getLayoutParams()).getMarginEnd());
+            ImageView preview = preview(ui.slot);
+            Drawable drawable = preview.getDrawable();
+            ui.ime.shown = false;
+            ui.layout();
+            assertNull(preview.getParent());
+            assertTrue(ui.glyph.isShown());
+            ui.ime.shown = true;
+            ui.layout();
+            assertSame(preview, ui.slot.getChildAt(1));
+            assertSame(drawable, preview.getDrawable());
+            ui.ime.shown = false;
+            ui.layout();
+            ui.shelf.store.prefs.edit().putLong("lastShot", System.currentTimeMillis() - ClipScreens.RECENT).apply();
+            ui.ime.shown = true;
+            ui.layout();
+            assertEquals(1, ui.slot.getChildCount());
+            ui.show();
+            idle(1200);
+            assertEquals(1, ui.slot.getChildCount());
+            assertTrue(ui.glyph.isShown());
+        }
+    }
+
+    private void drainClipboardWorker() throws Exception {
+        java.util.concurrent.CountDownLatch drained = new java.util.concurrent.CountDownLatch(1);
+        assertTrue(ClipStore.run(drained::countDown));
+        assertTrue(drained.await(3, java.util.concurrent.TimeUnit.SECONDS));
+    }
+
+    @Test public void centeredPreviewReleasesSlotOnFieldChangeAndIgnoresLateResults() throws Exception {
+        try (CenteredToolbar ui = new CenteredToolbar()) {
+            ui.show();
+            ImageView preview = preview(ui.slot);
+            ui.ime.connection = new BaseInputConnection(new View(ui.host), false);
+            ui.layout();
+            assertNull(preview.getParent());
+            assertTrue(ui.glyph.isShown());
+            ui.ime.connection = ui.shelf.connection;
+            ui.layout();
+            assertEquals(1, ui.slot.getChildCount());
+            ui.show();
+            ui.binding.close();
+            drainClipboardWorker();
+            idle(1200);
+            assertEquals(1, ui.slot.getChildCount());
+            assertEquals(1, ui.header.getChildCount());
+            assertTrue(ui.glyph.isShown());
+        }
+    }
+
+    @Test public void previewFollowsLateToolbarAlphaAndLabelWithoutAnotherLayout() throws Exception {
+        try (CenteredToolbar ui = new CenteredToolbar()) {
+            View button = ui.tools.getChildAt(0);
+            CharSequence label = button.getContentDescription();
+            ui.root.getViewTreeObserver().removeOnGlobalLayoutListener(ui.binding);
+            ui.tools.setAlpha(0f);
+            button.setContentDescription(null);
+            ui.show();
+            drainClipboardWorker();
+            idle(120);
+            assertEquals(1, ui.slot.getChildCount());
+            ui.tools.setAlpha(1f);
+            idle(120);
+            assertEquals(1, ui.slot.getChildCount());
+            button.setContentDescription(label);
+            idle(960);
+            assertEquals(2, ui.slot.getChildCount());
+            assertEquals(View.INVISIBLE, ui.glyph.getVisibility());
+            ui.tools.setAlpha(0f);
+            ui.layout();
+            assertEquals(1, ui.slot.getChildCount());
+            ui.binding.close();
+            ui.tools.setAlpha(1f);
+            idle(1200);
+            assertEquals(1, ui.slot.getChildCount());
+            assertTrue(ui.glyph.isShown());
+        }
+    }
+
+    @Test public void hiddenDecodeAppearsWhenTheSameFieldReturnsWithoutAnotherLayout() throws Exception {
+        try (CenteredToolbar ui = new CenteredToolbar()) {
+            ui.root.getViewTreeObserver().removeOnGlobalLayoutListener(ui.binding);
+            ui.show();
+            // The thumbnail worker posts its result while the screenshot UI covers the IME.
+            ui.ime.shown = false;
+            drainClipboardWorker();
+            idle(120);
+            assertEquals(1, ui.slot.getChildCount());
+            assertTrue(ui.glyph.isShown());
+            ui.ime.shown = true;
+            idle(1080);
+            assertEquals(2, ui.slot.getChildCount());
+            preview(ui.slot);
+            assertEquals(View.INVISIBLE, ui.glyph.getVisibility());
         }
     }
 
@@ -293,7 +495,7 @@ public final class ClipUiTest {
                 binding.onGlobalLayout();
                 shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(60));
             };
-            binding.show(null, null, 0, null);
+            binding.show(null, 0, null);
             render.run();
             assertEquals(2, root.getChildCount());
             assertEquals(2, header.getChildCount());
@@ -324,42 +526,36 @@ public final class ClipUiTest {
             source.png = new File(sample(shelf.store).getPath());
             Uri image = android.provider.DocumentsContract.buildDocumentUri("synthetic.images",
                     "primary:DCIM/Screenshots/new.png");
-            ImageButton copied = new ImageButton(ime);
-            binding.show(copied, image, System.currentTimeMillis(), null);
+            binding.show(image, System.currentTimeMillis(), null);
             render.run();
-            waitFor(() -> copied.getParent() == slot);
+            ImageView copied = preview(slot);
+            tapClipboard(slot);
+            assertEquals(1, opens[0]);
+            assertTrue(commits.isEmpty());
             assertEquals(2, header.getChildCount());
             assertEquals(4, original.getMarginEnd());
-            for (int i = 0; i < 100 && copied.getDrawable() == null; i++) {
-                Thread.sleep(10);
-                shadowOf(Looper.getMainLooper()).idle();
-            }
-            assertTrue(copied.getDrawable() instanceof android.graphics.drawable.BitmapDrawable);
             assertTrue(shelf.store.list().isEmpty());
             long now = System.currentTimeMillis();
             grantFolder(shelf.store, now - 15000);
+            idle(32);
+            drainClipboardWorker();
             assertTrue(shelf.store.saveShot(sample(shelf.store), "image/png", now - 1000, () -> true));
             File shot = shelf.store.latest();
-            org.robolectric.util.ReflectionHelpers.setField(shelf, "recent", shot);
-            binding.show(copied, image, now - 5000, shot);
+            shelf.changed();
+            waitFor(() -> shelf.quick() != null);
+            binding.show(image, now - 5000, shot);
             render.run();
             assertNull(copied.getParent());
             assertEquals(48, header.getHeight());
             assertEquals(2, header.getChildCount());
             assertSame(nativeButton, tools.getChildAt(0));
             assertEquals(4, original.getMarginEnd());
-            waitFor(() -> slot.getChildCount() == 2);
-            ImageButton preview = (ImageButton) slot.getChildAt(1);
+            ImageView preview = preview(slot);
             assertEquals(View.INVISIBLE, glyph.getVisibility());
-            assertTrue(preview.performLongClick());
-            assertEquals(1, opens[0]);
+            tapClipboard(slot);
+            assertEquals(2, opens[0]);
             assertTrue(commits.isEmpty());
-            for (int i = 0; i < 100 && !(preview.getDrawable() instanceof android.graphics.drawable.BitmapDrawable); i++) {
-                Thread.sleep(10);
-                shadowOf(Looper.getMainLooper()).idle();
-            }
-            assertTrue(preview.getDrawable() instanceof android.graphics.drawable.BitmapDrawable);
-            assertEquals(32, ((android.graphics.drawable.BitmapDrawable)preview.getDrawable()).getBitmap().getWidth());
+            assertEquals(32, ((BitmapDrawable) preview.getDrawable()).getBitmap().getWidth());
             tools.setVisibility(View.GONE);
             candidates.setVisibility(View.VISIBLE);
             render.run();
@@ -445,12 +641,23 @@ public final class ClipUiTest {
             nativeButton.setContentDescription(label + ", Button");
             render.run();
             assertSame(slot, preview.getParent());
+            tapClipboard(slot);
+            assertEquals(3, opens[0]);
             assertTrue(commits.isEmpty());
-            assertTrue(preview.performClick());
-            assertEquals(java.util.Collections.singletonList(shelf.store.uri(shot)), commits);
             assertTrue(shelf.store.list().isEmpty());
             board.setVisibility(View.VISIBLE);
             render.run();
+            // Only selecting the screenshot inside history may commit it to the editor.
+            assertTrue(title.performLongClick());
+            android.app.Dialog history = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            View panel = history.getWindow().getDecorView();
+            assertTrue(find(panel, ClipShelf.text("Verlauf", "History")).performClick());
+            String paste = ClipShelf.text("Bild einfügen", "Paste image");
+            waitFor(() -> find(panel, paste) != null);
+            assertTrue(commits.isEmpty());
+            assertTrue(find(panel, paste).performClick());
+            assertEquals(java.util.Collections.singletonList(shelf.store.uri(shot)), commits);
+            assertFalse(history.isShowing());
             binding.onGlobalLayout();
             binding.close();
             render.run();
@@ -659,6 +866,7 @@ public final class ClipUiTest {
     }
 
     private View find(View view, String prefix) {
+        if (view instanceof ImageView && prefix.equals(view.getContentDescription())) return view;
         if (view instanceof android.widget.TextView
                 && ((android.widget.TextView) view).getText().toString().startsWith(prefix)) return view;
         if (view instanceof android.view.ViewGroup) {
@@ -937,7 +1145,11 @@ public final class ClipUiTest {
             idle(6000);
             assertEquals(3, source.queries);
             source.row = 25;
-            for (int i = 0; i < 5; i++) {
+            observer.onChange(false);
+            // The first event must run without advancing the virtual clock through a debounce.
+            waitFor(() -> grid.entries.size() == 1 && shelf.quick() != null);
+            idle(100);
+            for (int i = 1; i < 5; i++) {
                 observer.onChange(false);
                 idle(100);
             }
@@ -1365,19 +1577,34 @@ public final class ClipUiTest {
             ClipboardImages.update(ime);
             idle(350);
             waitFor(() -> grid.entries.size() == 1);
-            waitFor(() -> slot.getChildCount() == 2);
-            View tile = slot.getChildAt(1);
+            ImageView image = preview(slot);
+            ClipShelf session = activeShelf();
+            File shot = session.store.latest();
+            assertNotNull(shot);
+            assertSame(session.preparedThumbnail(shot), ((BitmapDrawable) image.getDrawable()).getBitmap());
+            Drawable drawable = image.getDrawable();
+            ime.shown = false;
+            ClipboardImages.update(ime);
+            root.requestLayout();
+            idle(64);
+            assertSame(session, activeShelf());
+            assertNull(image.getParent());
+            ime.shown = true;
+            ClipboardImages.update(ime);
+            idle(64);
+            assertSame(session, activeShelf());
+            assertSame(image, slot.getChildAt(1));
+            assertSame(drawable, image.getDrawable());
             assertEquals(0, opens[0]);
-            assertEquals(ClipShelf.text("Screenshot im Verlauf öffnen", "Open screenshot history"),
-                    tile.getContentDescription());
-            assertTrue(tile.performClick());
+            assertEquals(ime.apk.getString(ime.apk.getIdentifier("clipboard", "string", ime.getPackageName())),
+                    tools.getChildAt(0).getContentDescription());
+            tapClipboard(slot);
             assertEquals(1, opens[0]);
-            assertTrue(tile.performLongClick());
-            assertEquals(2, opens[0]);
             assertEquals(1, grid.entries.size());
             assertEquals(1, header.getChildCount());
             ClipboardImages.stop(ime);
             assertEquals(1, slot.getChildCount());
+            assertNull(session.preparedThumbnail(shot));
         } finally {
             ClipboardImages.stop(ime);
             ime.window.dismiss();

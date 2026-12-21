@@ -166,6 +166,7 @@ final class ClipShelf {
         main.post(() -> {
             if (!valid()) return;
             recent = file;
+            if (file == null && screens != null) screens.clearThumbnail();
             main.removeCallbacks(expire);
             if (file != null) {
                 long remaining = store.prefs.getLong("lastShot", 0) + ClipScreens.RECENT - System.currentTimeMillis();
@@ -176,13 +177,17 @@ final class ClipShelf {
         });
     }
 
-    void present(View paste, Uri source, long time) {
+    Bitmap preparedThumbnail(File file) {
+        return screens == null ? null : screens.preparedThumbnail(file);
+    }
+
+    void present(Uri source, long time) {
         if (inline == null) {
             View decor = service.getWindow().getWindow().getDecorView();
             inline = new ClipInline(this, decor, name ->
                     service.getResources().getIdentifier(name, "id", service.getPackageName()));
         }
-        inline.show(paste, source, time, recent);
+        inline.show(source, time, recent);
     }
 
     void requestScreenshots() {
@@ -218,12 +223,20 @@ final class ClipShelf {
                 && System.currentTimeMillis() - store.prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
     }
 
+    boolean previewable(File file) {
+        return currentShot(file) && (ClipboardImages.compatible(editor, ClipStore.mime(file)) || submitted());
+    }
+
     private boolean compatibleShot(File file) {
         return currentShot(file) && ClipboardImages.compatible(editor, ClipStore.mime(file));
     }
 
     boolean inHistory(File file) {
-        return currentShot(file) && store.nativeHistory()
+        return currentShot(file) && submitted();
+    }
+
+    private boolean submitted() {
+        return store.nativeHistory()
                 && store.prefs.getLong("gridShot", 0) == store.prefs.getLong("lastShot", 0);
     }
 

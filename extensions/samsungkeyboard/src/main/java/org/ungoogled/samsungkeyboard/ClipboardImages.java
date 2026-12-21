@@ -180,7 +180,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         ClipboardImages session = active;
         if (session == null || session.owner.get() != service) return;
         try {
-            if (session.shelf != null && !session.shelf.valid()) {
+            if (session.shelf != null && !session.shelf.sameField()) {
                 // Discard the old editor's pending taps, thumbnail requests and media observer.
                 watch(service, session.refresh);
                 session = active;
@@ -191,10 +191,10 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                 session.retryStart();
                 return;
             }
-            View paste = create(service, true);
+            create(service, true);
             if (session != active || session.shelf == null || !session.shelf.valid()) return;
             Image image = session.current;
-            session.shelf.present(paste, image == null ? null : image.uri, image == null ? 0 : image.time);
+            session.shelf.present(image == null ? null : image.uri, image == null ? 0 : image.time);
         } catch (RuntimeException ignored) {
             // OEMs can replace the window while the IME is starting.
         }
@@ -234,7 +234,9 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                     session.retry();
                 }
             }
-            if (session.current == null) return inline ? null : session.shelf.quick();
+            // Samsung owns the toolbar tap. Only an explicit paste action needs an editor target.
+            if (inline) return null;
+            if (session.current == null) return session.shelf.quick();
             if (!accepts(session.current.description, info, session.current.resolved)) return null;
             return new Paste(service, session, info, connection);
         } catch (RuntimeException ignored) {

@@ -168,18 +168,23 @@ public final class ImageChecks {
         ime.editor.contentMimeTypes = null;
         clipboard.set(image);
         assert ClipShelf.instance.preview == image.uri;
-        assert ClipShelf.instance.action == null;
+        android.os.Handler.main.complete();
+        assert field.writes == 2;
         ime.editor.contentMimeTypes = new String[]{"image/jpeg"};
         ClipData jpg = new ClipData("image/jpg", URI);
-        clipboard.set(jpg);
-        assert ClipShelf.instance.preview == jpg.uri && ClipShelf.instance.action != null;
         ime.resolver.type = "IMAGE/JPEG; charset=binary";
-        ClipShelf.instance.action.performClick();
-        ClipShelf.instance.action.handler.complete();
+        clipboard.set(jpg);
+        android.os.Handler.main.complete();
+        assert ClipShelf.instance.preview == jpg.uri && field.writes == 2;
+        // The toolbar never receives an editor action. Verify explicit paste separately.
+        var explicit = ClipboardImages.create(ime);
+        assert explicit != null;
+        explicit.performClick();
+        explicit.handler.complete();
         assert field.writes == 3 && field.received.description.hasMimeType("image/jpeg");
         jpg.description.sensitive = true;
         clipboard.set(jpg);
-        assert ClipShelf.instance.preview == null && ClipShelf.instance.action == null;
+        assert ClipShelf.instance.preview == null && field.writes == 3;
         ClipboardImages.stop(ime);
     }
 }

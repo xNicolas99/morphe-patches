@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
@@ -293,14 +294,20 @@ final class ClipStore {
     }
 
     boolean save(Uri source, String type, long time, BooleanSupplier valid) throws IOException {
-        return save(source, type, time, valid, false);
+        return save(source, type, time, valid, false, null);
     }
 
     boolean saveShot(Uri source, String type, long time, BooleanSupplier valid) throws IOException {
-        return save(source, type, time, valid, true);
+        return saveShot(source, type, time, valid, null);
     }
 
-    private boolean save(Uri source, String type, long time, BooleanSupplier valid, boolean shot) throws IOException {
+    boolean saveShot(Uri source, String type, long time, BooleanSupplier valid,
+                     BiConsumer<File, Bitmap> onSaved) throws IOException {
+        return save(source, type, time, valid, true, onSaved);
+    }
+
+    private boolean save(Uri source, String type, long time, BooleanSupplier valid, boolean shot,
+                         BiConsumer<File, Bitmap> onSaved) throws IOException {
         long consent = shot ? shotSince() : since();
         boolean preview = shot && (since() == 0 || time < since());
         String key = shot ? "lastShot" : "last";
@@ -323,7 +330,8 @@ final class ClipStore {
                     out.write(buffer, 0, n);
                 }
             }
-            if (thumbnail(stage, type) == null) throw new IOException();
+            Bitmap verified = thumbnail(stage, type);
+            if (verified == null) throw new IOException();
             if (!valid.getAsBoolean() || (shot ? shotSince() : since()) != consent
                     || !preview && (since() == 0 || time < since())) return false;
             if (!preview && !trim(files, 1, stage.length())) {
@@ -346,6 +354,7 @@ final class ClipStore {
             }
             edit.apply();
             if (preview) list();
+            if (onSaved != null) onSaved.accept(file, verified);
             return true;
         } finally {
             if (stage.exists()) stage.delete();
