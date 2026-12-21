@@ -18,7 +18,8 @@ Beim Patchen erscheint der Code im Morphe-Protokoll. Ab dev.22 in der Tastatur d
 | HB-CL-107 | Bild oder Eingabefeld hat gewechselt. | Auswahl im gewünschten Chat wiederholen. |
 | HB-CL-109 / 203 | Bild ist bereit oder wurde lokal gespeichert. | Auf Bildsymbol oder Vorschau tippen. |
 | HB-CL-201 / 202 | Speichern fehlgeschlagen oder Verlauf voll. | Leserecht, Größe, freien Platz und angeheftete Bilder prüfen. |
-| HB-CL-301 / 302 | Die Bildquelle fehlt oder die Aufnahme ist noch nicht lesbar. | Speichervorgang abwarten. Bei vorhandener Ordnerfreigabe deren Gültigkeit prüfen, sonst den Fotozugriff. |
+| HB-CL-301 | Die Tastatur kann die gespeicherte Ordnerfreigabe nicht mehr nutzen. | Bei „Screenshots automatisch erkennen“ auf „Aus“ tippen und den lokalen Screenshot-Ordner erneut wählen. |
+| HB-CL-302 | Die Aufnahme ist noch nicht lesbar. | Speichervorgang abwarten und die Zwischenablage erneut öffnen. |
 | HB-CL-303 | Keine aktuelle Aufnahme in der freigegebenen Quelle gefunden. | Im Screenshot-Ordner prüfen, ob der neue Screenshot bereits gespeichert ist. Öffnen der Zwischenablage löst eine neue Prüfung aus. |
 | HB-CL-304 | Die Übergabe des Screenshots an Samsung ist ohne gemeldeten Fehler zurückgekehrt. | Die Speicherung im Raster erfolgt asynchron. Fehlt das Bild weiterhin, diesen Code zusammen mit der Patchversion melden. |
 | HB-CL-305 | Screenshot erkannt, Übergabe noch offen. | Die Tastatur versucht es bei vorübergehenden Fehlern erneut. Den Verlauf noch einmal öffnen. |
@@ -26,6 +27,9 @@ Beim Patchen erscheint der Code im Morphe-Protokoll. Ab dev.22 in der Tastatur d
 | HB-CL-307 | Screenshot-Erkennung deaktiviert. | In den Bildoptionen „Screenshots automatisch erkennen · Aus“ antippen. Ab dev.26 schaltet dies „Screenshot in Zwischenablage“ in der gepatchten Tastatur mit ein. Das geschützte Fenster schließen und einen neuen Test-Screenshot machen. |
 | HB-CL-308 | Screenshot erkannt, keine Übergabe vorgesehen. | Der Schalter „Samsung-Zwischenablage“ wirkt nur auf neue Einträge. |
 | HB-CL-309 | Eine verwaltete Einstellung blockiert die Änderung oder die Vorgabe konnte nicht geprüft werden. | Bei einem verwalteten Gerät die Vorgaben für die Zwischenablage und die Tastaturleiste prüfen lassen. |
+| HB-CL-310 | Android gewährt nur Zugriff auf ausgewählte Fotos. | Bei „Screenshots automatisch erkennen“ auf „Aus“ tippen und nur den lokalen Screenshot-Ordner freigeben. |
+| HB-CL-311 | Eine gültige Startzeit für die Erkennung fehlt. | Zum Neustart auf „Aus“ tippen. Außerhalb des Dialogs eine neue Aufnahme machen. |
+| HB-CL-312 | Android hat eine Medienabfrage trotz gemeldeter Fotoberechtigung abgelehnt. | Den Zugriff für die aktive Tastatur prüfen und die Zwischenablage erneut öffnen. |
 | HB-CL-401 | Tastaturfenster nicht verfügbar. | Tastatur erneut öffnen. |
 
 ## Kosmic Shimmer

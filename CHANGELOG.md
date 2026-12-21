@@ -1,5 +1,11 @@
 # Nicolas Patches
 
+## 2.11.0-dev.27 (21. Dezember 2026)
+
+- **Paste clipboard images** überspringt Screenshots aus ausgeschalteten Zeiträumen auch dann, wenn du den Schalter in Samsungs Einstellungen bei geschlossener Tastatur bedienst. Beim Ausschalten verfallen die Vorschau und noch ausstehende Übergaben.
+- Ist die Freigabe für den gewählten Screenshot-Ordner abgelaufen oder verweigert der Anbieter den Zugriff, zeigt die Erkennung **Aus**. Ein Tipp öffnet die Ordnerwahl. Die Suche bleibt auf den gewählten Ordner beschränkt.
+- Die lokale Diagnose unterscheidet ausgewählte Fotos (`HB-CL-310`), eine fehlende Startzeit (`HB-CL-311`) und eine abgelehnte Medienabfrage (`HB-CL-312`). Die Tastaturleiste bleibt unverändert.
+
 ## 2.11.0-dev.26 (21. Dezember 2026)
 
 - **Paste clipboard images** korrigiert den Schalter „Screenshots automatisch erkennen“. Ein bewusster Tipp schaltet die zugehörige Samsung-Einstellung in der gepatchten Tastatur mit um. Installation und Update lassen ein gespeichertes „Aus“ bestehen.

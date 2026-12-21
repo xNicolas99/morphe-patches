@@ -1,6 +1,23 @@
-# Tests der Vorschau 2.11.0-dev.26
+# Tests der Vorschau 2.11.0-dev.27
 
 Stand 21. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+
+## Screenshot-Erkennung in dev.27
+
+Am Ausgangsstand `4fee67b2` bestanden die 68 bisherigen Robolectric-Prüfungen zur Zwischenablage. Zehn zusätzliche Tests ergeben 19 weitere Durchläufe. Den Teilzugriff auf ausgewählte Fotos simulieren wir nur auf API 35. Mit dem Code aus dev.26 scheiterten 15 von 87 Durchläufen. Mit dev.27 bestanden 87 von 87. Beim Profil mit 14 Patches bestanden einschließlich Design und Manager 109 Prüfungen. Die 87 Prüfungen der Zwischenablage bestanden auch mit dem zweiten Profil aus acht Patches.
+
+[ClipUiTest](tools/tests/clipboard/ClipUiTest.java) prüft den Wechsel des Samsung-Schalters im selben Eingabefeld, zwischen zwei Sitzungen und vor dem ersten Öffnen der Tastatur. Die Tests simulieren entzogene Freigaben, einen ablehnenden Ordneranbieter, einen vorübergehend blockierten Medienzugriff, einen ungültigen Startzeitpunkt und abweichende gespeicherte Einstellungen. Der lokale Testanbieter protokolliert die Übergabe. Die tatsächliche Anzeige im Samsung-Raster muss auf dem Gerät geprüft werden.
+
+Beide Profile ließen sich mit der signierten MPP auf Samsung Keyboard 5.9.40.75, Build 594075400, anwenden. `Build594075400` und `KeyboardHooks` prüften das Profil mit Honeyboard Manager, Emoji 17 und Kosmic Shimmer sowie das Profil mit Samsung-Leiste und Mikrofon. Beim Manager-Profil erwartet `Build594075400` die Optionen `privacy manager preload emoji row`. Die Android-Berechtigungen entsprechen jeweils dev.26. Die 46 nativen Bibliotheken stimmen bytegenau mit dem Original überein. Im Paket änderten sich das Manifest und von 83 Erweiterungen nur `samsungkeyboard.mpe`.
+
+**Gerätetest auf Xiaomi mit HyperOS**
+
+1. Mit `Paste clipboard images` neu patchen und als Update mit demselben App-Signierschlüssel installieren. Bei vorhandener, aktiver Freigabe nichts neu einstellen.
+2. Außerhalb des geschützten Bilderdialogs einen neutralen Screenshot erstellen. In ChatGPT und WhatsApp Vorschau und Samsung-Verlauf prüfen. Die Tastaturleiste behält ihre Höhe. Die Vorschau gehört nur auf den mittigen Zwischenablageknopf.
+3. In Samsungs Tastatureinstellungen „Screenshot in Zwischenablage“ ausschalten, einen Test-Screenshot aufnehmen und wieder einschalten. Die Aufnahme aus der Pause darf weder in der Vorschau noch als neuer Verlaufseintrag auftauchen. Danach eine neue Aufnahme prüfen.
+4. Bei einer entzogenen Ordnerfreigabe muss **Aus** mit `HB-CL-301` erscheinen. Abbrechen der Ordnerwahl darf keine Suche in der Fotobibliothek auslösen. Nach erneuter Freigabe nur neue Aufnahmen prüfen.
+
+Für einen Rückvergleich die Original-APK mit dev.26, denselben Optionen und demselben App-Signierschlüssel patchen. Die Pause in den Samsung-Einstellungen ist in dieser älteren Version kein zuverlässiger Ausschluss für Aufnahmen.
 
 ## Screenshot-Schalter in dev.26
 
@@ -307,11 +324,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797840415
+export SOURCE_DATE_EPOCH=1797841715
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.26.mpp build/check2/patches-2.11.0-dev.26.mpp
+cmp build/portable/patches-2.11.0-dev.27.mpp build/check2/patches-2.11.0-dev.27.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -335,7 +352,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP von dev.26 umfasst 13.906.704 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.26 hat 13.906.848 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP von dev.27 umfasst 13.907.985 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.27 hat 13.908.129 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 926 Objekten und 839 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -370,6 +387,8 @@ df35fb89338a1a5631e9a3a478e3933dcec34df9caa0b685add40a4b3ed44b65  patches-2.11.0
 67af48be21802636f7c2a7a07fbe59e025bde71b9ae2ee9d6776178fda9da7fc  patches-2.11.0-dev.25.mpp (signiert)
 2a407c60b1971dd2c3d89c543e60d600276b057536d33e01ac885d25877c0d09  patches-2.11.0-dev.26.mpp (vor der Signatur)
 74ed76334f370b97022b31308dc400a98d3b10a08632e3347729375dccb25269  patches-2.11.0-dev.26.mpp (signiert)
+89201cea0e3321f86e89976800b93e219049522fc9e47b8db2155a03b0272fbd  patches-2.11.0-dev.27.mpp (vor der Signatur)
+f8d0d110309c5b55a00bb523cb12a3839e43ee0fca29c68698e6f7d6fdeca272  patches-2.11.0-dev.27.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.
