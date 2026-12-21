@@ -988,6 +988,47 @@ public final class ClipUiTest {
         }
     }
 
+    @Test public void olderScreenshotDoesNotHideNewerPublicationOnAppSwitch() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 70;
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(350);
+            waitFor(() -> !scanning(shelf) && grid.entries.size() == 1);
+            // The new capture was pending and absent from the query. No second notification.
+            source.taken += 500;
+            source.row = 71;
+            idle(1100);
+            waitFor(() -> !scanning(shelf) && grid.entries.size() == 2 && shelf.quick() != null);
+            assertEquals(71, shelf.store.prefs.getLong("lastMediaId", 0));
+            assertEquals(shelf.store.uri(shelf.store.latest()).toString(), grid.entries.get(1).getAsString("clip_uri"));
+            idle(5000);
+            assertEquals(2, source.queries);
+        } finally {
+            shelf.close();
+        }
+    }
+
+    @Test public void rapidEditorRestartCannotStarveTheFirstScan() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        source.row = 72;
+        Grid grid = grid(new ClipStore(ime));
+        for (int i = 0; i < 3; i++) {
+            ime.connection = new BaseInputConnection(new View(ime), false);
+            ClipShelf session = new ClipShelf(ime, () -> {});
+            try {
+                idle(100);
+                waitFor(() -> !scanning(session));
+            } finally {
+                session.close();
+            }
+        }
+        assertEquals(1, grid.entries.size());
+    }
+
     public static class MediaShots extends Shots {
         volatile int queries, opens;
         long now = System.currentTimeMillis();

@@ -54,7 +54,9 @@ final class ClipScreens {
             for (Uri images : new Uri[]{children, Media.EXTERNAL_CONTENT_URI}) {
                 try { resolver.registerContentObserver(images, true, observer); } catch (RuntimeException ignored) {}
             }
-            schedule(200);
+            // Some editors restart input before the former 200 ms delay has elapsed.
+            // Post once so a closed or hidden session still gets a chance to cancel.
+            schedule(0);
             return;
         }
         try {
@@ -66,7 +68,7 @@ final class ClipScreens {
             resolver.registerContentObserver(DocumentsContract.buildChildDocumentsUri(tree.getAuthority(),
                     DocumentsContract.getTreeDocumentId(tree)), false, observer);
         } catch (RuntimeException ignored) {}
-        schedule(250);
+        schedule(0);
     }
 
     private void schedule(long delay) {
@@ -135,10 +137,11 @@ final class ClipScreens {
                     }
                     if (refresh || restore) shelf.changed();
                     restore = false;
-                    // A pending MediaStore row can be completely absent from a successful query.
-                    // Retry briefly at entry and on changes, then return to the idle interval.
-                    boolean missing = awaitingPublication && !refresh && shelf.scanStatus == ClipStatus.SCANNED;
-                    next(notified || incomplete || missing);
+                    // A pending MediaStore row can be invisible even if an older screenshot
+                    // was found. Keep the bounded follow-up after the first successful read.
+                    boolean settling = awaitingPublication && shelf.scanStatus == ClipStatus.SCANNED
+                            && (!refresh || tree == null && retries == 0);
+                    next(notified || incomplete || settling);
                     notified = false;
                 });
             }
