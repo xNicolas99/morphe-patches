@@ -16,7 +16,9 @@
 https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.json
 ```
 
-Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App. Bei Vorabversionen kann der Hinweis **Neue Patches** an der App fehlen. Prüfe deshalb die Versionsnummer unter **Patch-Quellen → Nicolas Patches** und patche die Original-APK erneut.
+**„Neue Patches“ für Vorabversionen** · Öffne im Morphe Manager **Quellen**, klappe **Nicolas Patches** auf und wähle einmal **Vorab-Patches → Aktivieren**. Die URL bleibt auf `main`. Morphe liest dann auch die Versionshinweise auf `dev`.
+
+Aktualisiere die Quelle. Morphe kann **Neue Patches** anzeigen, wenn die geladene Version neuer ist als die beim Patchen verwendete und das Änderungsprotokoll die App nennt. Ist die App bereits mit dieser Version gepatcht, entfällt der Hinweis. Für ein Update die Original-APK mit dem bisherigen Profil erneut patchen.
 
 Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c758bb0229a3104b969f8df9e9ebe3a69de71dc/patches-2.11.0-dev.29.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c758bb0229a3104b969f8df9e9ebe3a69de71dc/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
 

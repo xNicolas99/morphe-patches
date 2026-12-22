@@ -1,5 +1,6 @@
 """Regression tests for the generated catalog and the hand-written guide."""
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -9,7 +10,51 @@ from pathlib import Path
 from project_docs import app_index, render, section
 
 
+def check_release_notes(notes, version, app_names):
+    """Keep the current entry readable by Morphe's per-app changelog filter."""
+    sections = re.split(r"^## ", notes, flags=re.M)
+    if len(sections) < 2:
+        raise ValueError("Missing version heading in CHANGELOG.md")
+    title, _, body = sections[1].partition("\n")
+    if not re.fullmatch(re.escape(version) + r" \(\d{4}-\d{2}-\d{2}\)", title):
+        raise ValueError(f"Start CHANGELOG.md with '## {version} (YYYY-MM-DD)'")
+    for line in body.splitlines():
+        if not re.match(r"^[-+*] ", line):
+            continue
+        # A scoped bullet is matched only by its scope, never by its description.
+        scope = re.match(r"^\*\*(.+?):\*\*(.*)", line[2:])
+        if scope:
+            if scope[1].split(" - ")[0] in app_names and scope[2].strip():
+                return
+        elif any(len(name) >= 3 and re.search(
+                r"(?<!\w)(?<!\w\.)" + re.escape(name) + r"(?!\w)(?!\.\w)", line, re.I)
+                for name in app_names):
+            return
+    raise ValueError(f"Name an affected app from patches-list.json in a bullet for {version}")
+
+
 class ProjectDocsTest(unittest.TestCase):
+    def test_published_version_has_app_notes(self):
+        root = Path(__file__).resolve().parents[2]
+        source = json.loads((root / "patches-bundle.json").read_text(encoding="utf-8"))
+        catalog = json.loads((root / "patches-list.json").read_text(encoding="utf-8"))
+        self.assertEqual(source["version"], catalog["version"])
+        apps = {app["name"] for patch in catalog["patches"]
+                for app in patch["compatiblePackages"] or [] if app.get("name")}
+        check_release_notes((root / "CHANGELOG.md").read_text(encoding="utf-8"), source["version"], apps)
+
+    def test_app_notes_do_not_leak_between_versions(self):
+        heading = "## 1.0-dev.2 (2026-12-22)\n\n"
+        previous = "\n\n## 1.0-dev.1 (2026-12-21)\n\n- Samsung Keyboard updated."
+        apps = {"Samsung Keyboard", "YouTube"}
+        check_release_notes(heading + "- Samsung Keyboard updated.", "1.0-dev.2", apps)
+        check_release_notes(heading + "- **YouTube:** Updated.", "1.0-dev.2", apps)
+        for invalid in (heading + "- Fixed a bug.", heading + "- com.youtube.app updated.",
+                        heading + "- **Other:** YouTube changed.", heading + "YouTube changed.",
+                        "## 1.0-dev.2 (22. Dezember 2026)\n- YouTube updated.", previous):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                check_release_notes(invalid + previous, "1.0-dev.2", apps)
+
     def generate(self, text, patches=(), check=False):
         script = Path(__file__).with_name("generate_patches_readme.py")
         with tempfile.TemporaryDirectory() as directory:

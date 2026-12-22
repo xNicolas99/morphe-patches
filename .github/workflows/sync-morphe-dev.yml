@@ -1,0 +1,28 @@
+name: Sync Morphe dev channel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    if: github.repository == 'xNicolas99/morphe-patches' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: morphe-dev-channel
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check release notes for the current bundle
+        run: python3 -B .github/scripts/test_project_docs.py
+      - name: Publish the same commit to dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/sync_morphe_dev.sh

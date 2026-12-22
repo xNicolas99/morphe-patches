@@ -7,7 +7,7 @@ Gilt für dieses Repository. Die Sammlung erweitert Android-Apps über Morphe. D
 <!-- PROJECT_STATE_START -->
 - `2.11.0-dev.29` · 281 Patches für 89 Android-Pakete und 83 Erweiterungsmodule.
 - CI mit Java 21, Gradle 9.9.4 und Morphe Patcher 2.0.0.
-- Workflows in `.github/workflows/` · open_pull_request.yml, release.yml
+- Workflows in `.github/workflows/` · open_pull_request.yml, release.yml, sync-morphe-dev.yml
 - Testbereiche in `tools/tests/` · clamp, clipboard, completion, emoji, galaxytransfer, kosmic, languages, manager, png, preload, samsung, sboard, voice, weather
 <!-- PROJECT_STATE_END -->
 
@@ -18,13 +18,19 @@ Gilt für dieses Repository. Die Sammlung erweitert Android-Apps über Morphe. D
 - **Build und Tests** stehen in `tools/` und [TESTING.md](TESTING.md). Den passenden Testbereich wählen und einen Test für den tatsächlich beobachteten Fehler ergänzen.
 - **Morphe-Quelle** wird aus `patches-bundle.json` geladen. `patches-list.json` kommt aus dem Build. Hinweise zur Signatur stehen in [tools/signing](tools/signing/README.md).
 
+## Morphe-Vorabversionen
+
+- Die bestehende Remote-URL bleibt auf `main/patches-bundle.json`. In `CHANGELOG.md` die aktuelle Version zuerst im Format `## 2.11.0-dev.29 (2026-12-22)` eintragen. Für jede betroffene App einen eigenen Listenpunkt mit ihrem vollständigen Namen aus `patches-list.json` schreiben. Nur tatsächlich geänderte Apps nennen. `python3 -B .github/scripts/test_project_docs.py` prüft die Überschrift und mindestens eine App.
+- Nach einem Push auf `main` prüft `sync-morphe-dev.yml` die Angaben und setzt `dev` auf denselben Commit. Der Job läuft unabhängig vom Android-Build. `dev` ist ein Spiegel für Morphe. Änderungen über Arbeitsbranches nach `main` bringen. Der Workflow übernimmt weder Signierung noch das Aktualisieren der älteren Quelle `honeyboard-preview`.
+- Nach der Veröffentlichung die Commit-IDs und die ausgelieferten Dateien `patches-bundle.json` und `CHANGELOG.md` auf `main` und `dev` vergleichen. Bei Bedarf **Sync Morphe dev channel** auf `main` erneut starten. Bei abweichenden eigenen Commits auf `dev` die Unterschiede zuerst prüfen. Kein Force-Push.
+
 ## Ablauf pro Änderung
 
 1. `git status -sb` prüfen, fremde Änderungen bewahren und auf einem eigenen Branch arbeiten. Vorher den betroffenen Test als Vergleich ausführen. Kleine, getrennte Commits erstellen.
 2. Beim Ersetzen einer Funktion auch Aufrufe, alte Beschriftungen in allen Sprachen, Optionen, Ressourcen, Listener, gespeicherte Einstellungen und Hinweise durchsuchen. Vorhandene Nutzerdaten und explizite Abschaltungen erhalten. Bei einem Fehler den Rückweg zur vorherigen Version dokumentieren.
 3. Bei Oberflächenänderungen leeren und befüllten Zustand, App-Wechsel, wiederholtes Öffnen und Schließen sowie verspätete Ergebnisse prüfen. Ansichten, Ränder, Höhe und Listener müssen anschließend dem Ausgangszustand entsprechen. Für Samsung Keyboard die folgenden Prüfungen einbeziehen.
 4. Das gebaute MPP und den ausgewählten Patchsatz prüfen. Tests mit simulierten Ansichten, Tests der gepatchten APK und echte Gerätetests im Ergebnis klar unterscheiden. Fehlende Testvoraussetzungen nennen. Keine privaten APKs, Bilder, Sprachpakete, Eingaben oder Schlüssel ins Repository übernehmen.
-5. Vor Abschluss `git diff --check` und die folgenden Prüfungen ausführen. Keine Tests abschwächen. Push, Merge und Veröffentlichung nur im beauftragten Umfang durchführen. Bei einer Freigabe [Signatur](tools/signing/README.md), Prüfsumme, Versionsnummer und beide veröffentlichten Quellen kontrollieren.
+5. Vor Abschluss `git diff --check` und die folgenden Prüfungen ausführen. Keine Tests abschwächen. Push, Merge und Veröffentlichung nur im beauftragten Umfang durchführen. Bei einer Freigabe [Signatur](tools/signing/README.md), Prüfsumme, Versionsnummer und die Quellen auf `main`, `dev` und `honeyboard-preview` kontrollieren.
 
 ## Samsung Keyboard prüfen
 
