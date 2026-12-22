@@ -2495,4 +2495,37 @@ public final class ClipUiTest {
             assertFalse(store.prefs.getStringSet("docSeen", java.util.Collections.emptySet()).toString().contains("shot"));
         } finally { shelf.close(); }
     }
+
+    @Test public void auditPreviousUriAfterSecondShot() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots source = prepareShots(ime);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        Grid grid = grid(shelf.store);
+        try {
+            drainClipboardWorker();
+            ClipScreens screens = org.robolectric.util.ReflectionHelpers.getField(shelf, "screens");
+            source.row = 31;
+            assertTrue(screens.newest());
+            Uri first = Uri.parse(grid.entries.get(0).getAsString("clip_uri"));
+            assertNotNull(shelf.store.find(first));
+            source.row = 32;
+            source.taken+=500;
+            assertTrue(screens.newest());
+            Uri second = Uri.parse(grid.entries.get(1).getAsString("clip_uri"));
+            assertNotNull(shelf.store.find(second));
+            assertNotNull("delayed first read", shelf.store.find(first));
+            assertEquals(second, shelf.store.uri(shelf.store.latest()));
+            assertTrue(shelf.store.list().isEmpty());
+            source.row = 33;
+            source.taken += 500;
+            assertTrue(screens.newest());
+            assertNull(shelf.store.find(first));
+            assertNotNull(shelf.store.find(second));
+            shelf.store.prefs.edit().putLong("previousUntil", System.currentTimeMillis() - 1).apply();
+            assertNull(shelf.store.find(second));
+            assertNotNull(shelf.store.latest());
+            shelf.store.disableScreenshots();
+            assertNull(shelf.store.latest());
+        } finally { shelf.close(); }
+    }
 }

@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
 final class ClipStore {
     static final class Full extends IOException {}
     static final String SAMSUNG_SHOTS = "SETTINGS_SAVE_SCREENSHOTS_TO_CLIPBOARD";
+    private static final long HANDOFF_MS = 15000;
     private static final long FILE_LIMIT = 12L << 20;
     private static final long TOTAL_LIMIT = 48L << 20;
     private static final Pattern NAME = Pattern.compile("s?[0-9]{13}-[a-f0-9-]{36}\\.(png|jpeg|webp|gif|heif|heic|avif|bmp)");
@@ -63,6 +64,7 @@ final class ClipStore {
     void setNativeHistory(boolean enabled) {
         SharedPreferences.Editor edit = prefs.edit().putBoolean("nativeHistory", enabled).remove("pendingGridShot");
         if (enabled) edit.putLong("nativeSince", System.currentTimeMillis());
+        else edit.remove("previousShot").remove("previousUntil");
         edit.apply();
     }
 
@@ -119,6 +121,7 @@ final class ClipStore {
 
     private SharedPreferences.Editor clearRecentShot() {
         return prefs.edit().remove("latest").remove("lastShot").remove("shotSourceTime").remove("pendingGridShot")
+                .remove("previousShot").remove("previousUntil")
                 .remove("lastMediaId").remove("lastMediaTime").remove("docTime").remove("docSeen");
     }
 
@@ -250,8 +253,15 @@ final class ClipStore {
 
     private boolean live(File file) {
         if (file.getName().startsWith("s")) {
-            return shotSince() > 0 && file.getName().equals(prefs.getString("latest", ""))
-                    && System.currentTimeMillis() - prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
+            long since = shotSince();
+            if (since <= 0) return false;
+            long now = System.currentTimeMillis();
+            if (file.getName().equals(prefs.getString("latest", "")))
+                return now - prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
+            long left = prefs.getLong("previousUntil", 0) - now;
+            return left > 0 && left <= HANDOFF_MS && nativeHistory()
+                    && file.getName().equals(prefs.getString("previousShot", ""))
+                    && Long.parseLong(file.getName().substring(1, 14)) >= since;
         }
         long time = Long.parseLong(file.getName().substring(0, 13));
         long since = since();
@@ -262,6 +272,9 @@ final class ClipStore {
         String name = uri.getLastPathSegment();
         if (name == null || !NAME.matcher(name).matches()) return null;
         File file = new File(directory(), name);
+        // The extra read window is exclusively for Honeyboard's own async provider.
+        if (name.startsWith("s") && !name.equals(prefs.getString("latest", ""))
+                && android.os.Binder.getCallingUid() != android.os.Process.myUid()) return null;
         return uri.equals(uri(file)) && file.isFile() && live(file) ? file : null;
     }
 
@@ -310,6 +323,25 @@ final class ClipStore {
         return true;
     }
 
+    private long temporaryBytes(String key) {
+        String name = prefs.getString(key, "");
+        return name.startsWith("s") && NAME.matcher(name).matches() ? new File(directory(), name).length() : 0;
+    }
+
+    private void retainHandoff(SharedPreferences.Editor edit, List<File> files, long bytes) {
+        edit.remove("previousShot").remove("previousUntil");
+        long old = prefs.getLong("lastShot", 0);
+        if (old <= 0 || !nativeHistory() || old != prefs.getLong("gridShot", 0)) return;
+        File previous = latest();
+        if (previous == null || !previous.getName().startsWith("s")) return;
+        for (File entry : files) bytes += entry.length();
+        if (bytes + previous.length() > TOTAL_LIMIT) return;
+        long until = Math.min(System.currentTimeMillis() + HANDOFF_MS, old + ClipScreens.RECENT);
+        edit.putString("previousShot", previous.getName()).putLong("previousUntil", until);
+        // No service/view references. Access checks enforce expiry even if cleanup runs late.
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> run(this::list), HANDOFF_MS);
+    }
+
     boolean save(Uri source, String type, long time, BooleanSupplier valid) throws IOException {
         return save(source, type, time, time, valid, false, null);
     }
@@ -351,19 +383,23 @@ final class ClipStore {
             if (verified == null) throw new IOException();
             if (!valid.getAsBoolean() || (shot ? shotSince() : since()) != consent
                     || !preview && (since() == 0 || sourceTime < since())) return false;
-            if (!preview && !trim(files, 1, stage.length())) {
+            long reserved = shot ? 0 : temporaryBytes("latest") + temporaryBytes("previousShot");
+            if (!preview && !trim(files, 1, stage.length() + reserved)) {
                 // A full set of pins blocks archival, but the normal short-lived shot can
                 // still feed the Samsung grid without evicting pins or exceeding the byte cap.
                 if (!shot) throw new Full();
+                preview = true;
+                file = new File(root, "s" + file.getName());
+            }
+            if (preview) {
                 long bytes = stage.length();
                 for (File entry : files) bytes += entry.length();
                 if (bytes > TOTAL_LIMIT) throw new Full();
-                preview = true;
-                file = new File(root, "s" + file.getName());
             }
             if (!stage.renameTo(file)) throw new IOException();
             SharedPreferences.Editor edit = prefs.edit().putLong(key, time);
             if (shot) {
+                retainHandoff(edit, files, file.length());
                 edit.putString("latest", file.getName());
                 // Remember only new, opted-in handoffs. Never backfill an old or deleted grid entry.
                 edit.putLong("shotSourceTime", sourceTime);
@@ -371,7 +407,7 @@ final class ClipStore {
                 else edit.remove("pendingGridShot");
             }
             edit.apply();
-            if (preview) list();
+            if (shot) list();
             if (onSaved != null) onSaved.accept(file, verified);
             return true;
         } finally {
