@@ -42,6 +42,7 @@ final class ClipShelf {
     private Panel panel;
     private ClipInline inline;
     private ClipScreens screens;
+    private boolean restartScreens;
     private final Runnable refresh;
     private final Runnable sync = this::syncFolder;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener grant =
@@ -65,7 +66,8 @@ final class ClipShelf {
         store.prefs.registerOnSharedPreferenceChangeListener(grant);
         for (android.content.SharedPreferences prefs : store.settings)
             prefs.registerOnSharedPreferenceChangeListener(grant);
-        if (valid()) startScreens();
+        restartScreens = !valid();
+        if (!restartScreens) startScreens();
         ClipStore.run(() -> {
             store.list();
             if (store.shotSince() > 0) changed();
@@ -91,6 +93,14 @@ final class ClipShelf {
             screens = new ClipScreens(this, Uri.parse(folder));
     }
 
+    void resumeScreens() {
+        if (restartScreens) {
+            restartScreens = false;
+            main.removeCallbacks(sync);
+            main.post(sync);
+        } else if (screens != null) screens.resume();
+    }
+
     private void syncFolder() {
         if (closed) return;
         main.removeCallbacks(sync);
@@ -99,7 +109,8 @@ final class ClipShelf {
         recent = null;
         scanStatus = null;
         main.removeCallbacks(expire);
-        if (valid()) {
+        restartScreens = !valid();
+        if (!restartScreens) {
             startScreens();
             refresh.run();
             update();

@@ -84,6 +84,11 @@ final class ClipScreens {
         schedule(0);
     }
 
+    void resume() {
+        // The short hidden-view retries may already have run out during a system overlay.
+        if (restore && !running && scheduledAt == 0) requestScan(0);
+    }
+
     void clipboardOpened() {
         requestScan(0);
     }

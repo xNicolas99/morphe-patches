@@ -2331,4 +2331,41 @@ public final class ClipUiTest {
             waitFor(() -> grid.entries.size() == 1);
         } finally { ClipboardImages.stop(ime); }
     }
+
+    @Test public void auditResumeSameEditor() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.window = new android.app.Dialog(host);
+        ime.apk = resources(host);
+        ime.window.show();
+        PublishingShots media = prepareShots(ime);
+        Grid grid = grid(new ClipStore(ime));
+        try {
+            ClipboardImages.watch(ime, ClipboardImages::update);
+            ClipboardImages.update(ime);
+            ClipShelf session = activeShelf();
+            idle(350);
+            waitFor(() -> !scanning(session));
+            ClipScreens screens = org.robolectric.util.ReflectionHelpers.getField(session, "screens");
+            android.database.ContentObserver observer = org.robolectric.util.ReflectionHelpers.getField(screens, "observer");
+            int before = media.queries;
+            ime.shown = false;
+            media.row = 88;
+            observer.onChange(false);
+            idle(3100);
+            assertEquals(before, media.queries);
+            ime.shown = true;
+            ClipboardImages.resumeIfNeeded(ime);
+            ClipboardImages.update(ime);
+            idle(100);
+            drainClipboardWorker();
+            idle(100);
+            assertSame(session, activeShelf());
+            int onReturn = grid.entries.size();
+            session.clipboardOpened();
+            idle(32);
+            waitFor(() -> grid.entries.size() == 1);
+            assertEquals("Visible session should catch up before opening history", 1, onReturn);
+        } finally { ClipboardImages.stop(ime); ime.window.dismiss(); host.finish(); }
+    }
 }

@@ -68,7 +68,10 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         if (session == null || session.owner.get() != service || session.resumePosted) return;
         try {
             if (session.shelf != null) {
-                if (session.checked && session.shelf.valid()) return;
+                if (session.checked && session.shelf.valid()) {
+                    session.shelf.resumeScreens();
+                    return;
+                }
             } else if (!service.isInputViewShown() || service.getCurrentInputConnection() == null
                     || !allowed(service.getCurrentInputEditorInfo())) return;
             session.resumePosted = true;
@@ -195,6 +198,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                 session.retryStart();
                 return;
             }
+            if (session.shelf != null) session.shelf.resumeScreens();
             create(service, true);
             if (session != active || session.shelf == null || !session.shelf.valid()) return;
             Image image = session.current;
