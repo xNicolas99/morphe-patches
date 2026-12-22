@@ -33,6 +33,7 @@ public class HoneyboardManager extends Activity {
     private PackStore.Snapshot requestedBackup;
     private PackStore.Change pending;
     private boolean ready;
+    private boolean recovery;
     private boolean restart;
 
     // Overridden only in the separate, permissionless migration app.
@@ -72,7 +73,16 @@ public class HoneyboardManager extends Activity {
             pending = source;
             active = source.incoming;
         } else {
-            active = next.current();
+            try {
+                active = next.current();
+            } catch (IOException unreadable) {
+                store = next;
+                active = null;
+                ready = false;
+                recovery = true;
+                show("");
+                return;
+            }
             if (active == null) {
                 try (ZipFile zip = new ZipFile(apk)) {
                     if (PackStore.embedded(zip)) {
@@ -83,6 +93,7 @@ public class HoneyboardManager extends Activity {
             }
         }
         store = next;
+        recovery = false;
         ready = true;
         show("");
     }
@@ -167,6 +178,10 @@ public class HoneyboardManager extends Activity {
                 text("Nur die eingebetteten Sprachmodelle und die Emoji-Schrift deiner gepatchten Tastatur werden gelesen. Chats und gelernte Wörter bleiben außen vor.", 16, TEXT);
                 if (filled) button("Sicherung speichern", true, this::save);
                 button("Gepatchte APK auswählen", !filled, this::choose);
+            } else if (recovery) {
+                text("Die gespeicherte Paketauswahl lässt sich nicht lesen. Du kannst sie erneut prüfen oder aus deiner Sicherung vollständig ersetzen.", 16, TEXT);
+                button("Sicherung wiederherstellen", true, this::choose);
+                button("Erneut prüfen", false, () -> work("Pakete werden geprüft …", () -> load(findKeyboard())));
             } else if (ready) {
                 text("Eigene Sicherung, Galaxy-Export oder bisherige gepatchte APK auswählen. Weitere Sprachen lassen sich später ergänzen.", 16, TEXT);
                 button("Pakete importieren", true, this::choose);
@@ -202,6 +217,8 @@ public class HoneyboardManager extends Activity {
 
     private void refresh() throws IOException {
         active = store.current();
+        recovery = false;
+        ready = true;
         restart = true;
         show("");
     }
@@ -263,6 +280,7 @@ public class HoneyboardManager extends Activity {
     }
 
     private void preview(File input) throws IOException {
+        boolean replace = recovery;
         pending = store.prepare(input);
         Set<String> old = active == null ? Collections.emptySet() : active.sizes().keySet();
         StringBuilder message = new StringBuilder();
@@ -271,15 +289,19 @@ public class HoneyboardManager extends Activity {
             if (old.contains(e.getKey())) message.append("  (ersetzen)");
             message.append('\n');
         }
-        message.append("\nDie übrigen Pakete bleiben erhalten.");
+        message.append(replace ? "\nDie bisherige Auswahl wird vollständig ersetzt. Alle übrigen Pakete werden aus dem Manager entfernt." :
+                "\nDie übrigen Pakete bleiben erhalten.");
         runOnUiThread(() -> {
             if (isDestroyed() || isFinishing()) return;
             Runnable cancel = () -> work("Vorschau wird geschlossen …", () -> { discard(); show(""); });
-            new AlertDialog.Builder(this).setTitle("Pakete übernehmen?").setMessage(message)
+            new AlertDialog.Builder(this).setTitle(replace ? "Gesamte Auswahl ersetzen?" : "Pakete übernehmen?").setMessage(message)
                     .setNegativeButton("Abbrechen", (d, n) -> cancel.run())
                     .setOnCancelListener(d -> cancel.run())
-                    .setPositiveButton("Importieren", (d, n) -> work("Pakete werden gespeichert …", () -> {
-                        try { pending.apply(); } finally { discard(); }
+                    .setPositiveButton(replace ? "Auswahl ersetzen" : "Importieren", (d, n) -> work("Pakete werden gespeichert …", () -> {
+                        try {
+                            if (replace) pending.restoreDamaged();
+                            else pending.apply();
+                        } finally { discard(); }
                         refresh();
                     })).show();
         });

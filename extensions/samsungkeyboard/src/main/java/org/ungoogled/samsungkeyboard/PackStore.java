@@ -214,10 +214,28 @@ public final class PackStore {
             work = Files.createTempDirectory(dir.toPath(), "import-").toFile();
         }
         public void apply() throws IOException {
+            commit(false);
+        }
+        // Only after the manager has confirmed a *replacement* of an unreadable library.
+        void restoreDamaged() throws IOException {
+            commit(true);
+        }
+        private Snapshot base(boolean restore) throws IOException {
+            Snapshot existing;
+            try {
+                existing = current();
+            } catch (IOException damaged) {
+                if (!restore) throw damaged;
+                return new Snapshot();
+            }
+            // A different activity may already have repaired the selection during preview.
+            require(!restore);
+            return existing == null ? new Snapshot() : existing;
+        }
+        private void commit(boolean restore) throws IOException {
             synchronized (PackStore.this) {
                 require(!incoming.isEmpty() && work.isDirectory());
-                Snapshot combined = current();
-                if (combined == null) combined = new Snapshot();
+                Snapshot combined = base(restore);
                 final Set<String> updates = incoming.sizes().keySet();
                 combined.parts.keySet().removeIf(path -> updates.contains(key(path)));
                 combined.parts.putAll(incoming.parts);

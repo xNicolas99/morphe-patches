@@ -1,10 +1,13 @@
 package org.ungoogled.samsungkeyboard;
 
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.*;
+import java.nio.file.Files;
 import java.util.Set;
 import java.util.concurrent.*;
 import java.util.zip.*;
@@ -12,6 +15,7 @@ import org.junit.*;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -83,6 +87,88 @@ public class ManagerUITest {
             settle();
             return output;
         }
+    }
+
+    public static class Manager extends Backup {
+        @Override protected boolean backupOnly() { return false; }
+
+        void selectRecovery(byte[] input) throws Exception {
+            Shadows.shadowOf(getContentResolver()).registerInputStream(SOURCE, new ByteArrayInputStream(input));
+            item("Sicherung wiederherstellen").performClick();
+            onActivityResult(request, RESULT_OK, new Intent().setData(SOURCE));
+            settle();
+        }
+
+        void confirm(int button) throws Exception {
+            AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            assertTrue(dialog.isShowing());
+            assertEquals("Auswahl ersetzen", dialog.getButton(DialogInterface.BUTTON_POSITIVE).getText().toString());
+            dialog.getButton(button).performClick();
+            ShadowLooper.idleMainLooper();
+            settle();
+        }
+    }
+
+    @Test public void auditDamagedLibrary() throws Exception {
+        File root = RuntimeEnvironment.getApplication().getCacheDir();
+        PackStore store = new PackStore(root, Set.of("de","fr"));
+        File backup = new File(root, "first.zip");
+        Files.write(backup.toPath(), model("de"));
+        try (PackStore.Change tx = store.prepare(backup)) { tx.apply(); }
+        File library = new File(root, "hb-library-v1");
+        var marker = new File(library, "current").toPath();
+        byte[] before = Files.readAllBytes(marker);
+        File broken = library.listFiles(f -> f.getName().matches("[a-f0-9]{64}"))[0];
+        Files.write(broken.toPath(), new byte[0]);
+        try (PackStore.Change tx = store.prepare(backup)) {
+            assertThrows(IOException.class, tx::apply);
+        }
+        var controller = Robolectric.buildActivity(Manager.class).setup();
+        Manager a = controller.get();
+        a.settle();
+        a.selectRecovery(new byte[]{1, 2, 3});
+        a.item("Prüfung fehlgeschlagen");
+        a.selectRecovery(model("fr"));
+        a.confirm(DialogInterface.BUTTON_NEGATIVE);
+        assertArrayEquals(before, Files.readAllBytes(marker));
+        assertEquals(0, Files.size(broken.toPath()));
+
+        a.selectRecovery(model("fr"));
+        a.confirm(DialogInterface.BUTTON_POSITIVE);
+        a.item("Pakete importieren");
+        Manager fresh = controller.recreate().get();
+        fresh.settle();
+        fresh.item("Französisch");
+        assertEquals(Set.of("fr"), store.current().sizes().keySet());
+        try (PackStore.Change tx = store.prepare(backup)) {
+            assertThrows(IOException.class, tx::restoreDamaged);
+            tx.apply();
+        }
+        assertEquals(Set.of("de","fr"), store.current().sizes().keySet());
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void failedRecoveryWriteKeepsPreviousIndexAndParts() throws Exception {
+        File root = RuntimeEnvironment.getApplication().getCacheDir();
+        PackStore store = new PackStore(root, Set.of("de","fr"));
+        File backup = new File(root, "first.zip");
+        Files.write(backup.toPath(), model("de"));
+        try (PackStore.Change tx = store.prepare(backup)) { tx.apply(); }
+        File library = new File(root, "hb-library-v1");
+        var marker = new File(library, "current").toPath();
+        byte[] damaged = {1, 2, 3};
+        Files.write(marker, damaged);
+        // Deny the second part its destination, after the first part was staged.
+        var target = library.listFiles(f -> f.length() == 5000)[0].toPath();
+        var previous = library.listFiles(f -> f.getName().matches("[a-f0-9]{64}") && f.length() < 5000)[0].toPath();
+        byte[] original = Files.readAllBytes(previous);
+        Files.delete(target);
+        Files.createDirectory(target);
+        try (PackStore.Change tx = store.prepare(backup)) {
+            assertThrows(IOException.class, tx::restoreDamaged);
+        }
+        assertArrayEquals(damaged, Files.readAllBytes(marker));
+        assertArrayEquals(original, Files.readAllBytes(previous));
     }
 
     @Test public void recreatedPickerCannotSaveAutoSelectedModel() throws Exception {
