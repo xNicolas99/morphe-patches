@@ -7,7 +7,7 @@ import app.morphe.patcher.patch.filePathOption
 import app.morphe.patcher.patch.resourcePatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
+import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD_594075400
 import org.ungoogled.patches.samsungkeyboard.sboard.argumentRegisters
 import org.ungoogled.patches.samsungkeyboard.sboard.call
 import org.ungoogled.patches.samsungkeyboard.sboard.calls
@@ -96,7 +96,7 @@ val germanPreloadPatch = resourcePatch(
     description = "Choose the original 134890556-byte APK, build 594075400. Imports Galaxy SwiftKey packs with numbered parts and configuration-based filename checks. No models included. Experimental.",
     default = false,
 ) {
-    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD_594075400)
     dependsOn(germanPreloadHook)
     val source = filePathOption(
         key = "germanModel",

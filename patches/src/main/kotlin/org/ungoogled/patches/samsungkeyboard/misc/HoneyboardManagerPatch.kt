@@ -3,7 +3,7 @@ package org.ungoogled.patches.samsungkeyboard.misc
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.resourcePatch
 import org.ungoogled.honeyboardexport.LanguagePackPolicy
-import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
+import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD_594075400
 
 @Suppress("unused")
 val honeyboardManagerPatch = resourcePatch(
@@ -11,7 +11,7 @@ val honeyboardManagerPatch = resourcePatch(
     description = "Manage your own language packs and Galaxy emoji font after installation. Keep them across in-place updates and back them up together. Build 594075400 only.",
     default = false,
 ) {
-    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD_594075400)
     dependsOn(germanPreloadHook, galaxyEmojiViews)
     execute {
         val catalog = try {

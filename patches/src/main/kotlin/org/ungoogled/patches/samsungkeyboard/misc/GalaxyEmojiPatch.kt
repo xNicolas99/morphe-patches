@@ -9,7 +9,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import org.ungoogled.honeyboardexport.EmojiFontFile
-import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
+import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD_594075400
 import org.ungoogled.patches.samsungkeyboard.sboard.argumentRegisters
 import org.ungoogled.patches.samsungkeyboard.sboard.call
 import org.ungoogled.patches.samsungkeyboard.sboard.calls
@@ -81,7 +81,7 @@ val galaxyEmojiStylePatch = resourcePatch(
     description = "Use your own Galaxy emoji font for the keyboard grid and previews on build 594075400. Other apps render sent emoji independently.",
     default = false,
 ) {
-    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD_594075400)
     dependsOn(galaxyEmojiViews)
     val source = filePathOption(
         key = "galaxyEmoji",

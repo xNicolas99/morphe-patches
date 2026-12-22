@@ -30,8 +30,18 @@ for patch in catalog["patches"]:
 keyboard = apps["com.samsung.android.honeyboard"]
 canonical = keyboard["Enable non-One UI ROM support"]["compatiblePackages"]
 assert len(canonical) == 1 and canonical[0]["apkFileType"] == "APK"
-assert [t.get("minSdk") for t in canonical[0]["targets"] if t["version"] == "5.9.40.75"] == [33]
-assert all(p["compatiblePackages"] == canonical for p in keyboard.values())
+targets = canonical[0]["targets"]
+assert [t["version"] for t in targets] == [
+    "5.9.40.75", "5.9.40.48", "5.9.40.12", "5.9.40.11",
+    "5.9.40.6", "5.9.30.97", "5.9.30.95", "5.9.30.90",
+]
+assert targets[0]["minSdk"] == 33 and all(t["versionCodes"] is None for t in targets)
+build_specific = {"Galaxy emoji style", "Import Samsung language packs", "Honeyboard Manager", "Kosmic Shimmer"}
+assert build_specific <= keyboard.keys()
+codes = {abi: 594075400 for abi in ("ARM64_V8A", "ARMEABI_V7A", "X86_64", "X86")}
+locked = [dict(canonical[0], targets=[dict(targets[0], versionCodes=codes)])]
+for title, patch in keyboard.items():
+    assert patch["compatiblePackages"] == (locked if title in build_specific else canonical), title
 for patch, key in (("Local word completion", "preferSamsungBar"),
                    ("On-device keyboard microphone", "samsungNavigationMic")):
     option, = keyboard[patch]["options"]

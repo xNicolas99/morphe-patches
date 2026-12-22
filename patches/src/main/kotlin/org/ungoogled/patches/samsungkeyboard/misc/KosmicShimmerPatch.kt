@@ -14,7 +14,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import org.ungoogled.honeyboardexport.KosmicPalette
 import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants
-import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD
+import org.ungoogled.patches.samsungkeyboard.SamsungKeyboardConstants.COMPATIBILITY_SAMSUNG_KEYBOARD_594075400
 import org.ungoogled.patches.samsungkeyboard.sboard.KeyboardThemeSelection
 import org.ungoogled.patches.samsungkeyboard.sboard.argumentRegisters
 import org.ungoogled.patches.samsungkeyboard.sboard.call
@@ -156,7 +156,7 @@ val kosmicShimmerPatch = bytecodePatch(
     description = "Ten designs, animated backgrounds, RGB key light, companions and battery comparison in Samsung Keyboard → Theme. Build 594075400 only.",
     default = false,
 ) {
-    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)
+    compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD_594075400)
     extendWith(SAMSUNG_KEYBOARD_EXTENSION)
 
     val design = intOption(

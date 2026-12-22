@@ -1,4 +1,8 @@
 """Regression tests for the generated catalog and the hand-written guide."""
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -6,6 +10,32 @@ from project_docs import app_index, render, section
 
 
 class ProjectDocsTest(unittest.TestCase):
+    def generate(self, text, patches=(), check=False):
+        script = Path(__file__).with_name("generate_patches_readme.py")
+        with tempfile.TemporaryDirectory() as directory:
+            readme = Path(directory) / "README.md"
+            catalog = Path(directory) / "patches-list.json"
+            readme.write_text(text, encoding="utf-8")
+            catalog.write_text(json.dumps({"version": "1.0", "patches": patches}), encoding="utf-8")
+            args = [sys.executable, "-B", script, "owner/repo", "main", catalog, readme]
+            if check:
+                args.append("--check")
+            result = subprocess.run(args, capture_output=True, text=True)
+            return result, readme.read_text(encoding="utf-8")
+
+    def test_mixed_targets_share_one_listing(self):
+        item = {"packageName": "org.example", "name": "Demo"}
+        specific = dict(item, targets=[{"version": "2", "versionCodes": {"ARM64_V8A": 123}}])
+        general = dict(item, targets=[{"version": "2"}, {"version": "1"}])
+        catalog = [{"name": "One", "compatiblePackages": [specific]},
+                   {"name": "Two", "compatiblePackages": [general]}]
+        for order in (catalog, catalog[::-1]):
+            result, text = self.generate("<!-- PATCHES_START -->\n<!-- PATCHES_END -->", order)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(text.count("<summary>"), 1)
+            self.assertIn("2 patches</summary>", text)
+            self.assertIn("**Supported version(s):** 2, 1\n", text)
+
     def test_package_index(self):
         item = {"packageName": "org.example", "name": "A | <demo>", "apkFileType": "APK"}
         catalog = [{"name": "One", "compatiblePackages": [item, item, {"packageName": "z.example"}]},

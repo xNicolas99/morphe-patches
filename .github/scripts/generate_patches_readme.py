@@ -538,8 +538,11 @@ for patch in data["patches"]:
                 "name":    name,
                 "emoji":   pkg_emoji(pkg),
                 "patches": {},
-                "targets": pkg_entry.get("targets", []),
+                "targets": {},
             }
+        # A build-specific patch may appear before the app's general patches.
+        for target in pkg_entry.get("targets") or ():
+            by_pkg[pkg]["targets"].setdefault(target["version"], target)
         # Deduplicate patches that appear across multiple packages
         if patch["name"] not in by_pkg[pkg]["patches"]:
             by_pkg[pkg]["patches"][patch["name"]] = patch
@@ -627,7 +630,7 @@ def build_content(expanded=False):
 
     def app_spoiler(pkg, entry):
         patches = list(entry["patches"].values())
-        return spoiler(pkg_label(pkg, entry), len(patches), entry["targets"], patches_table(patches), expanded,
+        return spoiler(pkg_label(pkg, entry), len(patches), entry["targets"].values(), patches_table(patches), expanded,
                        screenshots_row(pkg))
 
     # One spoiler per app, in the order they appear in the JSON; each phone maker's own apps are grouped in one
