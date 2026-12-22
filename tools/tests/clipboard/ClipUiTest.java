@@ -2368,4 +2368,45 @@ public final class ClipUiTest {
             assertEquals("Visible session should catch up before opening history", 1, onReturn);
         } finally { ClipboardImages.stop(ime); ime.window.dismiss(); host.finish(); }
     }
+
+    public static class AsyncMime extends Shots {
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch resume = new java.util.concurrent.CountDownLatch(1);
+        @Override public String getType(Uri uri) {
+            started.countDown();
+            try { resume.await(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) {throw new AssertionError();}
+            return "image/png";
+        }
+    }
+
+    @Test public void auditTypeFinishesWhileHidden() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.window = new android.app.Dialog(host); ime.apk = resources(host); ime.window.show();
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipStore store = new ClipStore(ime);
+        Grid grid = grid(store);
+        AsyncMime source = Robolectric.setupContentProvider(AsyncMime.class, "synthetic.images");
+        source.png = new File(sample(store).getPath());
+        putCopy(store);
+        try {
+            ClipboardImages.watch(ime, ClipboardImages::update);
+            ClipboardImages.update(ime);
+            assertTrue(source.started.await(2, java.util.concurrent.TimeUnit.SECONDS));
+            assertNotNull(currentProbe());
+            ime.shown = false;
+            source.resume.countDown();
+            waitFor(() -> currentProbe()==null);
+            idle(40);
+            assertTrue(grid.entries.isEmpty());
+            ime.shown = true;
+            ClipboardImages.resumeIfNeeded(ime);
+            ClipboardImages.update(ime);
+            idle(3100);
+            waitFor(() -> currentProbe()==null);
+            drainClipboardWorker();
+            assertEquals("copy lost if MIME returns while hidden", 1, grid.entries.size());
+        } finally {source.resume.countDown(); ClipboardImages.stop(ime);ime.window.dismiss();host.finish();}
+    }
 }

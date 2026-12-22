@@ -273,9 +273,15 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                     retry();
                     return;
                 }
-                if (!service.isInputViewShown() || service.getCurrentInputEditorInfo() != info
+                if (service.getCurrentInputEditorInfo() != info
                         || service.getCurrentInputConnection() != connection
                         || !allowed(info)) return;
+                if (!service.isInputViewShown()) {
+                    // Re-read the current clip when visible. Never queue a hidden capture.
+                    checked = false;
+                    retryStart();
+                    return;
+                }
                 if (image.matches(read(service, inline || shelf.history() ? null : info, type))
                         && accepts(image.description, null, type)) {
                     int ticket = revision;
