@@ -104,7 +104,31 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         this.refresh = refresh;
     }
 
+    private boolean restarting;
+
+    private boolean canRestart(InputMethodService service, EditorInfo next) {
+        try {
+            return owner.get() == service && shelf != null && shelf.canRestart(next);
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    static boolean prepareRestart(InputMethodService service, EditorInfo next) {
+        ClipboardImages session = active;
+        if (session == null || !session.canRestart(service, next)) return false;
+        // Keep only the live shelf and passive tile. Recheck the clip and invalidate old taps.
+        session.restarting = true;
+        session.resetClip();
+        session.startRetries = 0;
+        return true;
+    }
+
     static void watch(InputMethodService service, Consumer<InputMethodService> refresh) {
+        if (active != null && active.restarting && active.canRestart(service, service.getCurrentInputEditorInfo())) {
+            active.restarting = false;
+            return;
+        }
         if (active != null) active.detach();
         try {
             ClipboardImages session = new ClipboardImages(service, refresh);
@@ -130,8 +154,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         } catch (RuntimeException ignored) {}
     }
 
-    @Override public void onPrimaryClipChanged() {
-        if (active != this) return;
+    private void resetClip() {
         revision++;
         retries = 0;
         scheduled = false;
@@ -139,6 +162,11 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         probe = null;
         pending = null;
         current = null;
+    }
+
+    @Override public void onPrimaryClipChanged() {
+        if (active != this) return;
+        resetClip();
         InputMethodService service = owner.get();
         try {
             if (service == null) detach();

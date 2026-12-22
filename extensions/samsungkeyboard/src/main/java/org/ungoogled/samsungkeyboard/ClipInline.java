@@ -67,6 +67,10 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         observer.addOnGlobalLayoutListener(this);
     }
 
+    boolean attachedTo(View decor) {
+        return !closed && root == decor && observer.isAlive() && root.isAttachedToWindow();
+    }
+
     private int dp(int value) {
         return Math.round(value * root.getResources().getDisplayMetrics().density);
     }

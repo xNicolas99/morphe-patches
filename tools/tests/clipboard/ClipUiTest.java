@@ -2403,10 +2403,55 @@ public final class ClipUiTest {
             ime.shown = true;
             ClipboardImages.resumeIfNeeded(ime);
             ClipboardImages.update(ime);
-            idle(3100);
-            waitFor(() -> currentProbe()==null);
+            // Await the worker before advancing past the provider timeout.
+            waitFor(() -> !grid.entries.isEmpty());
             drainClipboardWorker();
             assertEquals("copy lost if MIME returns while hidden", 1, grid.entries.size());
         } finally {source.resume.countDown(); ClipboardImages.stop(ime);ime.window.dismiss();host.finish();}
+    }
+
+    @Test public void auditSameEditorRestart() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.window = new android.app.Dialog(host, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        ime.apk = resources(host);
+        PublishingShots media = prepareShots(ime);
+        media.row = 39;
+        Grid grid = grid(new ClipStore(ime));
+        FrameLayout root = new FrameLayout(host);
+        FrameLayout header = new FrameLayout(host);
+        header.setId(ime.apk.getIdentifier("layout_header", "id", ime.getPackageName()));
+        LinearLayout tools = new LinearLayout(host);
+        tools.setId(ime.apk.getIdentifier("layout_toolbar", "id", ime.getPackageName()));
+        FrameLayout slot = clipboardSlot(tools, ime.apk);
+        View glyph = slot.getChildAt(0);
+        header.addView(tools,-1,-1);root.addView(header,-1, 48);
+        ime.window.setContentView(root);ime.window.show();
+        var blocked = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        try {
+            LocalSuggestions.start(ime);
+            idle(350);
+            waitFor(() -> grid.entries.size()==1);
+            ImageView tile = preview(slot);
+            assertEquals(View.INVISIBLE, glyph.getVisibility());
+            assertTrue(ClipStore.run(() -> {
+                blocked.countDown();
+                try {release.await(5, java.util.concurrent.TimeUnit.SECONDS);} catch(InterruptedException e) {throw new AssertionError();}
+            }));
+            assertTrue(blocked.await(2, java.util.concurrent.TimeUnit.SECONDS));
+            LocalSuggestions.begin(ime, ime.editor, true);
+            LocalSuggestions.start(ime);
+            idle(64);
+            boolean gap = tile.getParent()==null && glyph.isShown() && slot.getChildCount()==1;
+            release.countDown();
+            ImageView after = preview(slot);
+            assertSame(tile, after);
+            assertEquals(1, grid.entries.size());
+            assertFalse("Same-field restart shows glyph instead of cached preview", gap);
+            ime.connection = new BaseInputConnection(new View(ime), false);
+            LocalSuggestions.begin(ime, ime.editor, true);
+            assertNull(tile.getParent());
+        } finally {release.countDown();LocalSuggestions.clear(ime);ime.window.dismiss();host.finish();}
     }
 }

@@ -48,6 +48,7 @@ STUBS = {
         void present(android.net.Uri image, long time) { preview=image; }
         ClipStatus status;
         boolean history() { return false; }
+        boolean canRestart(android.view.inputmethod.EditorInfo next) { return false; }
         void resumeScreens() {}
         boolean sameField() { return true; }
         boolean valid() { return true; }

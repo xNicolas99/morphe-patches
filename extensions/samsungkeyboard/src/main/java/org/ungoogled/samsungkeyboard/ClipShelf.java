@@ -120,6 +120,11 @@ final class ClipShelf {
 
     boolean history() { return store.since() > 0; }
 
+    boolean canRestart(EditorInfo next) {
+        return editor == next && valid() && panel == null && inline != null
+                && inline.attachedTo(service.getWindow().getWindow().getDecorView());
+    }
+
     boolean valid() {
         return sameField() && service.isInputViewShown();
     }

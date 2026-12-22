@@ -56,13 +56,19 @@ public final class LocalSuggestions {
     /** A restart can happen on every correction. Invalidate actions immediately, keep only the row's footprint. */
     public static void begin(InputMethodService service, EditorInfo next, boolean restart) {
         if (owner.get() != service) return;
-        if (!restart || !useWords() || unavailable || next == null ||
-                !CompletionWords.allowed(next.inputType, next.imeOptions) || !service.isInputViewShown()) {
+        boolean keepImages = restart && useImages() && ClipboardImages.prepareRestart(service, next);
+        boolean keepRow = restart && useWords() && !unavailable && next != null
+                && CompletionWords.allowed(next.inputType, next.imeOptions) && service.isInputViewShown();
+        if (!keepRow && !keepImages) {
             clear(service);
             return;
         }
         restarting = true;
-        invalidate(service);
+        invalidate(service, keepImages);
+        if (!keepRow) {
+            hide(service);
+            return;
+        }
         SamsungCandidates bar = row.get();
         if (bar != null && bar.getContext() == service && bar.getParent() != null) {
             try {
@@ -113,15 +119,15 @@ public final class LocalSuggestions {
         if (owner.get() != service) return;
         owner.clear();
         restarting = false;
-        invalidate(service);
+        invalidate(service, false);
         hide(service);
     }
 
-    private static void invalidate(InputMethodService service) {
+    private static void invalidate(InputMethodService service, boolean keepImages) {
         generation++;
         last = null;
         undo = null;
-        if (useImages()) ClipboardImages.stop(service);
+        if (useImages() && !keepImages) ClipboardImages.stop(service);
         if (useMic()) KeyboardMic.stop(service);
     }
 

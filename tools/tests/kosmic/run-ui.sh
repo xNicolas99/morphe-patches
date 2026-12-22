@@ -11,11 +11,12 @@ out=$(realpath -m "${5:-build/kosmic-ui}")
 mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/Kosmic*.java "$tmp/"
-# Reproduce the configuration getter patched by Morphe only in this temporary test copy.
+cp extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{Kosmic*,LocalSuggestions}.java "$tmp/"
+# Reproduce configuration getters patched by Morphe only in this temporary test copy.
+sed -i 's/boolean useImages() { return false; }/boolean useImages() { return true; }/' "$tmp/LocalSuggestions.java"
 sed -i 's/int configuration() { return 0; }/int configuration() { return 0x2a8c; }/' "$tmp/Kosmic.java"
 javac --release 17 -cp "$sdk:$deps/*" -d "$tmp" "$tmp"/*.java \
-  extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,HoneyboardManager,Clip*}.java tools/tests/clipboard/ClipUiTest.java \
+  extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,HoneyboardManager,Clip*,CompletionWords,KeyboardMic,SamsungCandidates,WordWindow,PersonalWords}.java tools/tests/clipboard/ClipUiTest.java \
   patches/src/main/java/org/ungoogled/honeyboardexport/{KosmicPalette,EmojiFontFile,LanguagePackPolicy}.java \
   tools/galaxy-export/{ExportActivity,Factory}.java \
   tools/tests/kosmic/UITest.java tools/tests/manager/ui/ManagerUITest.java

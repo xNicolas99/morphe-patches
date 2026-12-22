@@ -317,6 +317,7 @@ def session_test(work, sdk, auto, images_only=False):
         }""",
         pkg + ".ClipboardImages": """class ClipboardImages {
             static void update(Object s) { throw new AssertionError(); }
+            static boolean prepareRestart(Object s, Object e) { throw new AssertionError(); }
             static void resumeIfNeeded(Object s) { throw new AssertionError(); }
             static boolean allowed(Object info) { throw new AssertionError(); }
             static void watch(Object s,java.util.function.Consumer<android.inputmethodservice.InputMethodService> f) {throw new AssertionError();}
@@ -326,6 +327,7 @@ def session_test(work, sdk, auto, images_only=False):
     })
     if images_only:
         app[pkg + ".ClipboardImages"] = """class ClipboardImages {
+            static boolean prepareRestart(Object s, Object e) { return false; }
             static int updates, stops, resumeChecks;
             static java.util.function.Consumer<android.inputmethodservice.InputMethodService> refresh;
             static void watch(Object service, java.util.function.Consumer<android.inputmethodservice.InputMethodService> callback) {
