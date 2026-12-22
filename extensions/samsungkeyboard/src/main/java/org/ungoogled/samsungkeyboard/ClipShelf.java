@@ -383,7 +383,7 @@ final class ClipShelf {
             String tree = store.prefs.getString("tree", null);
             Uri folder = tree == null ? null : Uri.parse(tree);
             if (folder != null ? store.prefs.getLong("shotSince", 0) <= 0 || !store.hasFolderGrant(folder)
-                    : !store.canReadPhotos()) {
+                    : store.folderOnly() || !store.canReadPhotos()) {
                 requestScreenshots();
                 return;
             }

@@ -150,7 +150,12 @@ final class ClipStore {
             settings[1].edit().putBoolean(SAMSUNG_SHOTS, enabled).apply();
     }
 
+    boolean folderOnly() {
+        return prefs.contains("tree") || prefs.getBoolean("folderOnly", false);
+    }
+
     boolean enableScreenshots(Uri folder) {
+        if (folder == null && folderOnly()) return false;
         if (screenshotSettingLocked() || (folder == null ? !canReadPhotos() : !hasFolderGrant(folder)))
             return false;
         // Keep the old source paused while the two Samsung stores notify their listeners.
@@ -160,13 +165,15 @@ final class ClipStore {
         SharedPreferences.Editor edit = clearRecentShot().remove("shotsOff").remove("samsungPaused")
                 .putLong("resumeAfter", now);
         if (folder == null) edit.remove("tree").remove("shotSince").putLong("mediaSince", now);
-        else edit.remove("mediaSince").putString("tree", folder.toString()).putLong("shotSince", now);
+        else edit.remove("mediaSince").remove("folderOnly").putString("tree", folder.toString()).putLong("shotSince", now);
         edit.apply();
         return shotSince() == now;
     }
 
     void disableScreenshots() {
-        clearRecentShot().putBoolean("shotsOff", true).remove("tree").remove("shotSince")
+        // Release the grant and the path, but never silently widen the selected scope.
+        clearRecentShot().putBoolean("shotsOff", true).putBoolean("folderOnly", folderOnly())
+                .remove("tree").remove("shotSince")
                 .remove("mediaSince").apply();
         if (!screenshotSettingLocked()) setSamsungScreenshots(false);
     }
@@ -186,7 +193,7 @@ final class ClipStore {
 
     // Only the opt-in image patch calls this, and only from a visible, eligible input session.
     void startMedia() {
-        if (prefs.contains("tree") || prefs.contains("mediaSince") || !canReadPhotos() || !screenshotsAllowed()) return;
+        if (folderOnly() || prefs.contains("mediaSince") || !canReadPhotos() || !screenshotsAllowed()) return;
         long now = System.currentTimeMillis();
         long since = now;
         try {

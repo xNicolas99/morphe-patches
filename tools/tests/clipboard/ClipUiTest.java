@@ -2233,4 +2233,44 @@ public final class ClipUiTest {
             ClipboardImages.stop(ime);
         }
     }
+
+    @Test public void auditScopeOnReactivation() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        ClipStore store = new ClipStore(ime);
+        Uri tree = grantFolder(store, System.currentTimeMillis() - 15000);
+        Shots source = Robolectric.setupContentProvider(Shots.class, tree.getAuthority());
+        source.png = new File(sample(store).getPath());
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        View title = new android.widget.TextView(host);
+        host.setContentView(title);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            assertTrue(shelf.open(title));
+            View panel = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+            String toggle = ClipShelf.text("Screenshots automatisch erkennen", "Detect screenshots automatically");
+            idle(160);
+            waitFor(() -> !scanning(shelf));
+            assertTrue(store.shotSince()>0);
+            assertEquals(0,media.queries);
+            assertTrue(find(panel, toggle).performClick());
+            idle(160);
+            assertEquals(0,store.shotSince());
+            assertTrue(store.folderOnly());
+            assertFalse(store.hasFolderGrant(tree));
+            android.content.Intent intent = launchFolderPicker(find(panel, toggle));
+            ClipPicker picker = Robolectric.buildActivity(ClipPicker.class, intent).create().get();
+            picker.onActivityResult(1, android.app.Activity.RESULT_CANCELED, null);
+            idle(350);
+            drainClipboardWorker();
+            ClipStore again = new ClipStore(ime);
+            assertFalse(again.enableScreenshots(null));
+            assertEquals(0, again.shotSince());
+            assertFalse(again.prefs.contains("mediaSince"));
+            assertEquals("Scope widened to MediaStore", 0, media.queries);
+        } finally {
+            shelf.close();
+            host.finish();
+        }
+    }
 }
