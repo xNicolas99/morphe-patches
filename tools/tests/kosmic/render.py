@@ -160,6 +160,9 @@ with TemporaryDirectory() as temp:
         class KosmicScene {
             static KosmicProfile key(View v, KosmicPalette p, boolean down) { return null; }
             static boolean allowPulse(View v) { return true; }
+            static android.graphics.drawable.GradientDrawable pulseHalo(View v) {
+                return new android.graphics.drawable.GradientDrawable();
+            }
             static void forget(View v) {}
         }""")
     (path / "Render.java").write_text(test)

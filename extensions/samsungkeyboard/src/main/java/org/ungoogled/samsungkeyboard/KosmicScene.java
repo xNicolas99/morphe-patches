@@ -114,6 +114,18 @@ final class KosmicScene extends Drawable implements View.OnAttachStateChangeList
         return s == null || (s.active && !s.reduced());
     }
 
+    static GradientDrawable pulseHalo(View key) {
+        KosmicScene scene = ownerOf(key);
+        KosmicMeter sample = scene == null ? null : scene.meter;
+        if (sample == null || !sample.testing()) return new GradientDrawable();
+        return new GradientDrawable() {
+            @Override public void draw(Canvas c) {
+                super.draw(c);
+                if (getAlpha() != 0 && !getBounds().isEmpty()) sample.effectDrawn();
+            }
+        };
+    }
+
     final ViewGroup host;
     private final boolean preview;
     private final PowerManager power;
@@ -304,7 +316,8 @@ final class KosmicScene extends Drawable implements View.OnAttachStateChangeList
         canvas.save();
         canvas.clipRect(b);
         canvas.translate(b.left, b.top);
-        art.draw(canvas,b.width(),b.height(),elapsed/1000f);
+        boolean rendered = art.draw(canvas,b.width(),b.height(),elapsed/1000f);
+        if (rendered && moving && meter != null) meter.backgroundDrawn(elapsed);
         canvas.restore();
     }
     @Override public void setAlpha(int alpha) {}
@@ -379,13 +392,17 @@ final class KosmicScene extends Drawable implements View.OnAttachStateChangeList
                 }
                 float x = to == 0 ? host.getWidth()*.5f : from+(to-from)*f;
                 // Keep the companion at the upper edge, outside the center of the key legends.
-                art.sprite(c,p.buddy-1,Math.max(size/2,Math.min(host.getWidth()-size/2,x)),
+                boolean rendered = art.sprite(c,p.buddy-1,Math.max(size/2,Math.min(host.getWidth()-size/2,x)),
                         size*(.60f-.10f*(float)Math.sin(f*Math.PI)),size);
+                if (rendered && hop != 0 && f < 1 && meter != null) meter.effectDrawn();
             }
             for (int i=0;i<starts.length;i++) {
                 if (starts[i] == 0) continue;
                 float f = (now-starts[i])/(float)(p.duration+220);
-                if (f < 1) art.burst(c,xs[i],ys[i],rs[i],f);
+                if (f < 1) {
+                    art.burst(c,xs[i],ys[i],rs[i],f);
+                    if (rs[i] > 0 && meter != null) meter.effectDrawn();
+                }
             }
         }
         @Override public void setAlpha(int a) {}

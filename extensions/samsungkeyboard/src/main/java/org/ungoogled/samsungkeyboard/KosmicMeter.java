@@ -15,13 +15,14 @@ final class KosmicMeter {
     private static KosmicMeter owner;
     private static final String REQUEST = "compare";
     private final Context app;
-    private final String id;
+    private final String id, pairs;
     private final SharedPreferences prefs;
     private final BatteryManager battery;
     private final boolean hasMotion;
     private final KosmicEnergy stats = new KosmicEnergy();
     private long since, animating, visible, animated, phase;
-    private boolean running, firstStill;
+    private boolean running, firstStill, effectSeen;
+    private long lastFrame;
     private int start, middle, percentage, brightness;
     private double staticTotal, effectsTotal;
     private long firstDuration;
@@ -30,6 +31,8 @@ final class KosmicMeter {
     KosmicMeter(Context context, KosmicProfile profile) {
         app = context.getApplicationContext();
         id = "k1." + profile.pack() + ".";
+        // Old pairs could include a completely idle effects phase. Keep their aggregate separate.
+        pairs = id + "verified.";
         hasMotion = profile.hasMotion();
         battery = app.getSystemService(BatteryManager.class);
         prefs = app.getSharedPreferences("kosmic_usage", Context.MODE_PRIVATE);
@@ -39,11 +42,11 @@ final class KosmicMeter {
     private void load() {
         visible = prefs.getLong(id+"visible", 0);
         animated = prefs.getLong(id+"animated", 0);
-        staticTotal = prefs.getFloat(id+"still", 0);
-        effectsTotal = prefs.getFloat(id+"effects", 0);
-        stats.count = prefs.getInt(id+"n", 0);
-        stats.mean = prefs.getFloat(id+"mean", 0);
-        stats.m2 = prefs.getFloat(id+"m2", 0);
+        staticTotal = prefs.getFloat(pairs+"still", 0);
+        effectsTotal = prefs.getFloat(pairs+"effects", 0);
+        stats.count = prefs.getInt(pairs+"n", 0);
+        stats.mean = prefs.getFloat(pairs+"mean", 0);
+        stats.m2 = prefs.getFloat(pairs+"m2", 0);
         note = prefs.getString(id+"note", "");
     }
 
@@ -132,11 +135,29 @@ final class KosmicMeter {
         if (brightness < 0) { finish("brightness_unavailable"); return; }
         phase = SystemClock.elapsedRealtime();
         middle = 0;
+        effectSeen = false;
+        lastFrame = -1;
         running = true;
     }
 
     boolean control() { return running && ((middle == 0) == firstStill); }
     boolean testing() { return running; }
+
+    // Transient evidence only. A scheduled redraw, static wallpaper or control frame is insufficient.
+    private boolean samplingEffects() {
+        return owner == this && running && !effectSeen && !control()
+                && SystemClock.elapsedRealtime() - phase < KosmicEnergy.WINDOW;
+    }
+
+    void backgroundDrawn(long frame) {
+        if (!samplingEffects()) return;
+        if (lastFrame >= 0 && frame != lastFrame) effectSeen = true;
+        lastFrame = frame;
+    }
+
+    void effectDrawn() {
+        if (samplingEffects()) effectSeen = true;
+    }
 
     long nextCheckDelay() {
         return Math.max(0, Math.min(2000, KosmicEnergy.WINDOW - (SystemClock.elapsedRealtime() - phase)));
@@ -160,15 +181,16 @@ final class KosmicMeter {
         }
         double delta = KosmicEnergy.difference(start, middle, n, percentage, firstDuration, now-phase, firstStill);
         if (!Double.isFinite(delta)) { finish("invalid"); return; }
+        if (!effectSeen) { finish("no_effect"); return; }
         double scale = 3600000d * percentage / start;
         double first = (start - middle)*scale/firstDuration;
         double second = (middle - n)*scale/(now-phase);
         staticTotal += firstStill ? first : second;
         effectsTotal += firstStill ? second : first;
         stats.add(delta);
-        prefs.edit().putInt(id+"n", stats.count).putFloat(id+"still", (float)staticTotal)
-                .putFloat(id+"effects", (float)effectsTotal).putFloat(id+"mean", (float) stats.mean)
-                .putFloat(id+"m2", (float) stats.m2).apply();
+        prefs.edit().putInt(pairs+"n", stats.count).putFloat(pairs+"still", (float)staticTotal)
+                .putFloat(pairs+"effects", (float)effectsTotal).putFloat(pairs+"mean", (float) stats.mean)
+                .putFloat(pairs+"m2", (float) stats.m2).apply();
         finish("done");
     }
 
@@ -192,7 +214,8 @@ final class KosmicMeter {
         KosmicMeter active = owner != null && owner.id.equals(id) ? owner : null;
         if (active != null) active.close();
         SharedPreferences.Editor e = prefs.edit();
-        for (String key : new String[]{"visible","animated","n","mean","m2","note","still","effects"}) e.remove(id+key);
+        e.remove(id+"visible").remove(id+"animated").remove(id+"note");
+        for (String key : new String[]{"n","mean","m2","still","effects"}) e.remove(id+key).remove(pairs+key);
         if (requested()) e.remove(REQUEST);
         e.apply();
         if (active != null) active.open();
@@ -221,6 +244,9 @@ final class KosmicMeter {
             else text += de ?
                     "\nMehrverbrauch noch nicht eindeutig." : "\nNo clear evidence of extra drain yet.";
         } else text += de ? "\n\nNoch keine Schätzung für diese Auswahl." : "\n\nNo estimate for these settings yet.";
+        int legacy = prefs.getInt(id+"n", 0);
+        if (legacy > 0) text += de ? "\nFrühere Vergleiche ohne Effektprüfung (ausgeschlossen)   " + legacy :
+                "\nEarlier comparisons without effect checks (excluded)   " + legacy;
         if (!hasMotion) return text + (de ?
                 "\nAktiviere für den Vergleich einen bewegten Hintergrund, einen Tasteneffekt oder einen Begleiter." :
                 "\nEnable background motion, a key effect or a companion to compare battery use.");
@@ -231,6 +257,9 @@ final class KosmicMeter {
         if ("brightness_unavailable".equals(note)) text += de ?
                 "\nLetzter Vergleich nicht gestartet. Die Displayhelligkeit war nicht lesbar." :
                 "\nLast comparison could not start. Screen brightness was unavailable.";
+        if ("no_effect".equals(note)) text += de ?
+                "\nVergleich verworfen. Kein Effekt war aktiv. Tippe während beider Phasen oder aktiviere die Hintergrundbewegung." :
+                "\nComparison discarded. No effect was active. Type during both phases or enable background motion.";
         if ("invalid".equals(note)) text += de ? "\nZu grobe oder unstete Messwerte." : "\nGauge too coarse or unstable.";
         if ("interrupted".equals(note)) text += de ? "\nUnterbrochen. Nur vollständige Vergleiche zählen." : "\nInterrupted. Only complete pairs count.";
         if (!KosmicEnergy.supported(counter(), level()) || !unplugged())

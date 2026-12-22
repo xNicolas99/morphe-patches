@@ -87,9 +87,9 @@ final class KosmicArt {
         image(c,b,w/2+dx,h/2+dy,scale,0);
     }
 
-    void draw(Canvas c, int w, int h, float t) {
+    boolean draw(Canvas c, int w, int h, float t) {
         c.drawColor(colors.background);
-        if (base == null || w == 0 || h == 0) return;
+        if (base == null || w == 0 || h == 0) return false;
         int id = p.scene;
         float k = Math.min(w/840f,h/560f), s = k * p.size/100f;
         int alpha = p.strength*255/100;
@@ -136,14 +136,16 @@ final class KosmicArt {
                 c.drawCircle(x,y,r*2.7f,brush);
             }
         }
+        return true;
     }
 
-    void sprite(Canvas canvas, int index, float x, float y, float size) {
-        if (friends == null || index < 0 || index > 8) return;
+    boolean sprite(Canvas canvas, int index, float x, float y, float size) {
+        if (friends == null || index < 0 || index > 8) return false;
         src.set(128*index,0,128*(index+1),128);
         dest.set(x-size/2,y-size/2,x+size/2,y+size/2);
         brush.setAlpha(255);
         canvas.drawBitmap(friends,src,dest,brush);
+        return true;
     }
 
     void burst(Canvas c, float x, float y, float r, float f) {

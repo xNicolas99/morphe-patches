@@ -107,7 +107,7 @@ public final class Kosmic {
 
     private static void pulse(View key, GradientDrawable shape, float density, KosmicPalette palette, int glow) {
         cancel(key);
-        GradientDrawable halo = new GradientDrawable();
+        GradientDrawable halo = KosmicScene.pulseHalo(key);
         halo.setColor(Color.TRANSPARENT);
         halo.setStroke(Math.max(2, Math.round(2.2f * density)), glow);
         halo.setCornerRadius(shape.getCornerRadius());

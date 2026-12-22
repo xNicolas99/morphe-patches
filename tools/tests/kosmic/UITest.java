@@ -292,6 +292,10 @@ public class UITest {
         KosmicScene scene=KosmicScene.find(board);
         assertNotNull(scene);
         KosmicMeter meter=new KosmicMeter(a,p);
+        scene.setBounds(0,0,355,240);
+        var base=android.graphics.Bitmap.createBitmap(355,240,android.graphics.Bitmap.Config.ARGB_8888);
+        var canvas=new android.graphics.Canvas(base.copy(base.getConfig(),true));
+        org.robolectric.util.ReflectionHelpers.setField(scene.art,"base",base);
         for(long second : new long[]{119999,125001,120000,120012}) {
             scene.setVisible(false,false);
             meter.reset();
@@ -305,11 +309,113 @@ public class UITest {
             org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1));
             scene.run();
             battery.setIntProperty(1,3979000);
-            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(second));
+            scene.draw(canvas);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(100));
+            scene.run();
+            scene.draw(canvas);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(second-100));
             scene.setVisible(false,false);
             String report=meter.report(true);
             assertFalse(meter.armed());
             assertEquals(second+" ms: "+report,second>=120000 && second<=125000,report.contains("Vergleiche   1"));
+        }
+    }
+
+    @Test public void rejectsIdleComparisons() {
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        var battery=Shadows.shadowOf(a.getSystemService(android.os.BatteryManager.class));
+        a.getApplicationContext().sendStickyBroadcast(new android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED)
+                .putExtra("status",android.os.BatteryManager.BATTERY_STATUS_DISCHARGING).putExtra("plugged",0));
+        android.provider.Settings.System.putInt(a.getContentResolver(),"screen_brightness",120);
+        battery.setIntProperty(4,80);
+        KosmicProfile p=new KosmicProfile(1);
+        p.idle=0; p.feedback=KosmicProfile.STARS; p.buddy=0;
+        var prefs=a.getSharedPreferences("kosmic_usage",Context.MODE_PRIVATE);
+        String id="k1."+p.pack()+".";
+        prefs.edit().putInt(id+"n",3).putFloat(id+"mean",5).putFloat(id+"still",42).apply();
+        KosmicMeter meter=new KosmicMeter(a,p);
+        for(int i=0;i<3;i++) {
+            battery.setIntProperty(1,4000000);
+            meter.toggle();meter.open();
+            assertTrue(meter.control());
+            if (i==1) meter.effectDrawn(); // Control phase only.
+            waitFor(120000);
+            battery.setIntProperty(1,3990000);
+            meter.check(false);
+            assertTrue(meter.testing() && !meter.control());
+            if (i==2) { // Repainting a static frame is not motion.
+                meter.backgroundDrawn(100);
+                meter.backgroundDrawn(100);
+            }
+            waitFor(120000);
+            if (i==2) meter.effectDrawn(); // Already outside the window.
+            battery.setIntProperty(1,3979000);
+            meter.check(false);
+            assertFalse(meter.testing());meter.close();
+            String report=meter.report(true);
+            assertTrue(report,report.contains("Noch keine Schätzung") && report.contains("Kein Effekt"));
+            assertTrue(report,report.contains("ausgeschlossen)   3"));
+            assertTrue(meter.report(false).contains("No effect was active"));
+        }
+        meter.reset();
+        assertFalse(meter.report(true).contains("ausgeschlossen"));
+        assertFalse(prefs.contains(id+"still"));
+    }
+
+    @Test public void onlyRenderedKeyEffectsCount() {
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        var battery=Shadows.shadowOf(a.getSystemService(android.os.BatteryManager.class));
+        a.getApplicationContext().sendStickyBroadcast(new android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED)
+                .putExtra("status",android.os.BatteryManager.BATTERY_STATUS_DISCHARGING).putExtra("plugged",0));
+        android.provider.Settings.System.putInt(a.getContentResolver(),"screen_brightness",120);
+        battery.setIntProperty(4,80);
+        var canvas=new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(355,240,android.graphics.Bitmap.Config.ARGB_8888));
+        for (int feedback : new int[]{KosmicProfile.STARS,KosmicProfile.RIM,KosmicProfile.NONE}) {
+            KosmicProfile p=new KosmicProfile(1);
+            p.idle=0; p.feedback=feedback; p.buddy=feedback==KosmicProfile.NONE ? 1 : 0;
+            assertTrue(KosmicRuntime.save(a,p));
+            LinearLayout board=new LinearLayout(a);
+            Button key=new Button(a);
+            board.addView(key,new LinearLayout.LayoutParams(55,80));
+            a.setContentView(board,new ViewGroup.LayoutParams(355,240));
+            waitFor(200);
+            KosmicScene.key(key,p.palette(),false);
+            KosmicScene scene=KosmicScene.find(board);
+            scene.run();
+            KosmicMeter meter=new KosmicMeter(a,p);
+            for (boolean draw : new boolean[]{true,false}) {
+                scene.setVisible(false,false);
+                battery.setIntProperty(1,4000000);
+                meter.toggle();
+                scene.setVisible(true,false);
+                scene.run();
+                for(int phase=0;phase<2;phase++) {
+                    if (phase==(draw ? 1 : 0)) { // Order alternates after a valid pair.
+                        if (feedback==KosmicProfile.RIM) {
+                            GradientDrawable fill=new GradientDrawable();
+                            fill.setColor(p.palette().textDown);
+                            Kosmic.paint(key,new LayerDrawable(new Drawable[]{fill}),p.palette());
+                            Object overlay=org.robolectric.util.ReflectionHelpers.getField(key.getOverlay(),"mOverlayViewGroup");
+                            java.util.List<Drawable> halos=org.robolectric.util.ReflectionHelpers.getField(overlay,"mDrawables");
+                            assertEquals(1,halos.size());
+                            if (draw) halos.get(0).draw(canvas);
+                        } else {
+                            org.robolectric.util.ReflectionHelpers.setField(scene.art,"friends",
+                                    android.graphics.Bitmap.createBitmap(128,128,android.graphics.Bitmap.Config.ARGB_8888));
+                            KosmicScene.key(key,p.palette(),true);
+                            Drawable front=org.robolectric.util.ReflectionHelpers.getField(scene,"front");
+                            if (draw) front.draw(canvas);
+                        }
+                    }
+                    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(120000));
+                    battery.setIntProperty(1,phase==0 ? 3990000 : 3979000);
+                    scene.run();
+                }
+                String report=meter.report(true);
+                assertTrue(feedback+" "+report,report.contains("Vergleiche   1"));
+                assertEquals(report,!draw,report.contains("Kein Effekt"));
+            }
+            scene.setVisible(false,false);
         }
     }
 
@@ -330,10 +436,12 @@ public class UITest {
             meter.toggle();meter.open();
             assertTrue(meter.report(true),meter.testing());
             assertEquals(i%2==0,meter.control());
+            if (!meter.control()) meter.effectDrawn();
             waitFor(120000);
             battery.setIntProperty(1,i%2==0?3990000:3989000);
             meter.check(false);
             assertEquals(i%2==1,meter.control());
+            if (!meter.control()) meter.effectDrawn();
             waitFor(120000);
             battery.setIntProperty(1,3979000);
             meter.check(false);
