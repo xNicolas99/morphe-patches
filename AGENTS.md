@@ -28,6 +28,8 @@ Gilt für dieses Repository. Die Sammlung erweitert Android-Apps über Morphe. D
 
 ## Build und Prüfung
 
+In `.github/workflows/release.yml` läuft `verify` bei Pushes und manuellen Starts auf `main` im Original-Repository auf dem Debian-Runner mit dem Label `morphe-patches`. Pull Requests, andere Branches, Tags und der Job `draft` bleiben auf GitHub-gehosteten Runnern. Zum Test den Workflow auf `main` ohne `draft_version` starten. Im Protokoll den Runner und das Artefakt `morphe-bundle` prüfen. Der Entwurfsjob muss übersprungen werden.
+
 Aus dem Projektstamm in einer Linux-Buildumgebung mit der oben genannten Java-Version ausführen. Für spätere Durchläufe können die bereits geprüften Werkzeuge in `build/deps` weiterverwendet werden.
 
 ```bash

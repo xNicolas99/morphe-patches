@@ -15,11 +15,23 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: >-
+      ${{ github.repository == 'xNicolas99/morphe-patches' && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          fromJSON('["self-hosted", "Linux", "X64", "morphe-patches"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Provide Python on the Debian runner
+        if: runner.environment == 'self-hosted'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          python-version: '3.13'
+          activate-environment: true
+          venv-path: ${{ runner.temp }}/morphe-python
+          enable-cache: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
