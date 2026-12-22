@@ -694,18 +694,18 @@ readme = readme_path.read_text(encoding="utf-8")
 START_PATTERN = r"<!-- PATCHES_START(?:\s+EXPANDED)?\s*-->"
 END_MARKER    = "<!-- PATCHES_END -->"
 
-marker_match = re.search(START_PATTERN, readme)
+# Replace template links if present
+readme = readme.replace("https://morphe.software/add-source?github=xyz-user/xyz-patches", f"https://morphe.software/add-source?github={repo_full}")
+readme = readme.replace("https://github.com/xyz-user/xyz-patches", f"https://github.com/{repo_full}")
 
-if not marker_match or END_MARKER not in readme:
-    # Fallback: print to stdout so CI can catch the issue
-    print(build_content(expanded=False))
-    sys.stderr.write(
-        f"⚠️  Markers <!-- PATCHES_START [EXPANDED] --> / {END_MARKER} not found in {readme_path}. "
-        "Printed to stdout instead.\n"
-    )
-    sys.exit(1)
+starts = list(re.finditer(START_PATTERN, readme))
+end = readme.find(END_MARKER)
+if len(starts) != 1 or readme.count(END_MARKER) != 1 or starts[0].end() > end:
+    if not check:
+        print(build_content(expanded=False))
+    sys.exit(f"Expected exactly one PATCHES_START followed by one PATCHES_END in {readme_path}.")
 
-actual_start = marker_match.group(0)
+start = starts[0]
 
 # Spoilers are expanded only when the README marker explicitly requests it:
 # <!-- PATCHES_START EXPANDED -->
@@ -713,20 +713,11 @@ actual_start = marker_match.group(0)
 # Upstream also auto-expanded any list of <= 20 patches, which meant a small
 # bundle could not be collapsed at all. We always want the compact list, so
 # the marker is now the only thing that decides.
-expanded = "EXPANDED" in actual_start
+expanded = "EXPANDED" in start.group(0)
 
 generated  = build_content(expanded=expanded)
 
-# Replace template links if present
-readme = readme.replace("https://morphe.software/add-source?github=xyz-user/xyz-patches", f"https://morphe.software/add-source?github={repo_full}")
-readme = readme.replace("https://github.com/xyz-user/xyz-patches", f"https://github.com/{repo_full}")
-
-new_readme = re.sub(
-    rf"{START_PATTERN}.*?{re.escape(END_MARKER)}",
-    f"{actual_start}\n{generated}\n{END_MARKER}",
-    readme,
-    flags=re.DOTALL,
-)
+new_readme = readme[:start.end()] + "\n" + generated + "\n" + readme[end:]
 outputs = {readme_path: new_readme}
 root = Path(__file__).resolve().parents[2]
 if readme_path.resolve() == root / "README.md" and json_path.resolve() == root / "patches-list.json":

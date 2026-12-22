@@ -45,6 +45,36 @@ class ProjectDocsTest(unittest.TestCase):
         self.assertIn("| One &#124; Two |", text)
         self.assertNotIn("](#", text)
 
+    def test_patch_markers_fail_closed(self):
+        start = "<!-- PATCHES_START -->"
+        expanded = "<!-- PATCHES_START EXPANDED -->"
+        end = "<!-- PATCHES_END -->"
+        for text in ("", start, end, end + start, start + expanded + end, start + end + end,
+                     start + end + start + end):
+            for check in (True, False):
+                with self.subTest(text=text, check=check):
+                    result, after = self.generate(text, check=check)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("PATCHES_START", result.stderr)
+                    self.assertEqual(after, text)
+
+    def test_patch_markers_preserve_mode_and_surrounding_text(self):
+        for mode, tag in (("", "<details>"), (" EXPANDED", "<details open>")):
+            before = f"Intro\n<!-- PATCHES_START{mode} -->"
+            after = "<!-- PATCHES_END -->\nOutro"
+            patches = [{"name": "Example"}]
+            initial = before + "stale" + after
+            stale, unchanged = self.generate(initial, patches, check=True)
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertEqual(unchanged, initial)
+            result, text = self.generate(initial, patches)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(text.startswith(before) and text.endswith(after))
+            self.assertIn(tag, text)
+            checked, second = self.generate(text, patches, check=True)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+            self.assertEqual(second, text)
+
     def test_package_index(self):
         item = {"packageName": "org.example", "name": "A | <demo>", "apkFileType": "APK"}
         catalog = [{"name": "One", "compatiblePackages": [item, item, {"packageName": "z.example"}]},
