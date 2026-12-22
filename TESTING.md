@@ -1,6 +1,21 @@
-# Tests der Vorschau 2.11.0-dev.28
+# Tests der Vorschau 2.11.0-dev.29
 
-Stand 21. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+Stand 22. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+
+## Regressionstests für dev.29
+
+Ausgangsstand `ec4b54be` mit dev.28. Die 117 bisherigen UI-Prüfungen waren grün. Zehn zusätzliche Prüffälle aus der Analyse schlugen jeweils auf API 33 und 35 fehl. Die Regressionstests nutzen nachgestellte Anbieter und Eingabefelder. Ein erfolgreicher Aufruf von Samsungs Anbieter beweist keine Übernahme auf dem Xiaomi.
+
+| Bereich | Erwartetes Ergebnis |
+| --- | --- |
+| Zugriff und Verlauf | Nach Aus- und Einschalten bleibt die Suche auf den gewählten Ordner beschränkt. Keine Übernahme von Bildern aus ausgeschalteten Zeiträumen. |
+| Leiste und Eingabefeld | Nach drei Sekunden Verdeckung kehren Suche und Bildtypprüfung zurück. Eine unveränderte Verbindung behält die passive Vorschau. Bei einer neuen Verbindung wird sie entfernt. Ein Tipp auf die Mitte öffnet den Verlauf. |
+| Aufeinanderfolgende Aufnahmen | Unterschiedliche Ordnerdateien mit gleichem Zeitstempel jeweils einmal übernehmen. Die vorherige temporäre Aufnahme bleibt für einen verzögerten Samsung-Lesezugriff höchstens 15 Sekunden verfügbar. Eine dritte Aufnahme verdrängt sie. |
+| Paketbestand | Bei beschädigter Auswahl Wiederherstellung bestätigen, Abbruch und Schreibfehler prüfen. Den Prozess während einer Vorschau beenden und verwaiste Dateien bereinigen. Eine noch aktive Vorschau muss bestehen bleiben. |
+| Akku | Ohne tatsächlich gezeichneten Effekt kein gültiges Messpaar. Alte Messpaare von der neuen Auswertung trennen. Beide Phasenreihenfolgen prüfen. |
+| Katalog und Build | Die vier betroffenen Patches erfordern Build `594075400`. Unerwartete Berechtigungen und Fehler von aapt2 müssen zum Abbruch führen. Fehlende, mehrfache und vertauschte Katalogmarken ablehnen. |
+
+Auf dem Gerät zusätzlich bei geöffneter Tastatur eine Aufnahme machen, die Tastatur länger als drei Sekunden verdecken und in dasselbe leere Feld zurückkehren. In ChatGPT und WhatsApp prüfen, dass ein Tipp auf die Vorschau nur den Verlauf öffnet. Dort zwei schnell hintereinander erstellte Aufnahmen einzeln auswählen. Die tatsächliche Übernahme und das Zeitverhalten auf HyperOS bleiben am Gerät zu prüfen.
 
 ## Mittiger Zwischenablageknopf in dev.28
 
@@ -339,11 +354,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797843741
+export SOURCE_DATE_EPOCH=1797942876
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.28.mpp build/check2/patches-2.11.0-dev.28.mpp
+cmp build/portable/patches-2.11.0-dev.29.mpp build/check2/patches-2.11.0-dev.29.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
@@ -367,7 +382,7 @@ python3 -B tools/build_portable.py --root build/base-src --deps build/deps \
 | Prüfung | Beobachtung |
 |---|---|
 | Baseline 2.10.4 | Zwei identische MPPs, je 11.395.560 Byte, 269 Patches, 29 für Honeyboard, zehn vorausgewählt. Katalog entspricht dem Ausgangsstand. |
-| Vorschau | Die unsignierte MPP von dev.28 umfasst 13.909.092 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.28 hat 13.909.236 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
+| Vorschau | Die unsignierte MPP von dev.29 umfasst 13.913.951 Byte. Der Build nutzt Temurin 21.0.13+9 und den lokalen Erweiterungscache. Die signierte MPP von dev.29 hat 13.914.095 Byte. 83 MPE-Dateien, JVM-Klassen, Ressourcen, Lizenztexte und `classes.dex`. ZIP- und DEX-Struktur geprüft. |
 | Katalog und Patcher | Morphe Desktop 1.19.0 und 2.7.0 listen die Tastaturpatches. 281 öffentliche Patches für 89 Pakete. 41 für dasselbe Honeyboard-Paket, neun vorausgewählt. Keine doppelten Namen pro Paket oder Optionsschlüssel pro Patch. Graph mit 926 Objekten und 839 Kanten ohne Zyklen. |
 | Java/Kotlin | Kompilation aller Erweiterungen, separate Kompilation von Emoji-Helfer und Schriftanbindung gegen API 36 und 37. Hinweise zu veralteten APIs und Kotlin-Warnungen bleiben. 1.372 Clamp-Vergleiche, Cache, PNG-Transparenz, Account-Ziele, Samsung-Felder, Provider-Logs und SBoard-Auswahl bestanden. |
 | Sprachfunktionen | XML- und Fehlerpfade, Präferenzen, Besitzerwechsel, Voice-Fingerprint und Manifest bestanden. 121.544 DE- und 115.272 EN-Einträge sowie 23.879 Kontexte reproduziert. Einfügen, Vertauschen, Löschen, Ersatz, gemischte Großschreibung, Sprachschätzung, Speicherung und Entfernung persönlicher Wörter und Voraussetzungen der Korrektur geprüft. Umlaut, Großschreibung, zweite Sprache, Auswahl, unbekannte Wörter und gesperrte Feldtypen bestanden. |
@@ -406,6 +421,8 @@ df35fb89338a1a5631e9a3a478e3933dcec34df9caa0b685add40a4b3ed44b65  patches-2.11.0
 f8d0d110309c5b55a00bb523cb12a3839e43ee0fca29c68698e6f7d6fdeca272  patches-2.11.0-dev.27.mpp (signiert)
 099d436ab1ec9816c795f399a175553b7092dd900b4ec32733d260d9b423f622  patches-2.11.0-dev.28.mpp (vor der Signatur)
 35393394de75d6b3d63eaae65152adfeeda6738ab619746e547617f77abf0173  patches-2.11.0-dev.28.mpp (signiert)
+3d648601d87cbb72edd6fbf1a0a29dba9ae38554df175f318e2d98410b78eada  patches-2.11.0-dev.29.mpp (vor der Signatur)
+62b03e78b6123220b7fa4eddac75a7dee47e021cd2e7ef13730b474800832490  patches-2.11.0-dev.29.mpp (signiert)
 ```
 
 Die [Signierprüfung](tools/signing/README.md) nutzt `MORPHE_VERIFY_JAR` mit Morphe Desktop 2.7.0. Vier Tests einschließlich abweichender Schlüssel und Manipulation bestanden. Zusätzlich bestätigte der echte Prüfer der Patcher-Version 2.9.0 die signierte Vorschau und wies eine Kopie mit einem veränderten Byte zurück. Fingerabdruck des öffentlichen Schlüssels `9bf7 936e 9d74 9f05`. Folgebuilds mit demselben privaten Schlüssel signieren. Die CI erstellt zunächst die unsignierte Datei.

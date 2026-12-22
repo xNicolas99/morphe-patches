@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.28",
+  "version": "2.11.0-dev.29",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -6791,58 +6791,14 @@
           "targets": [
             {
               "version": "5.9.40.75",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 594075400,
+                "ARMEABI_V7A": 594075400,
+                "X86_64": 594075400,
+                "X86": 594075400
+              },
               "isExperimental": false,
               "minSdk": 33,
-              "description": null
-            },
-            {
-              "version": "5.9.40.48",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.12",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.11",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.6",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.97",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.95",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.90",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
               "description": null
             }
           ]
@@ -7915,58 +7871,14 @@
           "targets": [
             {
               "version": "5.9.40.75",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 594075400,
+                "ARMEABI_V7A": 594075400,
+                "X86_64": 594075400,
+                "X86": 594075400
+              },
               "isExperimental": false,
               "minSdk": 33,
-              "description": null
-            },
-            {
-              "version": "5.9.40.48",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.12",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.11",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.6",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.97",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.95",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.90",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
               "description": null
             }
           ]
@@ -8049,58 +7961,14 @@
           "targets": [
             {
               "version": "5.9.40.75",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 594075400,
+                "ARMEABI_V7A": 594075400,
+                "X86_64": 594075400,
+                "X86": 594075400
+              },
               "isExperimental": false,
               "minSdk": 33,
-              "description": null
-            },
-            {
-              "version": "5.9.40.48",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.12",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.11",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.6",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.97",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.95",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.90",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
               "description": null
             }
           ]
@@ -8273,58 +8141,14 @@
           "targets": [
             {
               "version": "5.9.40.75",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 594075400,
+                "ARMEABI_V7A": 594075400,
+                "X86_64": 594075400,
+                "X86": 594075400
+              },
               "isExperimental": false,
               "minSdk": 33,
-              "description": null
-            },
-            {
-              "version": "5.9.40.48",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.12",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.11",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.40.6",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.97",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.95",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "5.9.30.90",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
               "description": null
             }
           ]

@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-21T09:02:21",
-  "description": "Nicolas Patches covers 281 patches for 89 Android packages. The Samsung Keyboard clipboard preview now opens history on tap, stays in place during refreshes and shows new screenshots sooner.",
-  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/294947b2800b35953aa1b354d0825780b4653fdb/patches-2.11.0-dev.28.mpp",
-  "version": "2.11.0-dev.28",
+  "created_at": "2026-12-22T12:34:36",
+  "description": "Nicolas Patches covers 281 patches for 89 Android packages. Samsung Keyboard resumes image detection after interruptions, keeps the history preview stable and respects paused capture. Includes library recovery, battery comparison and compatibility fixes.",
+  "download_url": "https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c758bb0229a3104b969f8df9e9ebe3a69de71dc/patches-2.11.0-dev.29.mpp",
+  "version": "2.11.0-dev.29",
   "public_key": "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=",
   "page_url": "https://github.com/xNicolas99/morphe-patches/tree/main"
 }

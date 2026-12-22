@@ -3,7 +3,7 @@
 **Nicolas Patches** ist eine Sammlung für den [Morphe Manager](https://morphe.software). Damit kannst du unter anderem die Samsung-Tastatur auf Geräten ohne One UI nutzen, Google Maps anpassen und Funktionen in Waze, Gmail und Google Fotos ändern. Das Projekt ist ein unabhängiger Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches).
 
 <!-- APP_SUMMARY_START -->
-**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.28** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
+**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.29** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
 <!-- APP_SUMMARY_END -->
 
 ## Patch-Quelle einrichten
@@ -16,9 +16,9 @@
 https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.json
 ```
 
-Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App.
+Nach dem Aktualisieren zeigt die Quelle **Nicolas Patches** an. Wähle die gewünschte App und die passenden Patches. Ein Quellenupdate allein aktualisiert keine bereits installierte App. Bei Vorabversionen kann der Hinweis **Neue Patches** an der App fehlen. Prüfe deshalb die Versionsnummer unter **Patch-Quellen → Nicolas Patches** und patche die Original-APK erneut.
 
-Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/294947b2800b35953aa1b354d0825780b4653fdb/patches-2.11.0-dev.28.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/294947b2800b35953aa1b354d0825780b4653fdb/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
+Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c758bb0229a3104b969f8df9e9ebe3a69de71dc/patches-2.11.0-dev.29.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c758bb0229a3104b969f8df9e9ebe3a69de71dc/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
 
 ## Unterstützte Apps
 
@@ -126,7 +126,7 @@ Neben **Samsung Keyboard**, **Samsung Notes**, **Samsung Gallery** und **Good Lo
 
 ## Samsung Keyboard auf Geräten ohne One UI
 
-**Neu in dev.28** · **Paste clipboard images** lässt den Zwischenablageknopf auch mit Bildvorschau den Verlauf öffnen. Erst wenn du dort ein Bild auswählst, wird es eingefügt. Die Tastatur verwendet bei Aktualisierungen dieselbe Miniatur weiter. Eine funktionierende Screenshot-Freigabe bleibt erhalten.
+**Neu in dev.29** · **Paste clipboard images** prüft bei Rückkehr ins Eingabefeld auch nach längeren Unterbrechungen erneut. Die mittige Vorschau bleibt beim Neustart desselben Felds erhalten. Ein Tipp öffnet den Verlauf. Erst die Auswahl einer Kachel fügt ein Bild ein.
 
 1. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten. Der Test auf HyperOS steht aus.
 2. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` (5.9.40.75, Build 594075400) auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
@@ -156,6 +156,8 @@ Mit demselben Paketnamen und demselben Schlüssel als Update installieren. In de
 
 ### Mehrverbrauch vergleichen
 
+Seit dev.29 zählt ein Messpaar nur, wenn während der aktiven Phase ein Effekt dargestellt wurde. Frühere Paare fließen nicht in die neue Schätzung ein. Die bisherigen Laufzeiten bleiben erhalten.
+
 Unter **Akku → Vergleich vormerken** starten. Mit mindestens 15 % Akku, abgezogenem Ladekabel und konstanter Helligkeit die Tastatur in einer Notiz öffnen. Vier Minuten lang ähnlich tippen und das Eingabefeld geöffnet lassen. Die Tastatur schaltet nach zwei Minuten zwischen Standbild und den gewählten Animationen um. Das statische Feedback beim Drücken bleibt erhalten. Unter **Akku** die Werte abrufen. Für weitere Vergleiche erneut vormerken. Der nächste vollständige Durchlauf kehrt die Reihenfolge um.
 
 Der [Android-Ladungszähler](https://developer.android.com/reference/android/os/BatteryManager#BATTERY_PROPERTY_CHARGE_COUNTER) erfasst das ganze Gerät. Der Vergleich schätzt die zusätzliche Entladung durch Bewegung in Prozentpunkten pro Stunde. Display, Funk und andere Apps können den Unterschied überdecken. Das Ergebnis gilt für die getestete Nutzung. Negative Werte belegen keine Ersparnis. Bei einem fehlenden oder zu groben Zähler, einem Abbruch oder einer Änderung der Systemhelligkeit kann die Schätzung fehlen. Unter **Android-App-Info öffnen** ist je nach Gerät der von Android erfasste Verbrauch der gesamten Tastatur einsehbar.
@@ -163,6 +165,8 @@ Der [Android-Ladungszähler](https://developer.android.com/reference/android/os/
 Gespeichert werden lokal nur die Konfiguration, summierte Laufzeiten, Vergleichswerte und der Status der Messung. Die Messung speichert keine Eingaben, Tastenpositionen, besuchten Apps oder zeitlichen Verläufe. Die Werte der aktuellen Auswahl lassen sich auf der Akkuseite löschen.
 
 ## Honeyboard Manager seit dev.15
+
+Kann der Manager die gespeicherte Auswahl nicht lesen, bietet er **Erneut prüfen** und **Sicherung wiederherstellen** an. Kontrolliere die Vorschau. **Auswahl ersetzen** ersetzt nach Bestätigung den gesamten beschädigten Bestand durch die Sicherung. Ein normaler Import ergänzt weiterhin die vorhandenen Pakete.
 
 **Vor dem Update** mit [Honeyboard Sicherung](tools/honeyboard-backup/README.md) die eingebetteten Sprachpakete und die Emoji-Schrift der bisherigen gepatchten Tastatur sichern. Liste kontrollieren und auf **Sicherung geprüft** warten. Exporte und APK privat aufbewahren.
 
@@ -228,7 +232,7 @@ Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK 
 
 **Bilder auf der Tastatur.** Kopiere ein Bild oder mache einen Screenshot. Liegt der Zwischenablageknopf mittig, kann dort die neueste Vorschau erscheinen. Ein Tipp auf das Symbol oder die Miniatur öffnet den Samsung-Verlauf. Tippe dort auf das gewünschte Bild, um es in ein kompatibles Eingabefeld einzufügen. Zeigt Samsung bereits Vorschläge oder liegt der Knopf seitlich, bleibt die Leiste unverändert. Im Verlauf lassen sich lesbare Bilder zusammen mit den Texten verwalten. Samsung speichert eine eigene Kopie. Lösche diese bei Bedarf im normalen Zwischenablageverlauf.
 
-**Screenshots.** Bei sichtbarer Tastatur und erlaubtem Fotozugriff wird der neueste Screenshot aus den üblichen Screenshot-Ordnern angeboten, zum Beispiel `DCIM/Screenshots` auf Xiaomi. Hast du einen Ordner gewählt, bleibt die Suche darauf beschränkt. Wenn du nur einzelne Fotos freigibst, kann die Tastatur neue Screenshots übersehen. Die Schnellvorschau gilt für fünf Minuten. Im Samsung-Verlauf kann das Bild länger bleiben. Auch private Screenshots können erfasst werden. Ein Tipp auf den Zwischenablageknopf allein fügt kein Bild ein.
+**Screenshots.** Bei sichtbarer Tastatur und erlaubtem Fotozugriff wird der neueste Screenshot aus den üblichen Screenshot-Ordnern angeboten, zum Beispiel `DCIM/Screenshots` auf Xiaomi. Hast du einen Ordner gewählt, bleibt die Suche darauf beschränkt. Beim erneuten Einschalten nach Freigabeentzug wählst du den Ordner wieder aus. Nach einer Pause des Samsung-Bildverlaufs werden Bilder aus der Pause übersprungen. Wenn du nur einzelne Fotos freigibst, kann die Tastatur neue Screenshots übersehen. Die Schnellvorschau gilt für fünf Minuten. Im Samsung-Verlauf kann das Bild länger bleiben. Auch private Screenshots können erfasst werden. Ein Tipp auf den Zwischenablageknopf allein fügt kein Bild ein.
 
 **Wenn ein Screenshot fehlt**, öffne den Verlauf und halte die Überschrift **Zwischenablage** gedrückt. Unter **Lokale Diagnose** bedeutet `HB-CL-303`, dass die Tastatur keine aktuelle Aufnahme gefunden hat. `HB-CL-305` zeigt eine noch offene Übergabe an. Bei `HB-CL-304` hat die Tastatur das Bild an Samsung übergeben. Ob Samsung es im Raster speichert, kann die Tastatur nicht bestätigen. Für die Fehlersuche reicht der [Code](HONEYBOARD_ERRORS.md#paste-clipboard-images).
 
@@ -243,7 +247,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.28**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
+> **v2.11.0-dev.29**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -260,40 +264,40 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [120 refresh rate](#120-refresh-rate) | Lifts the 60 Hz limit Maps puts on itself, on the app and on the map, so it can run at your screen's full refresh rate (such as 120 Hz). Uses more battery, most of all while navigating. Off by default: switch it on on the Customization screen. |  |
-| [Account sheet cleanup](#account-sheet-cleanup) | Removes the "More from this app" label from the account sheet, and keeps the sheet open when you come back from Settings or Customization or tap "Your profile", instead of dropping back to the map. |  |
-| [Add microG-RE support](#add-microg-re-support) | Builds microG Maps, a separate app that signs in to your Google account through microG-RE (MicroG-RE or ReVanced GmsCore). Not for root installs; for original microG, use Add original microG support. |  |
-| [Add original microG support](#add-original-microg-support) | Signs in through original microG on ROMs with signature spoofing. Keeps Maps' own package name; allow signature spoofing for it. |  |
-| [Any media app](#any-media-app) | Navigation's Default media app (Settings > Navigation) offers every music and podcast app that works with Android Auto, such as Poweramp, also where Google switches media controls off. Spotify connects like the other apps; YouTube Music only connects to Google's own Maps. |  |
-| [Avoid Flock cameras](#avoid-flock-cameras) | Steers driving directions around Flock cameras: when Google's route passes one, a camera-free way is worked out with BRouter, an OpenStreetMap router, and Maps asks Google again for a route through it, so Google still times and navigates the trip, and keeps it through reroutes. A detour longer than half again the distance is dropped. Off until turned on in Waze & external data source, with Flock cameras; your route's start and end go to brouter.de. Trips with stops are left as they are. |  |
-| [Better offline maps](#better-offline-maps) | Reworks the offline area picker: zooming out really selects more instead of being shrunk to Google's size cap, the box can be resized by dragging its edges and corners, a large area is split into several downloads whose true total size is shown, and areas already downloaded are drawn on the map. Can be turned off on the Customization screen. |  |
-| [Black theme](#black-theme) | AMOLED-black theme. Pins Maps' own dark mode and its separate navigation colour scheme, and remaps colour resources, drawable fills and draw-time paints so no surface is left grey. |  |
-| [Blue pin](#blue-pin) | Chromium-coloured flat map pin on every in-app product logo and the search bar's leading icon. |  |
-| [Bypass Play Services checks](#bypass-play-services-checks) | Makes Maps' bundled Play services signature and availability checks always pass, so it runs re-signed and with Play services disabled or absent, and lets it load tiles, search and routing by sending Google's own package and certificate in the identity headers the Maps backend checks. Where Play services or Android Auto rejects the re-signed app, Maps degrades instead of crashing. Also skips Google's "isn't Play Protect certified" page, and with no Play services at all uses Android's own Cronet so the map still loads. |  |
-| [Change app name](#change-app-name) | Sets the launcher and in-app app name. | • App name |
-| [Change package name](#change-package-name) | Installs alongside stock Google Maps under its own package name. On by default, because stock Maps comes built into most phones and cannot be replaced by a patched copy. | • Package name |
-| [Customization screen](#customization-screen) | Adds a Customization row under Settings on the account sheet and at the top of Settings, with switches for the patches here that can be turned back off inside the app. |  |
-| [Flock cameras](#flock-cameras) | Puts Flock and other license plate reader cameras on the map, from OpenStreetMap -- the cameras DeFlock's volunteers map -- and chimes and shows a note when one is coming up ahead. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the ones near you from an OpenStreetMap server, over the same area as the speed cameras. |  |
-| [Follow playing media](#follow-playing-media) | Navigation's media controls show what any app is playing (needs notification access). |  |
-| [Hide ads and clutter](#hide-ads-and-clutter) | Hides promoted map pins (on the map, in search results and along a route) and "Sponsored" search results, Gemini's AI summaries ("Know before you go" and the review summary), the row of businesses under an address on its place sheet, the home tab's Explore feed, the Explore / Contribute / You tabs and the share sheet Maps opens on a screenshot. Each can be switched back on on the Customization screen. |  |
-| [Legacy icon](#legacy-icon) | Uses the flat multicolour pin Maps had before the 2025 gradient icon as the launcher icon and on the screen Maps opens with. With Add microG-RE support, microG's C sits in the pin's circle. |  |
-| [Light map](#light-map) | Adds a Customization switch that keeps the map light while Maps' menus are dark. |  |
-| [Location provider toggle](#location-provider-toggle) | Adds a Location source choice to the Customization screen: Android's own location providers, microG-RE's or Google Play services' fused provider. With Android, neither is ever asked for a location. A source that is missing or disabled is never used, so location keeps working without it. Also keeps the network (Wi-Fi/cell) provider registered when no fused provider answers, instead of GPS only, so a fix does not go stale indoors. | • Default to Play services location |
-| [Map region](#map-region) | Adds a Customization option to pick the country the map's names and borders are shown for. |  |
-| [Media panel can be closed](#media-panel-can-be-closed) | Navigation's media button stays above the media controls, so they can be closed again; the lowered sheet ends right below them and the row of media apps scrolls. |  |
-| [Offline saved places](#offline-saved-places) | Save places without a Google account, kept only on the phone: Save opens Maps' own "Place saved" sheet (Want to go, Travel plans, Starred places, Favorites, your own lists, a note), and a "Local saved" row on the account sheet rebuilds Maps' You tab -- your recent places, your lists and labels (Home, Work, your own) -- with export and import (backup file, KML, Google Takeout's saved lists and Saved Places.json, several files or the whole Takeout .zip at once). It also has a Timeline: where the phone has been, grouped into days and visits, kept only on the phone, with GPX export. Recording is off until switched on there; it shows a notification while it runs. With Add microG-RE support, Maps' own Save keeps syncing to your account and Local saved instead copies the account's saved lists to the phone (Pull from Google account). |  |
-| [Power saving mode](#power-saving-mode) | Brings the Pixel-only power saving mode to every phone: while driving with navigation, press the power button and Maps shows only key information such as the next turn on a black screen. Turn it on or off in Settings > Navigation > Power saving mode. Pixels that have it built in keep Google's own version unless Power saving mode is turned on in Power Saving Options, a row on the account sheet under Customization, which also has: a navigation button that opens the power saving screen without locking the phone, switching to it by itself when idle, the normal screen near turns, a speedometer on it, a lower frame rate, and its black map in navigation or all over Maps. |  |
-| [Proxy](#proxy) | Adds a Proxy screen to Customization that sends Maps' own traffic, map data included, through an HTTP proxy -- for example Orbot's (127.0.0.1:8118) to use Tor. Map data never falls back to a direct connection: if the proxy stops, Maps stops loading. Needs a recent Play services network engine (Cronet); Maps warns when it cannot take the proxy. |  |
-| [Rectangle shapes](#rectangle-shapes) | Squares off rounded corners across the UI, including the two round navigation buttons. |  |
-| [Remove permissions](#remove-permissions) | Removes permissions that only serve Google-account features or Google's data collection: background location, physical activity, contacts, microphone (voice search stops working), camera (Lens and Live View stop working), car speed, advertising ID, push messages and Google services settings. Left out with Add microG-RE support, whose account features need them. |  |
-| [Remove sign-in prompts](#remove-sign-in-prompts) | Removes Google's sign-in prompts: the first-launch "Make it your map" page, the search screen's "Tired of typing?" card and the account sheet's "Sign in" pill. Tapping "Your profile" (or the pill, where it still shows) answers with a "Can't sign in" toast instead of nothing. With Add microG-RE support, which signs in, only the first-launch page and the card go. |  |
-| [Remove telemetry](#remove-telemetry) | Points the Firebase Installations and Play services compliance check-ins at an unresolvable host, turns Firebase Analytics off, stops every ad impression and click ping from being sent, and deregisters Google's logging, performance-monitoring, survey and Location History libraries and the on-device federated-learning services. With Add microG-RE support, Firebase Installations and Location History are left alone, so Timeline, account sync and push messages keep working. |  |
-| [Review counts in navigation search](#review-counts-in-navigation-search) | Places found while navigating show their review count next to the rating. |  |
-| [Speed cameras](#speed-cameras) | Chimes and shows a note when a speed or red light camera is coming up ahead, and puts the cameras on the map, from OpenStreetMap. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the cameras near you from an OpenStreetMap server -- an area you choose there, about 25 to 175 km across. |  |
-| [Speeding chime](#speeding-chime) | Plays a chime when your speed passes the speed limit during navigation, as Waze does. Maps itself only turns its speedometer red. When it chimes is chosen in Waze & external data source, a row on the account sheet. |  |
-| [Trim account menu](#trim-account-menu) | Removes Your Timeline, Location sharing, Your data in Maps and Help & feedback from the account sheet. Left out with Add microG-RE support, whose account features need them. |  |
-| [Waze alerts](#waze-alerts) | Shows the alerts a Waze on the same phone is tracking -- police to begin with, and any of crashes, hazards, traffic jams, closures and speed cameras -- as pins on the map, with a chime and a note as one comes up ahead. Off until turned on in Waze & external data source. Waze has to be patched with Share alerts with Maps, signed in and open; in the background is enough. |  |
-| [Zoom controls in navigation](#zoom-controls-in-navigation) | Adds +, − and reset tiles during turn-by-turn that change the navigation zoom while the camera keeps following the car. |  |
+| 120 refresh rate | Lifts the 60 Hz limit Maps puts on itself, on the app and on the map, so it can run at your screen's full refresh rate (such as 120 Hz). Uses more battery, most of all while navigating. Off by default: switch it on on the Customization screen. |  |
+| Account sheet cleanup | Removes the "More from this app" label from the account sheet, and keeps the sheet open when you come back from Settings or Customization or tap "Your profile", instead of dropping back to the map. |  |
+| Add microG-RE support | Builds microG Maps, a separate app that signs in to your Google account through microG-RE (MicroG-RE or ReVanced GmsCore). Not for root installs; for original microG, use Add original microG support. |  |
+| Add original microG support | Signs in through original microG on ROMs with signature spoofing. Keeps Maps' own package name; allow signature spoofing for it. |  |
+| Any media app | Navigation's Default media app (Settings > Navigation) offers every music and podcast app that works with Android Auto, such as Poweramp, also where Google switches media controls off. Spotify connects like the other apps; YouTube Music only connects to Google's own Maps. |  |
+| Avoid Flock cameras | Steers driving directions around Flock cameras: when Google's route passes one, a camera-free way is worked out with BRouter, an OpenStreetMap router, and Maps asks Google again for a route through it, so Google still times and navigates the trip, and keeps it through reroutes. A detour longer than half again the distance is dropped. Off until turned on in Waze & external data source, with Flock cameras; your route's start and end go to brouter.de. Trips with stops are left as they are. |  |
+| Better offline maps | Reworks the offline area picker: zooming out really selects more instead of being shrunk to Google's size cap, the box can be resized by dragging its edges and corners, a large area is split into several downloads whose true total size is shown, and areas already downloaded are drawn on the map. Can be turned off on the Customization screen. |  |
+| Black theme | AMOLED-black theme. Pins Maps' own dark mode and its separate navigation colour scheme, and remaps colour resources, drawable fills and draw-time paints so no surface is left grey. |  |
+| Blue pin | Chromium-coloured flat map pin on every in-app product logo and the search bar's leading icon. |  |
+| Bypass Play Services checks | Makes Maps' bundled Play services signature and availability checks always pass, so it runs re-signed and with Play services disabled or absent, and lets it load tiles, search and routing by sending Google's own package and certificate in the identity headers the Maps backend checks. Where Play services or Android Auto rejects the re-signed app, Maps degrades instead of crashing. Also skips Google's "isn't Play Protect certified" page, and with no Play services at all uses Android's own Cronet so the map still loads. |  |
+| Change app name | Sets the launcher and in-app app name. | • App name |
+| Change package name | Installs alongside stock Google Maps under its own package name. On by default, because stock Maps comes built into most phones and cannot be replaced by a patched copy. | • Package name |
+| Customization screen | Adds a Customization row under Settings on the account sheet and at the top of Settings, with switches for the patches here that can be turned back off inside the app. |  |
+| Flock cameras | Puts Flock and other license plate reader cameras on the map, from OpenStreetMap -- the cameras DeFlock's volunteers map -- and chimes and shows a note when one is coming up ahead. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the ones near you from an OpenStreetMap server, over the same area as the speed cameras. |  |
+| Follow playing media | Navigation's media controls show what any app is playing (needs notification access). |  |
+| Hide ads and clutter | Hides promoted map pins (on the map, in search results and along a route) and "Sponsored" search results, Gemini's AI summaries ("Know before you go" and the review summary), the row of businesses under an address on its place sheet, the home tab's Explore feed, the Explore / Contribute / You tabs and the share sheet Maps opens on a screenshot. Each can be switched back on on the Customization screen. |  |
+| Legacy icon | Uses the flat multicolour pin Maps had before the 2025 gradient icon as the launcher icon and on the screen Maps opens with. With Add microG-RE support, microG's C sits in the pin's circle. |  |
+| Light map | Adds a Customization switch that keeps the map light while Maps' menus are dark. |  |
+| Location provider toggle | Adds a Location source choice to the Customization screen: Android's own location providers, microG-RE's or Google Play services' fused provider. With Android, neither is ever asked for a location. A source that is missing or disabled is never used, so location keeps working without it. Also keeps the network (Wi-Fi/cell) provider registered when no fused provider answers, instead of GPS only, so a fix does not go stale indoors. | • Default to Play services location |
+| Map region | Adds a Customization option to pick the country the map's names and borders are shown for. |  |
+| Media panel can be closed | Navigation's media button stays above the media controls, so they can be closed again; the lowered sheet ends right below them and the row of media apps scrolls. |  |
+| Offline saved places | Save places without a Google account, kept only on the phone: Save opens Maps' own "Place saved" sheet (Want to go, Travel plans, Starred places, Favorites, your own lists, a note), and a "Local saved" row on the account sheet rebuilds Maps' You tab -- your recent places, your lists and labels (Home, Work, your own) -- with export and import (backup file, KML, Google Takeout's saved lists and Saved Places.json, several files or the whole Takeout .zip at once). It also has a Timeline: where the phone has been, grouped into days and visits, kept only on the phone, with GPX export. Recording is off until switched on there; it shows a notification while it runs. With Add microG-RE support, Maps' own Save keeps syncing to your account and Local saved instead copies the account's saved lists to the phone (Pull from Google account). |  |
+| Power saving mode | Brings the Pixel-only power saving mode to every phone: while driving with navigation, press the power button and Maps shows only key information such as the next turn on a black screen. Turn it on or off in Settings > Navigation > Power saving mode. Pixels that have it built in keep Google's own version unless Power saving mode is turned on in Power Saving Options, a row on the account sheet under Customization, which also has: a navigation button that opens the power saving screen without locking the phone, switching to it by itself when idle, the normal screen near turns, a speedometer on it, a lower frame rate, and its black map in navigation or all over Maps. |  |
+| Proxy | Adds a Proxy screen to Customization that sends Maps' own traffic, map data included, through an HTTP proxy -- for example Orbot's (127.0.0.1:8118) to use Tor. Map data never falls back to a direct connection: if the proxy stops, Maps stops loading. Needs a recent Play services network engine (Cronet); Maps warns when it cannot take the proxy. |  |
+| Rectangle shapes | Squares off rounded corners across the UI, including the two round navigation buttons. |  |
+| Remove permissions | Removes permissions that only serve Google-account features or Google's data collection: background location, physical activity, contacts, microphone (voice search stops working), camera (Lens and Live View stop working), car speed, advertising ID, push messages and Google services settings. Left out with Add microG-RE support, whose account features need them. |  |
+| Remove sign-in prompts | Removes Google's sign-in prompts: the first-launch "Make it your map" page, the search screen's "Tired of typing?" card and the account sheet's "Sign in" pill. Tapping "Your profile" (or the pill, where it still shows) answers with a "Can't sign in" toast instead of nothing. With Add microG-RE support, which signs in, only the first-launch page and the card go. |  |
+| Remove telemetry | Points the Firebase Installations and Play services compliance check-ins at an unresolvable host, turns Firebase Analytics off, stops every ad impression and click ping from being sent, and deregisters Google's logging, performance-monitoring, survey and Location History libraries and the on-device federated-learning services. With Add microG-RE support, Firebase Installations and Location History are left alone, so Timeline, account sync and push messages keep working. |  |
+| Review counts in navigation search | Places found while navigating show their review count next to the rating. |  |
+| Speed cameras | Chimes and shows a note when a speed or red light camera is coming up ahead, and puts the cameras on the map, from OpenStreetMap. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the cameras near you from an OpenStreetMap server -- an area you choose there, about 25 to 175 km across. |  |
+| Speeding chime | Plays a chime when your speed passes the speed limit during navigation, as Waze does. Maps itself only turns its speedometer red. When it chimes is chosen in Waze & external data source, a row on the account sheet. |  |
+| Trim account menu | Removes Your Timeline, Location sharing, Your data in Maps and Help & feedback from the account sheet. Left out with Add microG-RE support, whose account features need them. |  |
+| Waze alerts | Shows the alerts a Waze on the same phone is tracking -- police to begin with, and any of crashes, hazards, traffic jams, closures and speed cameras -- as pins on the map, with a chime and a note as one comes up ahead. Off until turned on in Waze & external data source. Waze has to be patched with Share alerts with Maps, signed in and open; in the background is enough. |  |
+| Zoom controls in navigation | Adds +, − and reset tiles during turn-by-turn that change the navigation zoom while the camera keeps following the car. |  |
 
 </details>
 
@@ -305,15 +309,15 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [2D / 3D compass](#2d-3d-compass) | Adds a 2D / 3D compass switch to the Experimental screen. With it on, tapping the compass in navigate mode switches the map between the tilted 3D view and a flat, north-up 2D map the way Google Maps' does, from any state (following you, panned away, paused), and brings the map back to you. The compass shows a single north arrow in 2D, and the next navigation starts in the mode you used last. |  |
-| [Better filters](#better-filters) | Adds a Better filters switch to the Experimental screen. With it on, the trail filter's sliders move in finer steps over the same ranges: Rating in 0.1 stars (instead of Any, 3.5, 4 and 4.5), Length in 0.1 mi, Elevation gain in 10 ft, Highest point in 100 ft and Distance away in 1 mi (metric: 0.1 km, 5 m, 50 m, 1 km). |  |
-| [Better tracking](#better-tracking) | Adds a Better tracking switch to the Experimental screen. With it on, recordings work the way Gaia GPS records: the phone's GPS directly with every fix delivered live (no Play services batching), fixes worse than 65 m or physically impossible dropped, points kept 3 m apart, no trail-biased smoothing, and elevation converted to sea level and counted in 2 m steps. |  |
-| [Black icon](#black-icon) | Uses a white AllTrails logo on black for the launcher icon and the splash screen, instead of green on dark green, so this build is easy to tell apart from the stock app. |  |
-| [Change package name](#change-package-name) | Installs alongside stock AllTrails under its own package name. | • Package name |
-| [Experimental screen](#experimental-screen) | Adds an Experimental row to your profile's menu, under Edit profile and Share profile, that opens an Experimental screen. |  |
-| [Remember filters](#remember-filters) | Adds a Remember filter states switch to the Experimental screen. With it on, the trail filters you set (length, elevation, rating, difficulty, activities, features and the rest, but not Distance away) stay set when you go back to the home screen and after the app restarts, instead of resetting. |  |
-| [Remove telemetry](#remove-telemetry) | No analytics, attribution, crash reports, surveys or session replay. | • Keep push notifications |
-| [Theme](#theme) | Adds a Theme choice to the Experimental screen: Follow phone, Light, Dark or AMOLED black (dark with pure black backgrounds). AllTrails itself only follows the phone. |  |
+| 2D / 3D compass | Adds a 2D / 3D compass switch to the Experimental screen. With it on, tapping the compass in navigate mode switches the map between the tilted 3D view and a flat, north-up 2D map the way Google Maps' does, from any state (following you, panned away, paused), and brings the map back to you. The compass shows a single north arrow in 2D, and the next navigation starts in the mode you used last. |  |
+| Better filters | Adds a Better filters switch to the Experimental screen. With it on, the trail filter's sliders move in finer steps over the same ranges: Rating in 0.1 stars (instead of Any, 3.5, 4 and 4.5), Length in 0.1 mi, Elevation gain in 10 ft, Highest point in 100 ft and Distance away in 1 mi (metric: 0.1 km, 5 m, 50 m, 1 km). |  |
+| Better tracking | Adds a Better tracking switch to the Experimental screen. With it on, recordings work the way Gaia GPS records: the phone's GPS directly with every fix delivered live (no Play services batching), fixes worse than 65 m or physically impossible dropped, points kept 3 m apart, no trail-biased smoothing, and elevation converted to sea level and counted in 2 m steps. |  |
+| Black icon | Uses a white AllTrails logo on black for the launcher icon and the splash screen, instead of green on dark green, so this build is easy to tell apart from the stock app. |  |
+| Change package name | Installs alongside stock AllTrails under its own package name. | • Package name |
+| Experimental screen | Adds an Experimental row to your profile's menu, under Edit profile and Share profile, that opens an Experimental screen. |  |
+| Remember filters | Adds a Remember filter states switch to the Experimental screen. With it on, the trail filters you set (length, elevation, rating, difficulty, activities, features and the rest, but not Distance away) stay set when you go back to the home screen and after the app restarts, instead of resetting. |  |
+| Remove telemetry | No analytics, attribution, crash reports, surveys or session replay. | • Keep push notifications |
+| Theme | Adds a Theme choice to the Experimental screen: Follow phone, Light, Dark or AMOLED black (dark with pure black backgrounds). AllTrails itself only follows the phone. |  |
 
 </details>
 
@@ -325,19 +329,19 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Add microG-RE support](#add-microg-re-support) | Builds microG Gmail, a separate app next to the built-in Gmail that signs in through microG-RE. Not for root installs. | • Keep Gmail's icon and name<br>• Package name<br>• Background sync (minutes) |
-| [Black theme](#black-theme) | Pure black dark mode. |  |
-| [Block remote images](#block-remote-images) | Loads images in mail only when you tap Show pictures, so tracking pixels don't fire when you open it. |  |
-| [Change app name](#change-app-name) | Renames Gmail on the home screen. | • App name |
-| [Extra compact list](#extra-compact-list) | Tightens the conversation list (all densities) so more mail fits on screen. | • Square sender pictures |
-| [Hide AI](#hide-ai) | Hides Gemini, Help me write, Polish, summaries, the AI inbox and Gemini replies. |  |
-| [Hide ads](#hide-ads) | Removes sponsored mail from the inbox, Promotions and Social. |  |
-| [Hide upsells](#hide-upsells) | Hides storage nags and Google One, Gemini and Workspace upgrade offers. |  |
-| [Mark as read in notifications](#mark-as-read-in-notifications) | Adds Mark as read to new-mail notifications of Exchange, IMAP and POP3 accounts. |  |
-| [Remove telemetry](#remove-telemetry) | Stops logging, surveys, promo fetches and link-click tracking. |  |
-| [Skip Play Protect screen](#skip-play-protect-screen) | Keeps Gmail working where Google shows "This device isn't Play Protect certified". |  |
-| [Strip link trackers](#strip-link-trackers) | Opens links without Google's redirect and without utm and click-tracking parameters. |  |
-| [Turn off Smart Compose](#turn-off-smart-compose) | Turns off Smart Compose and Smart Reply, so what you type isn't sent to Google for suggestions. |  |
+| Add microG-RE support | Builds microG Gmail, a separate app next to the built-in Gmail that signs in through microG-RE. Not for root installs. | • Keep Gmail's icon and name<br>• Package name<br>• Background sync (minutes) |
+| Black theme | Pure black dark mode. |  |
+| Block remote images | Loads images in mail only when you tap Show pictures, so tracking pixels don't fire when you open it. |  |
+| Change app name | Renames Gmail on the home screen. | • App name |
+| Extra compact list | Tightens the conversation list (all densities) so more mail fits on screen. | • Square sender pictures |
+| Hide AI | Hides Gemini, Help me write, Polish, summaries, the AI inbox and Gemini replies. |  |
+| Hide ads | Removes sponsored mail from the inbox, Promotions and Social. |  |
+| Hide upsells | Hides storage nags and Google One, Gemini and Workspace upgrade offers. |  |
+| Mark as read in notifications | Adds Mark as read to new-mail notifications of Exchange, IMAP and POP3 accounts. |  |
+| Remove telemetry | Stops logging, surveys, promo fetches and link-click tracking. |  |
+| Skip Play Protect screen | Keeps Gmail working where Google shows "This device isn't Play Protect certified". |  |
+| Strip link trackers | Opens links without Google's redirect and without utm and click-tracking parameters. |  |
+| Turn off Smart Compose | Turns off Smart Compose and Smart Reply, so what you type isn't sent to Google for suggestions. |  |
 
 </details>
 
@@ -349,10 +353,10 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Add microG-RE support](#add-microg-re-support) | Builds microG Photos, a separate app next to the built-in Photos that signs in through microG-RE. Not for root installs. | • Keep Photos's icon and name<br>• Package name |
-| [Hide AI](#hide-ai) | Hides Ask Photos, Gemini, Help me edit, Magic Editor, Remix and the other generative tools. |  |
-| [Hide promos](#hide-promos) | Hides Google One storage offers, backup nags, print offers and "try this" promos. |  |
-| [Remove telemetry](#remove-telemetry) | Stops Firebase Analytics, logging, surveys and promo fetches. |  |
+| Add microG-RE support | Builds microG Photos, a separate app next to the built-in Photos that signs in through microG-RE. Not for root installs. | • Keep Photos's icon and name<br>• Package name |
+| Hide AI | Hides Ask Photos, Gemini, Help me edit, Magic Editor, Remix and the other generative tools. |  |
+| Hide promos | Hides Google One storage offers, backup nags, print offers and "try this" promos. |  |
+| Remove telemetry | Stops Firebase Analytics, logging, surveys and promo fetches. |  |
 
 </details>
 
@@ -364,34 +368,34 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Alert distances](#alert-distances) | How early each alert is announced. | • Police<br>• Speed cameras<br>• Hazards<br>• Crashes<br>• Traffic jams<br>• Enforcement zones on streets<br>• Enforcement zones on highways<br>• Enforcement zones on freeways<br>• Blocked lanes<br>• Least distance between two alerts<br>• Reduced speed ahead<br>• Average speed zones |
-| [All moods](#all-moods) | Unlocks every mood, beta ones too. |  |
-| [Any media app](#any-media-app) | Lets Waze's audio player use any music app that works with Android Auto, and Spotify. |  |
-| [Average speed zone bar](#average-speed-zone-bar) | Bar with progress and your average speed in an average speed zone, Android Auto too. Off until switched on. | • Position |
-| [Bigger alert pins](#bigger-alert-pins) | Bigger alert pins on the map. | • Pin size (%) |
-| [Bigger speedometer](#bigger-speedometer) | Bigger speedometer and speed limit digits. | • Speed digits (dp)<br>• Unit label (dp)<br>• Speed limit sign digits (sp)<br>• Speed limit sign digits, 100 and over (sp) |
-| [Change app name](#change-app-name) | Renames Waze. | • App name |
-| [Flock cameras](#flock-cameras) | Chime when a Flock camera is ahead, from OpenStreetMap. No map pins or routing. Off until switched on. |  |
-| [Full black](#full-black) | True black dark mode for AMOLED screens. | • Black night map |
-| [Hide Work shortcut](#hide-work-shortcut) | Removes the Work button when choosing a destination. |  |
-| [Hide ads](#hide-ads) | Removes sponsored pins, stop ads and ad tracking. |  |
-| [Map skin](#map-skin) | Bigger map labels, a wider arrow and a warm day background. | • Map labels: huge<br>• Map labels: big<br>• Map labels: medium<br>• Map labels: small<br>• Navigation arrow head width<br>• Day map background (hex) |
-| [Map theme](#map-theme) | Black or dark grey map by day and night. Menus keep their colours. | • Day map<br>• Night map |
-| [Navigation distances](#navigation-distances) | Android Auto heads-up distances and the traffic bar threshold. | • Android Auto heads-up, normal roads (m)<br>• Android Auto heads-up, freeways (m)<br>• Traffic bar: time in traffic (s) |
-| [No AI reporting](#no-ai-reporting) | Turns off Gemini voice reporting. |  |
-| [No Google Assistant](#no-google-assistant) | Removes Google Assistant from Waze. |  |
-| [Open without device location](#open-without-device-location) | Opens Waze with location off and uses it once it is on. Still needs the location permission. |  |
-| [Patched YouTube Music](#patched-youtube-music) | Lets Waze's audio player use YouTube Music patched with Morphe or ReVanced. |  |
-| [Remove permissions](#remove-permissions) | Removes contacts, calendar, phone, camera and advertising ID access. |  |
-| [Remove sign-in prompts](#remove-sign-in-prompts) | Stops Waze's own reminder to register your account. |  |
-| [Remove telemetry](#remove-telemetry) | No crash reports, usage stats or performance data. Traffic reporting stays. |  |
-| [Report speed limit](#report-speed-limit) | Lets you correct speed limits from the speedometer (unverified). |  |
-| [Share alerts with Maps](#share-alerts-with-maps) | Shows Waze alerts in Ungoogled Maps on this phone, which can start Waze for them. Waze must be signed in. |  |
-| [Speed camera alerts](#speed-camera-alerts) | Chime when a speed camera is ahead, from OpenStreetMap, in any country. No map pins or routing. Off until switched on. | • Chime |
-| [Speed camera sound at any speed](#speed-camera-sound-at-any-speed) | Plays the camera sound even when you are not speeding. |  |
-| [Speed cameras everywhere](#speed-cameras-everywhere) | Camera and police alerts in every country. Camera warnings are illegal in some. |  |
-| [Speed limit sign](#speed-limit-sign) | One speed limit sign style in every country. | • Sign style |
-| [Stay awake in the background](#stay-awake-in-the-background) | Keeps Waze running without a route so its alerts keep reaching Maps. Uses more battery. | • Minutes in the background |
+| Alert distances | How early each alert is announced. | • Police<br>• Speed cameras<br>• Hazards<br>• Crashes<br>• Traffic jams<br>• Enforcement zones on streets<br>• Enforcement zones on highways<br>• Enforcement zones on freeways<br>• Blocked lanes<br>• Least distance between two alerts<br>• Reduced speed ahead<br>• Average speed zones |
+| All moods | Unlocks every mood, beta ones too. |  |
+| Any media app | Lets Waze's audio player use any music app that works with Android Auto, and Spotify. |  |
+| Average speed zone bar | Bar with progress and your average speed in an average speed zone, Android Auto too. Off until switched on. | • Position |
+| Bigger alert pins | Bigger alert pins on the map. | • Pin size (%) |
+| Bigger speedometer | Bigger speedometer and speed limit digits. | • Speed digits (dp)<br>• Unit label (dp)<br>• Speed limit sign digits (sp)<br>• Speed limit sign digits, 100 and over (sp) |
+| Change app name | Renames Waze. | • App name |
+| Flock cameras | Chime when a Flock camera is ahead, from OpenStreetMap. No map pins or routing. Off until switched on. |  |
+| Full black | True black dark mode for AMOLED screens. | • Black night map |
+| Hide Work shortcut | Removes the Work button when choosing a destination. |  |
+| Hide ads | Removes sponsored pins, stop ads and ad tracking. |  |
+| Map skin | Bigger map labels, a wider arrow and a warm day background. | • Map labels: huge<br>• Map labels: big<br>• Map labels: medium<br>• Map labels: small<br>• Navigation arrow head width<br>• Day map background (hex) |
+| Map theme | Black or dark grey map by day and night. Menus keep their colours. | • Day map<br>• Night map |
+| Navigation distances | Android Auto heads-up distances and the traffic bar threshold. | • Android Auto heads-up, normal roads (m)<br>• Android Auto heads-up, freeways (m)<br>• Traffic bar: time in traffic (s) |
+| No AI reporting | Turns off Gemini voice reporting. |  |
+| No Google Assistant | Removes Google Assistant from Waze. |  |
+| Open without device location | Opens Waze with location off and uses it once it is on. Still needs the location permission. |  |
+| Patched YouTube Music | Lets Waze's audio player use YouTube Music patched with Morphe or ReVanced. |  |
+| Remove permissions | Removes contacts, calendar, phone, camera and advertising ID access. |  |
+| Remove sign-in prompts | Stops Waze's own reminder to register your account. |  |
+| Remove telemetry | No crash reports, usage stats or performance data. Traffic reporting stays. |  |
+| Report speed limit | Lets you correct speed limits from the speedometer (unverified). |  |
+| Share alerts with Maps | Shows Waze alerts in Ungoogled Maps on this phone, which can start Waze for them. Waze must be signed in. |  |
+| Speed camera alerts | Chime when a speed camera is ahead, from OpenStreetMap, in any country. No map pins or routing. Off until switched on. | • Chime |
+| Speed camera sound at any speed | Plays the camera sound even when you are not speeding. |  |
+| Speed cameras everywhere | Camera and police alerts in every country. Camera warnings are illegal in some. |  |
+| Speed limit sign | One speed limit sign style in every country. | • Sign style |
+| Stay awake in the background | Keeps Waze running without a route so its alerts keep reaching Maps. Uses more battery. | • Minutes in the background |
 
 </details>
 
@@ -403,10 +407,10 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Black theme](#black-theme) | Pure black dark mode. |  |
-| [Hide ads](#hide-ads) | Removes sponsored results from search, the map, business pages and the home feed. |  |
-| [Remove rating and update prompts](#remove-rating-and-update-prompts) | No "rate Yelp" or "update available" prompts. |  |
-| [Remove telemetry](#remove-telemetry) | No analytics, attribution, crash reports or advertising ID. |  |
+| Black theme | Pure black dark mode. |  |
+| Hide ads | Removes sponsored results from search, the map, business pages and the home feed. |  |
+| Remove rating and update prompts | No "rate Yelp" or "update available" prompts. |  |
+| Remove telemetry | No analytics, attribution, crash reports or advertising ID. |  |
 
 </details>
 
@@ -416,8 +420,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change app name](#change-app-name) | Renames PdfCraft on the home screen. | • App name |
-| [Custom icon](#custom-icon) | Replaces the launcher icon with a PDF icon or your own image. | • Icon<br>• Your own image<br>• Background<br>• Fill the whole icon |
+| Change app name | Renames PdfCraft on the home screen. | • App name |
+| Custom icon | Replaces the launcher icon with a PDF icon or your own image. | • Icon<br>• Your own image<br>• Background<br>• Fill the whole icon |
 
 </details>
 
@@ -434,7 +438,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ZenUI ROM support](#enable-non-zenui-rom-support) | Makes ASUS Launcher usable as a home screen on non-ZenUI ROMs. |  |
+| Enable non-ZenUI ROM support | Makes ASUS Launcher usable as a home screen on non-ZenUI ROMs. |  |
 
 </details>
 
@@ -446,7 +450,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Home usable as a home screen on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Home usable as a home screen on non-Honor ROMs. |  |
 
 </details>
 
@@ -458,7 +462,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes the HyperOS launcher usable as a home screen on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes the HyperOS launcher usable as a home screen on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -470,7 +474,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Motorola ROM support](#enable-non-motorola-rom-support) | Makes Moto App Launcher usable as a home screen on non-Motorola ROMs. |  |
+| Enable non-Motorola ROM support | Makes Moto App Launcher usable as a home screen on non-Motorola ROMs. |  |
 
 </details>
 
@@ -482,7 +486,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Nothing OS ROM support](#enable-non-nothing-os-rom-support) | Makes Nothing Launcher usable as a home screen on non-Nothing OS ROMs. |  |
+| Enable non-Nothing OS ROM support | Makes Nothing Launcher usable as a home screen on non-Nothing OS ROMs. |  |
 
 </details>
 
@@ -494,8 +498,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own One UI Home on Galaxy phones. | • Package name<br>• Home Up package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes One UI Home usable as a home screen on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own One UI Home on Galaxy phones. | • Package name<br>• Home Up package name |
+| Enable non-One UI ROM support | Makes One UI Home usable as a home screen on non-One UI ROMs. |  |
 
 </details>
 
@@ -507,8 +511,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-OxygenOS ROM support](#enable-non-oxygenos-rom-support) | Makes the old OxygenOS 11 OnePlus Launcher usable as a home screen on non-OxygenOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OnePlus phones. |  |
+| Enable non-OxygenOS ROM support | Makes the old OxygenOS 11 OnePlus Launcher usable as a home screen on non-OxygenOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OnePlus phones. |  |
 
 </details>
 
@@ -520,8 +524,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus System Launcher usable as a home screen on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics and log uploads to OPPO on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus System Launcher usable as a home screen on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics and log uploads to OPPO on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -531,7 +535,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Icon pack](#icon-pack) | Adds an icon pack choice to Home settings. Root (mount) install only. |  |
+| Icon pack | Adds an icon pack choice to Home settings. Root (mount) install only. |  |
 
 </details>
 
@@ -543,7 +547,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Xperia ROM support](#enable-non-xperia-rom-support) | Makes Xperia Home usable as a home screen on non-Xperia ROMs. |  |
+| Enable non-Xperia ROM support | Makes Xperia Home usable as a home screen on non-Xperia ROMs. |  |
 
 </details>
 
@@ -563,8 +567,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Calculator on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Calculator usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Calculator on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Calculator usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -576,8 +580,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Calendar on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Calendar installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Calendar on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Calendar installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -589,8 +593,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Samsung Capture on Galaxy phones (One UI Core). | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Capture's screen recorder and editor usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Samsung Capture on Galaxy phones (One UI Core). | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Capture's screen recorder and editor usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -602,8 +606,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Clock on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Clock installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Clock on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Clock installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -615,8 +619,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Contacts on Galaxy phones. | • Package name<br>• Samsung Phone package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Contacts installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Contacts on Galaxy phones. | • Package name<br>• Samsung Phone package name |
+| Enable non-One UI ROM support | Makes Samsung Contacts installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -628,8 +632,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Editor Lite on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Editor Lite usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Editor Lite on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Editor Lite usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -641,8 +645,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Email on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Email usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Email on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Email usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -654,8 +658,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Finder on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Finder installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Finder on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Finder installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -667,14 +671,14 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Gallery on Galaxy phones. | • Package name |
-| [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics and crash reports. |  |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Gallery installable and usable on non-One UI ROMs. |  |
-| [Extract text](#extract-text) | Brings back Extract text with an on-device text recognizer. |  |
-| [Navigation bar tabs](#navigation-bar-tabs) | Adds Videos, Favorites and Recent to the navigation bar. | • Videos<br>• Favorites<br>• Recent |
-| [Remove Google services](#remove-google-services) | Turns off Google Maps and Play services location; maps and places are hidden. |  |
-| [Search by content](#search-by-content) | Finds photos by what's in them, such as dogs, food or credit cards, with an on-device model. |  |
-| [Stop remote updates](#stop-remote-updates) | Ignores policies pushed from Samsung's servers. |  |
+| Change package name | Installs next to Samsung's own Gallery on Galaxy phones. | • Package name |
+| Disable telemetry | Turns off Samsung Analytics and crash reports. |  |
+| Enable non-One UI ROM support | Makes Samsung Gallery installable and usable on non-One UI ROMs. |  |
+| Extract text | Brings back Extract text with an on-device text recognizer. |  |
+| Navigation bar tabs | Adds Videos, Favorites and Recent to the navigation bar. | • Videos<br>• Favorites<br>• Recent |
+| Remove Google services | Turns off Google Maps and Play services location; maps and places are hidden. |  |
+| Search by content | Finds photos by what's in them, such as dogs, food or credit cards, with an on-device model. |  |
+| Stop remote updates | Ignores policies pushed from Samsung's servers. |  |
 
 </details>
 
@@ -686,8 +690,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Good Lock on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Runs Good Lock on non-One UI ROMs, listing the modules that work there. |  |
+| Change package name | Installs next to Samsung's own Good Lock on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Runs Good Lock on non-One UI ROMs, listing the modules that work there. |  |
 
 </details>
 
@@ -699,7 +703,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Health sharing on non-Samsung phones](#health-sharing-on-non-samsung-phones) | Lets Health data sharing open on non-Samsung phones (experimental, untested with real accounts). |  |
+| Health sharing on non-Samsung phones | Lets Health data sharing open on non-Samsung phones (experimental, untested with real accounts). |  |
 
 </details>
 
@@ -711,8 +715,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Health Monitor on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Health Monitor usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Health Monitor on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Health Monitor usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -724,8 +728,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Home Up, for the renamed One UI Home. | • Package name<br>• One UI Home package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Runs Home Up on non-One UI ROMs together with the patched One UI Home. |  |
+| Change package name | Installs next to Samsung's own Home Up, for the renamed One UI Home. | • Package name<br>• One UI Home package name |
+| Enable non-One UI ROM support | Runs Home Up on non-One UI ROMs together with the patched One UI Home. |  |
 
 </details>
 
@@ -737,12 +741,12 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Hide scrollbar option](#hide-scrollbar-option) | Brings back the setting to hide the scroll bar. |  |
-| [Hide update badge](#hide-update-badge) | Removes the update red dot from the menu and Settings. |  |
-| [Remove address bar blur](#remove-address-bar-blur) | Solid address and bottom bars instead of the blurred gradient. |  |
-| [Remove tab limit](#remove-tab-limit) | Removes the 99-tab limit. |  |
-| [Remove telemetry](#remove-telemetry) | Stops Samsung's usage logs, analytics and crash reports, and keeps the app offline until its terms are accepted. |  |
-| [Theme color on bottom bar](#theme-color-on-bottom-bar) | The page's theme color also colors the bottom address bar and bottom bar. |  |
+| Hide scrollbar option | Brings back the setting to hide the scroll bar. |  |
+| Hide update badge | Removes the update red dot from the menu and Settings. |  |
+| Remove address bar blur | Solid address and bottom bars instead of the blurred gradient. |  |
+| Remove tab limit | Removes the 99-tab limit. |  |
+| Remove telemetry | Stops Samsung's usage logs, analytics and crash reports, and keeps the app offline until its terms are accepted. |  |
+| Theme color on bottom bar | The page's theme color also colors the bottom address bar and bottom bar. |  |
 
 </details>
 
@@ -754,28 +758,28 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Always incognito](#always-incognito) | Never learns from what you type. |  |
-| [Always use GIPHY](#always-use-giphy) | Shows GIPHY GIFs in every language. |  |
-| [Change app name](#change-app-name) | Renames Samsung Keyboard, so the two keyboards can be told apart. | • App name |
-| [Change package name](#change-package-name) | Installs next to the system Samsung Keyboard under its own package name. | • Package name |
-| [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics, crash reports and typed-text collection. |  |
-| [Emoji 17 picker](#emoji-17-picker) | Selects Samsung’s built-in Emoji 17 tables. Requires a compatible font. Logs a warning and keeps the original picker if the tables cannot be verified. |  |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Keyboard usable on non-One UI ROMs. |  |
-| [Galaxy emoji style](#galaxy-emoji-style) | Use your own Galaxy emoji font for the keyboard grid and previews on build 594075400. Other apps render sent emoji independently. | • Emoji font ZIP |
-| [Hide predictive text download prompt](#hide-predictive-text-download-prompt) | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
-| [Honeyboard Manager](#honeyboard-manager) | Manage your own language packs and Galaxy emoji font after installation. Keep them across in-place updates and back them up together. Build 594075400 only. |  |
-| [Import Samsung language packs](#import-samsung-language-packs) | Choose the original 134890556-byte APK, build 594075400. Imports Galaxy SwiftKey packs with numbered parts and configuration-based filename checks. No models included. Experimental. | • Language pack ZIP |
-| [Kosmic Shimmer](#kosmic-shimmer) | Ten designs, animated backgrounds, RGB key light, companions and battery comparison in Samsung Keyboard → Theme. Build 594075400 only. | • Design<br>• Leuchtfarbe<br>• Leuchteffekt<br>• Leuchtdauer |
-| [Local autocorrect](#local-autocorrect) | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |
-| [Local word completion](#local-word-completion) | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
-| [No GIF tracking](#no-gif-tracking) | Stops GIPHY and Tenor view and share pings. |  |
-| [On-device keyboard microphone](#on-device-keyboard-microphone) | Adds a keyboard microphone for offline German or US English dictation with confirmation. Requires a local speech service and microphone access. | • Use Samsung navigation microphone |
-| [Paste clipboard images](#paste-clipboard-images) | Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history and select an image there to paste. Hold the clipboard title for settings. |  |
-| [Personal local dictionary](#personal-local-dictionary) | Tap + to save individual words on this device or − to remove them. Includes Local word completion. Incompatible with Always incognito. |  |
-| [Remove internet permission](#remove-internet-permission) | Keeps the keyboard offline. GIFs, stickers, translation, AI tools and language downloads stop working. |  |
-| [Show GIFs in every region](#show-gifs-in-every-region) | Shows the GIF board where the phone's region turns it off. |  |
-| [Stop remote updates](#stop-remote-updates) | Ignores keyboard policies pushed from Samsung's servers. |  |
-| [Use bundled typing layouts](#use-bundled-typing-layouts) | Replaces download buttons with layout switches where possible. No prediction models are installed. Leave off to try regular downloads. |  |
+| Always incognito | Never learns from what you type. |  |
+| Always use GIPHY | Shows GIPHY GIFs in every language. |  |
+| Change app name | Renames Samsung Keyboard, so the two keyboards can be told apart. | • App name |
+| Change package name | Installs next to the system Samsung Keyboard under its own package name. | • Package name |
+| Disable telemetry | Turns off Samsung Analytics, crash reports and typed-text collection. |  |
+| Emoji 17 picker | Selects Samsung’s built-in Emoji 17 tables. Requires a compatible font. Logs a warning and keeps the original picker if the tables cannot be verified. |  |
+| Enable non-One UI ROM support | Makes Samsung Keyboard usable on non-One UI ROMs. |  |
+| Galaxy emoji style | Use your own Galaxy emoji font for the keyboard grid and previews on build 594075400. Other apps render sent emoji independently. | • Emoji font ZIP |
+| Hide predictive text download prompt | Hides pending model reads on non-Samsung phones, including internal checks. Leave off for downloads. |  |
+| Honeyboard Manager | Manage your own language packs and Galaxy emoji font after installation. Keep them across in-place updates and back them up together. Build 594075400 only. |  |
+| Import Samsung language packs | Choose the original 134890556-byte APK, build 594075400. Imports Galaxy SwiftKey packs with numbered parts and configuration-based filename checks. No models included. Experimental. | • Language pack ZIP |
+| Kosmic Shimmer | Ten designs, animated backgrounds, RGB key light, companions and battery comparison in Samsung Keyboard → Theme. Build 594075400 only. | • Design<br>• Leuchtfarbe<br>• Leuchteffekt<br>• Leuchtdauer |
+| Local autocorrect | Corrects selected high-confidence typos after a space on Android 14+. Includes Local word completion. Tap the undo suggestion to revert. |  |
+| Local word completion | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
+| No GIF tracking | Stops GIPHY and Tenor view and share pings. |  |
+| On-device keyboard microphone | Adds a keyboard microphone for offline German or US English dictation with confirmation. Requires a local speech service and microphone access. | • Use Samsung navigation microphone |
+| Paste clipboard images | Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history and select an image there to paste. Hold the clipboard title for settings. |  |
+| Personal local dictionary | Tap + to save individual words on this device or − to remove them. Includes Local word completion. Incompatible with Always incognito. |  |
+| Remove internet permission | Keeps the keyboard offline. GIFs, stickers, translation, AI tools and language downloads stop working. |  |
+| Show GIFs in every region | Shows the GIF board where the phone's region turns it off. |  |
+| Stop remote updates | Ignores keyboard policies pushed from Samsung's servers. |  |
+| Use bundled typing layouts | Replaces download buttons with layout switches where possible. No prediction models are installed. Leave off to try regular downloads. |  |
 
 </details>
 
@@ -787,25 +791,25 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Bigger size range](#bigger-size-range) | Lets the keyboard be resized smaller and taller. |  |
-| [Build SBoard](#build-sboard) | Builds SBoard, its own keyboard app with its own name and icon. | • Package name<br>• App name |
-| [Faster backspace](#faster-backspace) | Backspace deletes twice as fast at every speed. |  |
-| [Faster suggestion animations](#faster-suggestion-animations) | Halves the suggestion bar's animation time. |  |
-| [Frosted glass](#frosted-glass) | Makes the keyboard background see-through and blurred. |  |
-| [Hide Bitmoji and mojitok](#hide-bitmoji-and-mojitok) | Removes the Bitmoji and mojitok sticker services. |  |
-| [Hide Galaxy AI](#hide-galaxy-ai) | Removes Galaxy AI from the toolbar, stickers and settings. |  |
-| [Hide Samsung Pass](#hide-samsung-pass) | Removes the Samsung Pass button from the toolbar. |  |
-| [Hide Translate](#hide-translate) | Removes the Translate button from the toolbar. |  |
-| [Hide new badges](#hide-new-badges) | Removes the "new" dots from the toolbar and emoji tabs. |  |
-| [Hide store links](#hide-store-links) | Removes the Galaxy Store sticker button and Contact us. |  |
-| [Hide tips](#hide-tips) | Stops the keyboard's pop-up tips. |  |
-| [Key vibration length](#key-vibration-length) | Adds a key vibration length slider to Touch feedback (One UI). |  |
-| [More toolbar buttons](#more-toolbar-buttons) | Shows more buttons on the toolbar before the ... button. | • Buttons |
-| [No contacts access](#no-contacts-access) | Removes the contacts permission (names in suggestions). |  |
-| [On-device dictation for selected text](#on-device-dictation-for-selected-text) | Adds an Offline dictation action to the Android text selection menu for German and US English. Requires microphone access and an on-device recognizer. |  |
-| [One-handed keyboard on every phone](#one-handed-keyboard-on-every-phone) | Offers the one-handed keyboard mode on every phone. |  |
-| [Pure black theme](#pure-black-theme) | Makes the Dark and Solid dark themes pure black. |  |
-| [Voice input without navigation bar button](#voice-input-without-navigation-bar-button) | Starts voice input without asking for the keyboard button on the navigation bar. |  |
+| Bigger size range | Lets the keyboard be resized smaller and taller. |  |
+| Build SBoard | Builds SBoard, its own keyboard app with its own name and icon. | • Package name<br>• App name |
+| Faster backspace | Backspace deletes twice as fast at every speed. |  |
+| Faster suggestion animations | Halves the suggestion bar's animation time. |  |
+| Frosted glass | Makes the keyboard background see-through and blurred. |  |
+| Hide Bitmoji and mojitok | Removes the Bitmoji and mojitok sticker services. |  |
+| Hide Galaxy AI | Removes Galaxy AI from the toolbar, stickers and settings. |  |
+| Hide Samsung Pass | Removes the Samsung Pass button from the toolbar. |  |
+| Hide Translate | Removes the Translate button from the toolbar. |  |
+| Hide new badges | Removes the "new" dots from the toolbar and emoji tabs. |  |
+| Hide store links | Removes the Galaxy Store sticker button and Contact us. |  |
+| Hide tips | Stops the keyboard's pop-up tips. |  |
+| Key vibration length | Adds a key vibration length slider to Touch feedback (One UI). |  |
+| More toolbar buttons | Shows more buttons on the toolbar before the ... button. | • Buttons |
+| No contacts access | Removes the contacts permission (names in suggestions). |  |
+| On-device dictation for selected text | Adds an Offline dictation action to the Android text selection menu for German and US English. Requires microphone access and an on-device recognizer. |  |
+| One-handed keyboard on every phone | Offers the one-handed keyboard mode on every phone. |  |
+| Pure black theme | Makes the Dark and Solid dark themes pure black. |  |
+| Voice input without navigation bar button | Starts voice input without asking for the keyboard button on the navigation bar. |  |
 
 </details>
 
@@ -817,7 +821,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Messages installable and usable on non-One UI ROMs. |  |
+| Enable non-One UI ROM support | Makes Samsung Messages installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -829,8 +833,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Modes and Routines on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Modes and Routines installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Modes and Routines on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Modes and Routines installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -842,9 +846,9 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Music on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Music installable and usable on non-One UI ROMs. |  |
-| [Follow system font size](#follow-system-font-size) | Scales Samsung Music's text with the phone's font size. |  |
+| Change package name | Installs next to Samsung's own Music on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Music installable and usable on non-One UI ROMs. |  |
+| Follow system font size | Scales Samsung Music's text with the phone's font size. |  |
 
 </details>
 
@@ -856,8 +860,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own My Files on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung My Files installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own My Files on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung My Files installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -869,12 +873,12 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Notes on Galaxy phones. | • Package name |
-| [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics, crash reports, usage surveys and marketing data. |  |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Notes installable and usable on non-One UI ROMs. |  |
-| [Import and export notes](#import-and-export-notes) | Adds Import notes and Export notes (.sdocx files) to Settings. |  |
-| [Remove Google services](#remove-google-services) | Starts Firebase only for Samsung Cloud sync and removes the Play review prompt and Google Meet sharing. |  |
-| [Samsung account sign-in](#samsung-account-sign-in) | Signs in to your Samsung account on Samsung's web page to sync with Samsung Cloud (experimental). |  |
+| Change package name | Installs next to Samsung's own Notes on Galaxy phones. | • Package name |
+| Disable telemetry | Turns off Samsung Analytics, crash reports, usage surveys and marketing data. |  |
+| Enable non-One UI ROM support | Makes Samsung Notes installable and usable on non-One UI ROMs. |  |
+| Import and export notes | Adds Import notes and Export notes (.sdocx files) to Settings. |  |
+| Remove Google services | Starts Firebase only for Samsung Cloud sync and removes the Play review prompt and Google Meet sharing. |  |
+| Samsung account sign-in | Signs in to your Samsung account on Samsung's web page to sync with Samsung Cloud (experimental). |  |
 
 </details>
 
@@ -886,8 +890,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own One Hand Operation + on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Runs One Hand Operation + on non-One UI ROMs through an accessibility service. |  |
+| Change package name | Installs next to Samsung's own One Hand Operation + on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Runs One Hand Operation + on non-One UI ROMs through an accessibility service. |  |
 
 </details>
 
@@ -899,8 +903,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Phone on Galaxy phones. | • Package name<br>• Samsung Contacts package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Runs Samsung Phone on non-One UI ROMs; your default phone app still handles calls. |  |
+| Change package name | Installs next to Samsung's own Phone on Galaxy phones. | • Package name<br>• Samsung Contacts package name |
+| Enable non-One UI ROM support | Runs Samsung Phone on non-One UI ROMs; your default phone app still handles calls. |  |
 
 </details>
 
@@ -912,8 +916,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Photo Editor on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Photo Editor installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Photo Editor on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Photo Editor installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -925,8 +929,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Reminder on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Reminder installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Reminder on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Reminder installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -938,8 +942,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Screen Recorder on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Screen Recorder installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Screen Recorder on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Screen Recorder installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -951,9 +955,9 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Sound Assistant on Galaxy phones. | • Package name |
-| [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics and crash reports. |  |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Runs Sound Assistant on non-One UI ROMs, where only Individual app volumes work. |  |
+| Change package name | Installs next to Samsung's own Sound Assistant on Galaxy phones. | • Package name |
+| Disable telemetry | Turns off Samsung Analytics and crash reports. |  |
+| Enable non-One UI ROM support | Runs Sound Assistant on non-One UI ROMs, where only Individual app volumes work. |  |
 
 </details>
 
@@ -965,10 +969,10 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Video Library on Galaxy phones. | • Package name |
-| [Disable telemetry](#disable-telemetry) | Turns off Samsung Analytics and crash reports. |  |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Video Library installable on Android 15+ and usable on non-One UI ROMs. |  |
-| [Hide end of support notice](#hide-end-of-support-notice) | Removes the notice that Samsung discontinued the app. |  |
+| Change package name | Installs next to Samsung's own Video Library on Galaxy phones. | • Package name |
+| Disable telemetry | Turns off Samsung Analytics and crash reports. |  |
+| Enable non-One UI ROM support | Makes Samsung Video Library installable on Android 15+ and usable on non-One UI ROMs. |  |
+| Hide end of support notice | Removes the notice that Samsung discontinued the app. |  |
 
 </details>
 
@@ -980,8 +984,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Video Player on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Video Player installable and usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Video Player on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Video Player installable and usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -993,8 +997,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Voice Recorder on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Voice Recorder usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Voice Recorder on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Voice Recorder usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -1006,8 +1010,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Weather on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Makes Samsung Weather usable on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Weather on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Makes Samsung Weather usable on non-One UI ROMs. |  |
 
 </details>
 
@@ -1019,8 +1023,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to Samsung's own Wonderland on Galaxy phones. | • Package name |
-| [Enable non-One UI ROM support](#enable-non-one-ui-rom-support) | Runs Wonderland on non-One UI ROMs. |  |
+| Change package name | Installs next to Samsung's own Wonderland on Galaxy phones. | • Package name |
+| Enable non-One UI ROM support | Runs Wonderland on non-One UI ROMs. |  |
 
 </details>
 
@@ -1040,7 +1044,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Calendar usable on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Calendar usable on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -1052,7 +1056,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Compass usable on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Compass usable on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -1064,7 +1068,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Gallery installable and usable on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Gallery installable and usable on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -1076,7 +1080,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Gallery Editor installable and usable on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Gallery Editor installable and usable on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -1088,9 +1092,9 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Notes installable and usable on non-Xiaomi ROMs. |  |
-| [Import MIUI backup](#import-miui-backup) | Adds Import MIUI backup to Settings, for notes from a Xiaomi phone's local backup. |  |
-| [Import from Xiaomi Cloud](#import-from-xiaomi-cloud) | Copies your notes from Xiaomi Cloud (i.mi.com) into the app. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Notes installable and usable on non-Xiaomi ROMs. |  |
+| Import MIUI backup | Adds Import MIUI backup to Settings, for notes from a Xiaomi phone's local backup. |  |
+| Import from Xiaomi Cloud | Copies your notes from Xiaomi Cloud (i.mi.com) into the app. |  |
 
 </details>
 
@@ -1102,7 +1106,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Recorder installable and usable on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Recorder installable and usable on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -1114,7 +1118,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Scanner usable on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Scanner usable on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -1126,7 +1130,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Screen Recorder installable and usable on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Screen Recorder installable and usable on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -1138,7 +1142,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-HyperOS ROM support](#enable-non-hyperos-rom-support) | Makes Xiaomi Weather usable on non-Xiaomi ROMs. |  |
+| Enable non-HyperOS ROM support | Makes Xiaomi Weather usable on non-Xiaomi ROMs. |  |
 
 </details>
 
@@ -1158,7 +1162,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Nothing OS ROM support](#enable-non-nothing-os-rom-support) | Makes Nothing Gallery usable on non-Nothing OS ROMs. |  |
+| Enable non-Nothing OS ROM support | Makes Nothing Gallery usable on non-Nothing OS ROMs. |  |
 
 </details>
 
@@ -1170,7 +1174,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Nothing OS ROM support](#enable-non-nothing-os-rom-support) | Makes Nothing Recorder installable and usable on non-Nothing OS ROMs. |  |
+| Enable non-Nothing OS ROM support | Makes Nothing Recorder installable and usable on non-Nothing OS ROMs. |  |
 
 </details>
 
@@ -1182,7 +1186,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Nothing OS ROM support](#enable-non-nothing-os-rom-support) | Opens Nothing Screenshot's editor on any image on non-Nothing OS ROMs. |  |
+| Enable non-Nothing OS ROM support | Opens Nothing Screenshot's editor on any image on non-Nothing OS ROMs. |  |
 
 </details>
 
@@ -1202,7 +1206,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Calculator usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Calculator usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1214,7 +1218,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Calendar usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Calendar usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1226,7 +1230,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Clock usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Clock usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1238,7 +1242,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Compass usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Compass usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1250,7 +1254,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Files usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Files usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1262,7 +1266,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Notes usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Notes usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1274,7 +1278,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Recorder usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Recorder usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1286,7 +1290,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Screen recording usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Screen recording usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1298,7 +1302,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Makes Honor Video Player installable and usable on non-Honor ROMs. |  |
+| Enable non-MagicOS ROM support | Makes Honor Video Player installable and usable on non-Honor ROMs. |  |
 
 </details>
 
@@ -1310,7 +1314,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-MagicOS ROM support](#enable-non-magicos-rom-support) | Runs Honor Weather on non-Honor phones with forecasts from Open-Meteo. |  |
+| Enable non-MagicOS ROM support | Runs Honor Weather on non-Honor phones with forecasts from Open-Meteo. |  |
 
 </details>
 
@@ -1330,7 +1334,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-RedMagic ROM support](#enable-non-redmagic-rom-support) | Makes RedMagic Game Space usable on non-RedMagic ROMs. |  |
+| Enable non-RedMagic ROM support | Makes RedMagic Game Space usable on non-RedMagic ROMs. |  |
 
 </details>
 
@@ -1350,7 +1354,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-LG ROM support](#enable-non-lg-rom-support) | Makes LG Gallery installable and usable on non-LG ROMs. |  |
+| Enable non-LG ROM support | Makes LG Gallery installable and usable on non-LG ROMs. |  |
 
 </details>
 
@@ -1362,7 +1366,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Remove telemetry](#remove-telemetry) | Stops the Facebook SDK and Firebase Analytics from contacting their servers. |  |
+| Remove telemetry | Stops the Facebook SDK and Firebase Analytics from contacting their servers. |  |
 
 </details>
 
@@ -1374,7 +1378,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-LG ROM support](#enable-non-lg-rom-support) | Makes LG QuickMemo+ installable and usable on non-LG ROMs. |  |
+| Enable non-LG ROM support | Makes LG QuickMemo+ installable and usable on non-LG ROMs. |  |
 
 </details>
 
@@ -1394,8 +1398,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Calculator installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Calculator installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1405,9 +1409,9 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [No background running](#no-background-running) | Stops the camera's processing service once photos are saved. Root (mount) install only. |  |
-| [Open photos in your gallery app](#open-photos-in-your-gallery-app) | Opens photos in your gallery app when OPPO's gallery is disabled or removed. Root (mount) install only. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics and automatic log reports to OPPO. Root (mount) install only. |  |
+| No background running | Stops the camera's processing service once photos are saved. Root (mount) install only. |  |
+| Open photos in your gallery app | Opens photos in your gallery app when OPPO's gallery is disabled or removed. Root (mount) install only. |  |
+| Remove telemetry | Stops usage statistics and automatic log reports to OPPO. Root (mount) install only. |  |
 
 </details>
 
@@ -1419,8 +1423,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Clock installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Clock installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1432,8 +1436,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Compass installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Compass installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1445,9 +1449,9 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Change package name](#change-package-name) | Installs next to the phone's own Contacts app under its own package name. | • Package name |
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Runs OnePlus Contacts on non-ColorOS ROMs; your default phone app still handles calls. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Change package name | Installs next to the phone's own Contacts app under its own package name. | • Package name |
+| Enable non-ColorOS ROM support | Runs OnePlus Contacts on non-ColorOS ROMs; your default phone app still handles calls. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1459,8 +1463,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Documents installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Documents installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1472,8 +1476,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus My Files installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus My Files installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1485,8 +1489,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Notes installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Notes installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1498,8 +1502,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Photos installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Photos installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1511,8 +1515,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Recorder installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Recorder installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1524,8 +1528,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Screen Recording installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Screen Recording installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1537,8 +1541,8 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-ColorOS ROM support](#enable-non-coloros-rom-support) | Makes OnePlus Weather installable and usable on non-ColorOS ROMs. |  |
-| [Remove telemetry](#remove-telemetry) | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
+| Enable non-ColorOS ROM support | Makes OnePlus Weather installable and usable on non-ColorOS ROMs. |  |
+| Remove telemetry | Stops usage statistics to OPPO's statistics service on OPPO, OnePlus and realme phones. |  |
 
 </details>
 
@@ -1558,7 +1562,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Xperia ROM support](#enable-non-xperia-rom-support) | Makes Sony Album usable on non-Xperia ROMs. |  |
+| Enable non-Xperia ROM support | Makes Sony Album usable on non-Xperia ROMs. |  |
 
 </details>
 
@@ -1570,7 +1574,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Xperia ROM support](#enable-non-xperia-rom-support) | Makes Sony Music usable on non-Xperia ROMs. |  |
+| Enable non-Xperia ROM support | Makes Sony Music usable on non-Xperia ROMs. |  |
 
 </details>
 
@@ -1582,7 +1586,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 
 | Patch | Description | Options |
 |----------|----------------|-----------|
-| [Enable non-Xperia ROM support](#enable-non-xperia-rom-support) | Makes Xperia Keyboard usable on non-Xperia ROMs. |  |
+| Enable non-Xperia ROM support | Makes Xperia Keyboard usable on non-Xperia ROMs. |  |
 
 </details>
 

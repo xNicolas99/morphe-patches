@@ -1,165 +1,172 @@
 # Nicolas Patches
 
-## 2.11.0-dev.28 (21. Dezember 2026)
+## 2.11.0-dev.29 (2026-12-22)
+
+- Samsung Keyboard setzt die Suche nach Screenshots und die Prüfung kopierter Bilder nach einer Unterbrechung fort. Beim Neustart im selben Eingabefeld bleibt die mittige Vorschau erhalten. Ein Tipp öffnet den Verlauf.
+- Samsung Keyboard wahrt die Ordnerwahl und überspringt Bilder aus einer Pause des Samsung-Verlaufs. Bei gleichem Zeitstempel im gewählten Ordner können mehrere Aufnahmen ankommen. Für eine verspätete Übernahme bleibt die vorherige temporäre Aufnahme kurz lesbar.
+- Samsung Keyboard bietet bei beschädigter Paketauswahl eine bestätigte Wiederherstellung an und bereinigt verwaiste Importvorschauen. Der Akkuvergleich verwirft Paare ohne gezeichneten Effekt.
+- Für Samsung Keyboard sind vier versionsgebundene Patches jetzt ausdrücklich auf Build `594075400` eingeschränkt. Die Prüfungen für APK-Berechtigungen und Katalogmarken schlagen bei fehlerhaften Eingaben fehl. Im Katalog sind die Patchnamen ohne defekte Sprunglinks lesbar.
+
+## 2.11.0-dev.28 (2026-12-21)
 
 - **Paste clipboard images** öffnet beim Antippen des Zwischenablageknopfs immer den Samsung-Verlauf, auch wenn dort ein Screenshot oder ein kopiertes Bild zu sehen ist. Erst im Verlauf wählst du ein Bild zum Einfügen aus.
 - Beim Aktualisieren derselben Vorschau bleibt die Miniatur an ihrem Platz. Blendet sich die Tastatur im selben Eingabefeld kurz aus, kann sie das Bild erneut anzeigen, ohne es neu zu laden. Ersetzt du ein kopiertes Bild bei geschlossener Tastatur durch Text, verwirft die Tastatur die alte Miniatur.
 - Die Tastatur prüft die erste Medienmeldung sofort und verwendet die beim Speichern erzeugte Miniatur weiter. Ist die Leiste beim Öffnen noch im Aufbau, prüft sie deren Position für kurze Zeit erneut.
 
-## 2.11.0-dev.27 (21. Dezember 2026)
+## 2.11.0-dev.27 (2026-12-21)
 
 - **Paste clipboard images** überspringt Screenshots aus ausgeschalteten Zeiträumen auch dann, wenn du den Schalter in Samsungs Einstellungen bei geschlossener Tastatur bedienst. Beim Ausschalten verfallen die Vorschau und noch ausstehende Übergaben.
 - Ist die Freigabe für den gewählten Screenshot-Ordner abgelaufen oder verweigert der Anbieter den Zugriff, zeigt die Erkennung **Aus**. Ein Tipp öffnet die Ordnerwahl. Die Suche bleibt auf den gewählten Ordner beschränkt.
 - Die lokale Diagnose unterscheidet ausgewählte Fotos (`HB-CL-310`), eine fehlende Startzeit (`HB-CL-311`) und eine abgelehnte Medienabfrage (`HB-CL-312`). Die Tastaturleiste bleibt unverändert.
 
-## 2.11.0-dev.26 (21. Dezember 2026)
+## 2.11.0-dev.26 (2026-12-21)
 
 - **Paste clipboard images** korrigiert den Schalter „Screenshots automatisch erkennen“. Ein bewusster Tipp schaltet die zugehörige Samsung-Einstellung in der gepatchten Tastatur mit um. Installation und Update lassen ein gespeichertes „Aus“ bestehen.
 - Nach dem Einschalten berücksichtigt die Tastatur nur neue Aufnahmen. Eine vorhandene Ordnerfreigabe bleibt auf den gewählten Ordner beschränkt. Wird die Ordnerauswahl abgebrochen, bleibt die Erkennung aus.
 - Der Dialog „Bilder“ erklärt, dass er selbst vor Screenshots geschützt ist. Der lokale Diagnosecode `HB-CL-309` weist auf gesperrte Verwaltungseinstellungen hin.
 
-## 2.11.0-dev.25 (21. Dezember 2026)
+## 2.11.0-dev.25 (2026-12-21)
 
 - **Paste clipboard images** startet die Suche auch dann, wenn das Chatfeld erst nach der Tastatur bereit ist oder die App die Eingabeverbindung ersetzt. Beim Öffnen des Verlaufs prüft die Tastatur erneut auf frische Screenshots.
 - Eine blockierte Medienabfrage der vorherigen App lässt sich beim Wechsel abbrechen. Ein älterer Treffer verhindert die kurze Nachprüfung auf eine noch nicht fertig gespeicherte Aufnahme nicht mehr.
 - Fehlgeschlagene Übergaben können beim nächsten geeigneten Chatfeld nachgeholt werden. Die lokale Diagnose unterscheidet fehlende Aufnahmen, ausstehende Übergaben und Bilder, die Samsung bereits erhalten hat.
 - In Feldern ohne direkte Bildannahme öffnet die mittige Screenshot-Vorschau nach der Übergabe an Samsung den Verlauf. Die Leiste behält ihre Größe.
 
-## 2.11.0-dev.24 (20. Dezember 2026)
+## 2.11.0-dev.24 (2026-12-20)
 
 - **Paste clipboard images** prüft beim Öffnen und bei Änderungsmeldungen kurz nach, wenn Android einen Screenshot noch speichert. Die Erkennung erholt sich nach kurzem Ausblenden der Tastatur. Bei gleicher Aufnahmezeit unterscheidet sie neuere Bilder anhand der MediaStore-ID.
 - Leere Vorschlagsfelder lassen die mittige Vorschau wieder zu. Echte Wortvorschläge haben Vorrang. Ein Tipp auf eine gerade überholte Miniatur fügt das vorige Bild nicht mehr ein.
 - Sind alle Plätze im optionalen Zusatzarchiv angeheftet, bleiben die Pins erhalten. Solange das Speicherlimit ausreicht, kann der neue Screenshot für fünf Minuten zur Vorschau und zur Übergabe an Samsungs Verlauf bereitstehen.
 
-## 2.11.0-dev.23 (17. Dezember 2026)
+## 2.11.0-dev.23 (2026-12-17)
 
 - **Paste clipboard images** entfernt die zusätzliche Miniatur am rechten Rand. Die Werkzeug- und Vorschlagsleiste behält ihre volle Breite.
 - In geeigneten Feldern kann eine Vorschau am mittig angeordneten Zwischenablageknopf erscheinen. Antippen fügt das Bild ein, Gedrückthalten öffnet den Verlauf. Samsung-Vorschläge bleiben frei. Die automatische Screenshot-Erkennung und das Speichern im Verlauf bleiben unverändert.
 
-## 2.11.0-dev.22 (16. Dezember 2026)
+## 2.11.0-dev.22 (2026-12-16)
 
 - **Paste clipboard images** übergibt Bilder an Samsungs Zwischenablage. Die zusätzliche Uhr und die Ordner-Schaltfläche entfallen. Die neueste Vorschau bleibt innerhalb der Samsung-Leiste.
 - Bei bestehendem Fotozugriff werden frische Screenshots automatisch berücksichtigt. Zum Anpassen die Überschrift **Zwischenablage** gedrückt halten. Der Samsung-Verlauf kann Bilder länger als die fünfminütige Vorschau speichern.
 - Die App-Übersicht im README und der Projektstand in `AGENTS.md` werden gemeinsam mit dem Katalog aktualisiert und in der CI geprüft.
 
-## 2.11.0-dev.21 (16. Dezember 2026)
+## 2.11.0-dev.21 (2026-12-16)
 
 - **Paste clipboard images** zeigt das aktuelle Bild in der bestehenden Samsung-Leiste. Die zusätzliche Uhrzeile entfällt. In Samsungs Zwischenablage erscheinen die Bilder zusammen mit den Texten, auch bei leerem Textverlauf.
 - Für neue Screenshots den Ordner einmal über **Zwischenablage → Screenshots zulassen** bestätigen. Die Vorschau funktioniert auch bei ausgeschaltetem Bildverlauf.
 
-## 2.11.0-dev.20 (16. Dezember 2026)
+## 2.11.0-dev.20 (2026-12-16)
 
 - Die Quelle heißt jetzt **Nicolas Patches**. Der [Link auf main](https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.json) liefert alle 281 Patches. Die bisherige URL und der Signaturschlüssel bleiben gültig.
 - **Paste clipboard images** erkennt kopierte Bilder auch bei verzögerter Bereitstellung. Über das Uhrsymbol lassen sich Bildverlauf und Screenshot-Erkennung getrennt einschalten. Beide Optionen sind standardmäßig aus.
 - **Kosmic Shimmer** passt den Leuchtrand auch beim Nachleuchten an die aktuelle Tastengröße an. Das verhindert ein zusätzliches Quadrat auf Buchstaben, Funktionstasten und der Leertaste.
 
-## 2.11.0-dev.19 (15. Dezember 2026)
+## 2.11.0-dev.19 (2026-12-15)
 
 - **Kosmic Shimmer** enthält zehn Designs, elf animierte Hintergründe, drei optionale Begleiter, RGB-Farben und neue Tasteneffekte. Der bisherige Schalter und die vier Startoptionen bleiben erhalten.
 - **Theme → Tastendesign → Akku** steuert die Pause und zeigt Laufzeiten. Ein optionaler Vergleich schätzt die Differenz der Geräteentladung zwischen einer statischen und einer bewegten Tastatur. Messwerte bleiben auf dem Gerät.
 - Fehlercodes HB-KS-092 bis HB-KS-097 ergänzen die Diagnose. Es werden keine neuen Berechtigungen angefordert.
 
-## 2.11.0-dev.18 (15. Dezember 2026)
+## 2.11.0-dev.18 (2026-12-15)
 
 - **Samsung-Tastatur → Theme → Tastendesign** bietet bei aktivem Kosmic Shimmer drei Designs, drei Leuchtfarben, den Effekt und die Leuchtdauer. Die kleine Tastenreihe zeigt das Ergebnis, ohne Text einzugeben.
 - Die Tastatur speichert die Auswahl lokal. Nach dem einmaligen Update lassen sich die Farben jederzeit ändern. Die Optionen in Morphe dienen als Startwerte und können auf der Theme-Seite wiederhergestellt werden.
 - Die neuen [Fehlercodes](HONEYBOARD_ERRORS.md) unterscheiden Probleme bei den Farbvarianten, dem Einfügen der Bedienelemente und dem Aktualisieren der Tastatur.
 
-## 2.11.0-dev.17 (15. Dezember 2026)
+## 2.11.0-dev.17 (2026-12-15)
 
 - Mit **Kosmic Shimmer** lässt sich das Tastatur-Theme bei eingeschaltetem Android-Dark-Mode auswählen. Der Hinweis zum Ausschalten des Dark Mode entfällt. Die Seite schließt sich beim Fokuswechsel nicht mehr wegen des Dark Mode.
 - Die neuen [Fehlercodes HB-KS-061 bis HB-KS-064](HONEYBOARD_ERRORS.md) unterscheiden die betroffenen Prüfungen. Die automatische dunkle Farbwahl und die übrigen Bedingungen für die Theme-Auswahl bleiben erhalten.
 
-## 2.11.0-dev.16 (15. Dezember 2026)
+## 2.11.0-dev.16 (2026-12-15)
 
 - **Kosmic Shimmer** ergänzt drei dunkle Designs für Samsung Keyboard 594075400. Am Zahnrad lassen sich Leuchtfarbe, Fläche oder Rand und die Dauer des Leuchtrands wählen. Der Patch ist standardmäßig aus.
 - Die Prüfungen der Tastaturpatches melden [Fehlercodes](HONEYBOARD_ERRORS.md). Dazu gehören auch falsche APK-Builds, konkurrierende Designs und der versehentliche Import einer Installer-ZIP als Emoji-Schrift.
 
-## 2.11.0-dev.15 (15. Dezember 2026)
+## 2.11.0-dev.15 (2026-12-15)
 
 - **Honeyboard Manager** bietet auf Build 594075400 ein optionales Startsymbol zum Importieren, Auswählen und Sichern von Sprachmodellen und Emoji-Schrift. Der Manager kann mehrere Exporte bis zu 32 Sprachen zusammenführen. Die gespeicherte Auswahl bleibt bei Updates derselben Installation erhalten.
 - [Honeyboard Sicherung 1.0](tools/honeyboard-backup/README.md) liest die in einer älteren gepatchten APK eingebetteten Pakete und überprüft die gespeicherte ZIP durch erneutes Einlesen. Die eigenständige Hilfs-App benötigt keine Berechtigungen.
 
-## 2.11.0-dev.14 (15. Dezember 2026)
+## 2.11.0-dev.14 (2026-12-15)
 
 - **Galaxy emoji style** ermöglicht eine eigene Emoji-Schrift im Raster und in den Vorschaufenstern von Samsung Keyboard 594075400. Der Patch ist standardmäßig aus und kann mit **Emoji 17 picker** kombiniert werden.
 - [Galaxy-Emojis 1.0](tools/galaxy-emoji/README.md) zeigt eine Vorschau und kann die vom Gerät bereitgestellte Emoji-Schrift über den Android-Dateidialog speichern. Die App benötigt keine Berechtigungen. Das Patchpaket enthält keine Emoji-Schrift.
 
-## 2.11.0-dev.13 (15. Dezember 2026)
+## 2.11.0-dev.13 (2026-12-15)
 
 - [Sprachpakete 2.5](tools/galaxy-transfer/README.md) und **Import Samsung language packs** erkennen eine einzelne zusätzliche Binärdatei mit langer oder zusammengesetzter Endung, wenn die Konfiguration die Datei nennt und das Paket die übrigen Prüfungen besteht.
 - Der Modellindex überträgt zulässige Namen in UTF-8. Die Diagnose beschreibt die Form abgelehnter Endungen und zeigt keine vollständigen Dateinamen an.
 
-## 2.11.0-dev.12 (15. Dezember 2026)
+## 2.11.0-dev.12 (2026-12-15)
 
 - [Sprachpakete 2.4](tools/galaxy-transfer/README.md) und **Import Samsung language packs** berücksichtigen SwiftKey-Modelle mit nummerierten Teilen ohne separate `.lm`. Die Binärprüfung bezieht sich dabei nur auf die passenden Modellteile im Hauptordner.
 - Eine einzelne Zusatzdatei ohne Endung wird bei passender Paketstruktur geprüft, wenn die zugehörige `.config` sie ausdrücklich nennt. Unbestätigte Dateien bleiben ausgeschlossen.
 - Die Modellprüfung unterscheidet Probleme mit Dateityp, Name, Dateigröße und Inhalt. Die letzte Dienstmeldung wird gesondert angezeigt.
 
-## 2.11.0-dev.11 (15. Dezember 2026)
+## 2.11.0-dev.11 (2026-12-15)
 
 - **Import Samsung language packs** und [Sprachpakete 2.3](tools/galaxy-transfer/README.md) verwenden den Sprachkatalog aus der Tastatur. Damit entfallen die beiden festen Listen mit je 44 Kennungen und die Sonderregel für Koreanisch.
 - **Alle auswählen** markiert die passenden Pakete auf dem Galaxy. Beim Import bleiben regionale Kennungen und Sprachen mit längeren Kürzeln erhalten. Bestehende ZIPs bleiben lesbar.
 - Die beiden Programme nutzen dieselbe Prüfung für Grundmodelle, Zusatzdateien, nummerierte Modellteile, die Variante mit einer `.vf` und die Emoji-Suche. Für neue Kennungen in einem bekannten Format genügt die gemeinsame ZIP. Andere Engines und unbekannte Dateiformate brauchen weiterhin eine eigene Prüfung.
 
-## 2.11.0-dev.10 (15. Dezember 2026)
+## 2.11.0-dev.10 (2026-12-15)
 
 - **Import Samsung language packs** und [Sprachpakete 2.2](tools/galaxy-transfer/README.md) erkennen eine zusätzliche Variante des koreanischen SwiftKey-Modells. Der Ordner `ko` bleibt erhalten. Die Variante enthält eine `.vf` und benötigt keine `.lm1`. Für andere Pakete gelten die bisherigen Dateitypen.
 - Das Galaxy meldete zehn Dateien im Hauptordner und einen Unterordner. Die Modellprüfung zeigt nun auch bei Koreanisch eine Übersicht der Dateitypen im Unterordner. Unbekannte Ordner werden weiterhin abgelehnt.
 - Die Prüfung mit nachgestellten Daten umfasst Koreanisch allein sowie gemeinsam mit Deutsch und Englisch (USA). Der Test mit dem Originalmodell auf dem Gerät bleibt offen.
 
-## 2.11.0-dev.9 (15. Dezember 2026)
+## 2.11.0-dev.9 (2026-12-15)
 
 - **Import Samsung language packs** ersetzt **Import German Samsung model**. Der Import unterstützt eine gemeinsame ZIP mit bis zu 16 eigenen Paketen und 128 MiB entpackter Gesamtgröße. Alte deutsche Einzelarchive bleiben gültig. Vorhandene private Downloads haben pro Sprache Vorrang.
 - Die Versionsprüfung nennt die erkannte Buildnummer bei einem anderen APK-Build. Für den geprüften Scanner die unveränderte APK 5.9.40.75 mit Build 594075400 und 134.890.556 Byte aus dem Speicher wählen.
 - [Sprachpakete](tools/galaxy-transfer/README.md) erkennt auf dem Galaxy ein deutsches Paket in der Testkopie und Englisch (USA) in den Werksdaten. Die Übernahme mehrerer Sprachen wurde mit künstlichen Inhalten getestet. Die native Texterkennung auf HyperOS steht noch aus.
 
-## 2.11.0-dev.8 (15. Dezember 2026)
+## 2.11.0-dev.8 (2026-12-15)
 
 - **Import German Samsung model** unterstützt private Galaxy-Exporte mit `de_tf`, den Punktdateien `.config`, den nummerierten Modellteilen und dem getrennten Ordner `emoji_search`. Die Sprachzuordnung bleibt auf den importierten Ordner in Build 594075400 begrenzt.
 - [DE-Sprachtest 1.6](tools/galaxy-transfer/README.md) erkannte auf einem Galaxy 15 Dateien in der getrennten Kopie. Ein Test mit synthetischen Daten deckt die Übertragung bis in das private Verzeichnis ab. Die echte Offline-Vorhersage auf HyperOS steht aus.
 - Leere Downloadordner verdecken den Import nicht mehr. Die vorbereitete Kopie wird vor der Wiederverwendung auf ihren SHA-256-Wert geprüft. Ein beschädigter Bestand kann einmal in einem getrennten Verzeichnis wiederhergestellt werden. Das lokale Protokoll `HoneyboardModel` zeigt Auswahl und Registrierung ohne Eingaben und Pfade.
 
-## 2.11.0-dev.7 (15. Dezember 2026)
+## 2.11.0-dev.7 (2026-12-15)
 
 - **Vorschlagsleiste** bleibt bei Neustarts eines geeigneten Textfelds und kurzen Unterbrechungen der Textverbindung eingehängt. Alte Eingabeaktionen verfallen sofort.
 - **Import German Samsung model** bietet der Samsung-Modellsuche in Build 594075400 einen eigenen Werksdatenexport an. Die Option ist ausgeschaltet. Es wird kein Modell mitgeliefert.
 - [Export-App und ADB-Werkzeug](tools/galaxy-export/README.md) lesen ausschließlich Werksdaten. Die Vorhersage auf einem echten Gerät bleibt zu prüfen.
 
-## 2.11.0-dev.6 (15. Dezember 2026)
+## 2.11.0-dev.6 (2026-12-15)
 
 - **Local word completion** behält die Zeilenhöhe beim Tippen, Löschen und bei fehlenden Treffern bei. Häufige Wörter erscheinen ab dem ersten Buchstaben. Satzzeichen lassen sich bei ausbleibenden Wortvorschlägen antippen.
 - **Samsung-Sprachdienst** unterscheidet auf 594075400 die Downloadanfrage von den beiden Updateprüfungen. Gleiche 1004-Hinweise werden für zehn Minuten gebündelt. Die Meldung nennt eine abgelehnte Gerätekennung nur bei passendem Antworttext. Die Samsung-Downloadentscheidung bleibt unverändert.
 - **Prüfungen** decken jetzt Eingabewechsel, veraltete Tasten, leere Trefferlisten und die benachbarten Emoji-Einträge 🥺 und 🥹 ab. Der Praxistest auf HyperOS steht aus.
 
-## 2.11.0-dev.5 (14. Dezember 2026)
+## 2.11.0-dev.5 (2026-12-14)
 
 - **Emoji 17 picker** folgt den Aufrufen der Samsung-Tabellen. Zusätzliche Versionsnamen und eine abweichende Zahl an Rückgabestellen verhindern die Erkennung nicht mehr.
 - Fehlt ein eindeutiger Treffer, bleibt die Emoji-Auswahl unverändert. Morphe kann die übrigen Patches anwenden. Das [Patchprotokoll](TESTING.md#emoji-17-im-manager) gibt Auskunft über die Erkennung.
 - Die Prüfung mit 13 Patches auf Build 594075400 umfasste auch einen lokalen Build des Patchers 2.9.1-dev.10. Der Test im Android-Manager steht aus.
 
-## 2.11.0-dev.4 (14. Dezember 2026)
+## 2.11.0-dev.4 (2026-12-14)
 
 - Die lokale Zeile löst beim Schließen keinen weiteren Schließvorgang der Eingabemethode aus. Damit entfällt der im Fehlerbericht sichtbare rekursive Aufruf.
 - Die Zeile positioniert sich im Tastaturfenster oberhalb der Samsung-Werkzeugleiste. Text und Symbole erhalten explizite Kontrastfarben. Der sichtbare Bereich wird nach Samsungs Berechnung berücksichtigt.
 - **Emoji 17 picker** schaltet die vorhandene aktuelle Emoji-Auswahl samt zugehörigen Tabellen frei. Voraussetzung ist die Unterstützung durch die installierte Schrift.
 - Nachgestellte Patch-Auswahl mit zwölf und dreizehn Patches erfolgreich gebaut. Der [erneute Gerätetest](TESTING.md#wechsel-in-die-einstellungen) steht aus. Die Version führt kein neues Eingabeprotokoll ein.
 
-## 2.11.0-dev.3 (14. Dezember 2026)
+## 2.11.0-dev.3 (2026-12-14)
 
 - Die [Original-APK 594075400](TESTING.md#original-apk-594075400) lässt sich mit dem Layout-Fallback patchen. Die Feldsuche folgt dem Wert für `isPreloaded`. Die Versionsangabe enthält jetzt API 33.
 - Optional lassen sich der freie Samsung-Vorschlagsbereich und die Starttaste der Samsung-Sprachsteuerung in der Navigationsleiste verwenden. Beide Einstellungen sind standardmäßig aus.
 - Bei diesem Build prüft die Fehlerbereinigung eines Sprachdownloads den laufenden Auftrag. Ein später Fehler soll keinen zweiten Versuch derselben Sprache abbrechen. Der Telemetriepatch unterdrückt vier Protokollaufrufe für Store-Adressen und XML.
 - Der Schlüssel der signierten Quelle bleibt gleich. Die Tests auf HyperOS und ein erfolgreicher Samsung-Modellabruf stehen aus.
 
-## 2.11.0-dev.2 (14. Dezember 2026)
+## 2.11.0-dev.2 (2026-12-14)
 
 - 121.544 deutsche und 115.272 englische Wortformen, 23.879 Kontexte für das nächste Wort, Sprachschätzung und Vorschläge für einfache Tippfehler.
 - Vier neue, getrennt wählbare Schalter für Autokorrektur mit Rückgängig-Funktion, persönliche Wörter, ein direktes Offline-Mikrofon und Einfügen des aktuellen Bild-Clips.
 - Ed25519-Signatur der veröffentlichten MPP und Manipulationsprüfung mit dem Morphe-Patcher. Die Remote-Quelladresse bleibt unverändert.
 - Keine Freigabe für echte Geräte. Original-APK, Samsung-Leiste und native Sprachmodelle sind weiterhin ungeprüft.
 
-## 2.11.0-dev.1 (14. Dezember 2026)
+## 2.11.0-dev.1 (2026-12-14)
 
 Experimentelle Vorschau auf Basis von 2.10.4. Eine Freigabe für echte Geräte steht aus.
 
