@@ -1,0 +1,142 @@
+package org.ungoogled.samsungkeyboard;
+
+import java.io.*;
+import java.util.*;
+import java.util.zip.*;
+import java.nio.file.Files;
+import org.ungoogled.honeyboardexport.LanguagePackPolicy;
+
+public final class ManagerChecks {
+    private static void auditAbandonedTransaction(File root, Set<String> catalog, File backup, String catalogPath)
+            throws Exception {
+        var library = root.toPath().resolve("hb-library-v1");
+        var marker = library.resolve("current");
+        byte[] before = Files.readAllBytes(marker);
+        File executable = new File(System.getProperty("java.home"), "bin/java");
+        Process child = new ProcessBuilder(executable.getPath(), "-ea", "-cp", System.getProperty("java.class.path"),
+                ManagerChecks.class.getName(), root.getPath(), catalogPath, backup.getPath(), "--preview")
+                .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        PackStore store = new PackStore(root, catalog);
+        try {
+            if (child.getInputStream().read() != 1) throw new AssertionError("Preview missing");
+            File[] held = library.toFile().listFiles(f -> f.getName().startsWith("import-"));
+            assert held.length == 1;
+            var stale = Files.createTempDirectory(library, "import-");
+            Files.createTempFile(stale, "part-", ".tmp");
+            var foreign = Files.createTempDirectory(library, "import-");
+            var other = Files.createFile(foreign.resolve("other.txt"));
+            var external = Files.createTempDirectory(root.toPath(), "external-");
+            var externalPart = Files.createTempFile(external, "part-", ".tmp");
+            Files.createSymbolicLink(library.resolve("import-123"), external);
+            try (PackStore.Change live = store.prepare(backup)) {
+                assert !Files.exists(stale);
+                assert held[0].isDirectory();
+                child.getOutputStream().close(); // Exit without closing the child's Change.
+                if (!child.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) || child.exitValue() != 0)
+                    throw new AssertionError("Preview did not exit");
+                assert held[0].isDirectory();
+                new PackStore(root, catalog).cleanAbandonedImports();
+                assert !held[0].exists();
+                assert Files.exists(other) && Files.exists(externalPart);
+                assert Arrays.equals(before, Files.readAllBytes(marker));
+                live.incoming.backup(new ByteArrayOutputStream());
+                live.apply();
+            }
+            assert Arrays.equals(before, Files.readAllBytes(marker));
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        File root = new File(args[0]);
+        Set<String> catalog;
+        try (FileInputStream in = new FileInputStream(args[1])) { catalog = LanguagePackPolicy.catalog(in); }
+        PackStore store = new PackStore(root, catalog);
+        if ("--preview".equals(args[3])) {
+            PackStore.Change preview = store.prepare(new File(args[2]));
+            System.out.write(1);
+            System.out.flush();
+            System.in.read();
+            java.lang.ref.Reference.reachabilityFence(preview);
+            return;
+        }
+        File saved = new File(root, "Honeyboard-Sicherung.zip");
+        boolean device = args.length > 4;
+        File first = new File(args[2]);
+        try (PackStore.Change tx = store.prepare(first)) {
+            System.out.println("Source " + tx.incoming.sizes());
+            assert tx.incoming.hasFont() == device;
+            try (FileOutputStream stream = new FileOutputStream(saved)) { tx.incoming.backup(stream); }
+            try (PackStore.Change check = store.prepare(saved)) { assert check.incoming.same(tx.incoming); }
+            tx.apply();
+        }
+        PackStore.Snapshot original = store.current();
+        if (!device) auditAbandonedTransaction(root, catalog, saved, args[1]);
+        String id = original.sizes().keySet().iterator().next();
+        store.remove(id);
+        assert !store.current().sizes().containsKey(id);
+        try (PackStore.Change restore = store.prepare(saved)) { restore.apply(); }
+        assert new PackStore(root,catalog).current().same(original);
+        try (PackStore.Change extra = store.prepare(new File(args[3]))) { extra.apply(); }
+        System.out.println("Merged " + store.current().sizes());
+        if (device) {
+            assert store.current().hasFont();
+            assert Arrays.equals(Files.readAllBytes(store.current().font().toPath()), Files.readAllBytes(new File(args[4]).toPath()));
+            store.remove(PackStore.FONT);
+            assert !store.current().hasFont();
+            try (PackStore.Change change = store.prepare(new File(args[5]))) { change.apply(); }
+            assert store.current().hasFont();
+        }
+        // Combine two independent batches. The 33rd language must fail atomically.
+        Set<String> missing = new LinkedHashSet<>(catalog);
+        missing.removeAll(store.current().sizes().keySet());
+        missing.remove("emoji");
+        Iterator<String> additional = missing.iterator();
+        int remaining = 32 - store.current().sizes().size() + (store.current().hasFont() ? 1 : 0);
+        for (int count : new int[]{remaining, 1}) {
+            File archive = new File(root, "more.zip");
+            try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
+                for (int i = 0; i < count; i++) {
+                    String prefix = additional.next() + "/";
+                    zip.putNextEntry(new ZipEntry(prefix + "config.xml"));
+                    zip.write("<Version>1</Version>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    zip.closeEntry();
+                    zip.putNextEntry(new ZipEntry(prefix + "model.lm"));
+                    zip.write(new byte[5000]);
+                    zip.closeEntry();
+                }
+            }
+            PackStore.Snapshot before = store.current();
+            try (PackStore.Change tx = store.prepare(archive)) {
+                if (count > 1) tx.apply();
+                else {
+                    try { tx.apply(); throw new AssertionError("33rd language accepted"); }
+                    catch (IOException expected) { assert before.same(store.current()); }
+                }
+            }
+        }
+        PackStore.Snapshot intact = store.current();
+        assert intact.sizes().size() == 32 + (intact.hasFont() ? 1 : 0);
+        try (FileOutputStream stream = new FileOutputStream(saved)) { intact.backup(stream); }
+        try (PackStore.Change check = store.prepare(saved)) { assert check.incoming.same(intact); }
+        File preload = GermanPreload.stage(root, intact::openModel);
+        assert preload.isDirectory() && !new File(preload, PackStore.FONT).exists();
+        assert preload.list().length == intact.sizes().size() - (intact.hasFont() ? 1 : 0);
+        for (File folder : preload.listFiles()) assert new File(folder, "config.xml").isFile();
+        for (String invalid : new String[]{"../outside", "de_tf/dynamic.lm", "emoji.ttf", "de_tf/config.xml", "app.apk", "AndroidManifest.xml"}) {
+            File bad = new File(root,"bad.zip");
+            try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(bad))) {
+                zip.putNextEntry(new ZipEntry(invalid)); zip.write(new byte[5000]); zip.closeEntry();
+            }
+            try (PackStore.Change ignored = store.prepare(bad)) { throw new AssertionError(invalid); }
+            catch (IOException expected) {}
+            assert intact.same(store.current());
+        }
+        try (PackStore.Change cancel = store.prepare(first)) { assert !cancel.incoming.isEmpty(); }
+        assert intact.same(store.current());
+        for (String item : intact.sizes().keySet()) store.remove(item);
+        assert store.current().isEmpty();
+        System.out.println("Backup, merge, delete, cancellation, restore, input validation and reopening passed");
+    }
+}

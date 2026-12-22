@@ -1,0 +1,79 @@
+name: Build and verify Morphe bundle
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      draft_version:
+        description: "Optional on dev only. Enter the reviewed prerelease version to create a draft"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: >-
+      ${{ github.repository == 'xNicolas99/morphe-patches' && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          fromJSON('["self-hosted", "Linux", "X64", "morphe-patches"]') || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Provide Python on the Debian runner
+        if: runner.environment == 'self-hosted'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          python-version: '3.13'
+          activate-environment: true
+          venv-path: ${{ runner.temp }}/morphe-python
+          enable-cache: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch pinned tools
+        run: |
+          ./gradlew --version
+          python3 -B tools/fetch_build_inputs.py "$RUNNER_TEMP/deps" --linux-tests
+      - name: Compile Android bundle
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          python3 -B tools/build_portable.py --deps "$RUNNER_TEMP/deps"
+      - name: Test extensions, generated APKs and metadata
+        run: |
+          tools/check.sh "$RUNNER_TEMP/deps"
+          cp patches-bundle.json build/portable/
+          cd build/portable
+          sha256sum patches-*.mpp > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: morphe-bundle
+          path: build/portable/
+          if-no-files-found: error
+
+  draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.draft_version != '' && github.repository == 'xNicolas99/morphe-patches'
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: morphe-bundle
+      - name: Create a private prerelease draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.draft_version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]
+          test "$VERSION" = "$(jq -r .version patches-bundle.json)"
+          sha256sum --check SHA256SUMS
+          gh release create "v$VERSION" "patches-$VERSION.mpp" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "Nicolas Patches $VERSION" --notes "$(jq -r .description patches-bundle.json)"
