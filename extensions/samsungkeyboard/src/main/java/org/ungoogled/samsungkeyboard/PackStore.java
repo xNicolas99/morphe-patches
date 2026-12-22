@@ -5,6 +5,8 @@ import org.ungoogled.honeyboardexport.LanguagePackPolicy;
 
 import java.io.*;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.*;
@@ -25,6 +27,9 @@ public final class PackStore {
     public static final long MAX_INPUT = 512 * MB;
     private static final int MAX_INDEX = 768 * 1024;
     private static final String INVALID = "Die Datei ist unvollständig oder kein unterstütztes Honeyboard-Paket.";
+    private static final String LEASE = ".owner";
+    // Never open a second channel to a local lease: closing it can release POSIX locks.
+    private static final Set<File> ACTIVE = new HashSet<>();
     private final File dir;
     private final Set<String> catalog;
 
@@ -206,12 +211,62 @@ public final class PackStore {
             if (f.getName().matches("[a-f0-9]{64}") && !live.contains(f.getName())) f.delete();
     }
 
+    private static FileChannel lease(File folder) throws IOException {
+        return FileChannel.open(new File(folder, LEASE).toPath(), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    void cleanAbandonedImports() {
+        synchronized (ACTIVE) {
+            File[] folders = dir.listFiles(f -> f.getName().matches("import--?[0-9]+"));
+            if (folders == null) return;
+            for (File folder : folders) {
+                if (!Files.isDirectory(folder.toPath(), LinkOption.NOFOLLOW_LINKS)) continue;
+                try {
+                    if (ACTIVE.contains(folder.getCanonicalFile())) continue;
+                    File[] parts = folder.listFiles(f -> !f.getName().equals(LEASE));
+                    // A newly created directory has no parts until its owner holds the lock.
+                    if (parts == null || parts.length == 0) continue;
+                    boolean recognized = true;
+                    for (File part : parts) {
+                        if (!part.getName().matches("part--?[0-9]+\\.tmp") ||
+                                !Files.isRegularFile(part.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                            recognized = false;
+                            break;
+                        }
+                    }
+                    if (!recognized) continue;
+                    try (FileChannel channel = lease(folder); FileLock lock = channel.tryLock()) {
+                        if (lock == null) continue;
+                        for (File part : parts) part.delete();
+                        new File(folder, LEASE).delete();
+                        folder.delete();
+                    }
+                } catch (IOException | OverlappingFileLockException | SecurityException ignored) {
+                    // Cleanup is optional. Leave inaccessible or busy transactions alone.
+                }
+            }
+        }
+    }
+
     public final class Change implements AutoCloseable {
         public final Snapshot incoming = new Snapshot();
         private final File work;
+        private final FileChannel owner;
         private Change() throws IOException {
             require(dir.isDirectory() || dir.mkdirs());
-            work = Files.createTempDirectory(dir.toPath(), "import-").toFile();
+            cleanAbandonedImports();
+            synchronized (ACTIVE) {
+                work = Files.createTempDirectory(dir.toPath(), "import-").toFile().getCanonicalFile();
+                owner = lease(work);
+                try {
+                    require(owner.tryLock() != null);
+                    ACTIVE.add(work);
+                } catch (IOException | RuntimeException e) {
+                    owner.close();
+                    throw e;
+                }
+            }
         }
         public void apply() throws IOException {
             commit(false);
@@ -249,9 +304,16 @@ public final class PackStore {
             }
         }
         @Override public void close() {
-            File[] files = work.listFiles();
-            if (files != null) for (File f : files) f.delete();
-            work.delete();
+            synchronized (ACTIVE) {
+                if (!ACTIVE.remove(work)) return;
+                try {
+                    File[] files = work.listFiles();
+                    if (files != null) for (File f : files) f.delete();
+                    work.delete();
+                } finally {
+                    try { owner.close(); } catch (IOException ignored) {}
+                }
+            }
         }
     }
 

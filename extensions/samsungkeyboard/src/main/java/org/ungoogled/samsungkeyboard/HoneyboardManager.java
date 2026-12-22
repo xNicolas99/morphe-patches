@@ -67,6 +67,7 @@ public class HoneyboardManager extends Activity {
 
     private void load(File apk) throws IOException {
         PackStore next = openStore(apk);
+        next.cleanAbandonedImports();
         if (backupOnly()) {
             PackStore.Change source = next.prepare(apk);
             discard();

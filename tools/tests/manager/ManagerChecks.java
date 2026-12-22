@@ -7,11 +7,60 @@ import java.nio.file.Files;
 import org.ungoogled.honeyboardexport.LanguagePackPolicy;
 
 public final class ManagerChecks {
+    private static void auditAbandonedTransaction(File root, Set<String> catalog, File backup, String catalogPath)
+            throws Exception {
+        var library = root.toPath().resolve("hb-library-v1");
+        var marker = library.resolve("current");
+        byte[] before = Files.readAllBytes(marker);
+        File executable = new File(System.getProperty("java.home"), "bin/java");
+        Process child = new ProcessBuilder(executable.getPath(), "-ea", "-cp", System.getProperty("java.class.path"),
+                ManagerChecks.class.getName(), root.getPath(), catalogPath, backup.getPath(), "--preview")
+                .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        PackStore store = new PackStore(root, catalog);
+        try {
+            if (child.getInputStream().read() != 1) throw new AssertionError("Preview missing");
+            File[] held = library.toFile().listFiles(f -> f.getName().startsWith("import-"));
+            assert held.length == 1;
+            var stale = Files.createTempDirectory(library, "import-");
+            Files.createTempFile(stale, "part-", ".tmp");
+            var foreign = Files.createTempDirectory(library, "import-");
+            var other = Files.createFile(foreign.resolve("other.txt"));
+            var external = Files.createTempDirectory(root.toPath(), "external-");
+            var externalPart = Files.createTempFile(external, "part-", ".tmp");
+            Files.createSymbolicLink(library.resolve("import-123"), external);
+            try (PackStore.Change live = store.prepare(backup)) {
+                assert !Files.exists(stale);
+                assert held[0].isDirectory();
+                child.getOutputStream().close(); // Exit without closing the child's Change.
+                if (!child.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) || child.exitValue() != 0)
+                    throw new AssertionError("Preview did not exit");
+                assert held[0].isDirectory();
+                new PackStore(root, catalog).cleanAbandonedImports();
+                assert !held[0].exists();
+                assert Files.exists(other) && Files.exists(externalPart);
+                assert Arrays.equals(before, Files.readAllBytes(marker));
+                live.incoming.backup(new ByteArrayOutputStream());
+                live.apply();
+            }
+            assert Arrays.equals(before, Files.readAllBytes(marker));
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         File root = new File(args[0]);
         Set<String> catalog;
         try (FileInputStream in = new FileInputStream(args[1])) { catalog = LanguagePackPolicy.catalog(in); }
         PackStore store = new PackStore(root, catalog);
+        if ("--preview".equals(args[3])) {
+            PackStore.Change preview = store.prepare(new File(args[2]));
+            System.out.write(1);
+            System.out.flush();
+            System.in.read();
+            java.lang.ref.Reference.reachabilityFence(preview);
+            return;
+        }
         File saved = new File(root, "Honeyboard-Sicherung.zip");
         boolean device = args.length > 4;
         File first = new File(args[2]);
@@ -23,6 +72,7 @@ public final class ManagerChecks {
             tx.apply();
         }
         PackStore.Snapshot original = store.current();
+        if (!device) auditAbandonedTransaction(root, catalog, saved, args[1]);
         String id = original.sizes().keySet().iterator().next();
         store.remove(id);
         assert !store.current().sizes().containsKey(id);
