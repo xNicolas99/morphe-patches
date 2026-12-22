@@ -36,6 +36,15 @@ class ProjectDocsTest(unittest.TestCase):
             self.assertIn("2 patches</summary>", text)
             self.assertIn("**Supported version(s):** 2, 1\n", text)
 
+    def test_patch_names_are_plain_text(self):
+        patches = [{"name": "Paste clipboard images", "description": "Notes"},
+                   {"name": "One | Two"}]
+        result, text = self.generate("<!-- PATCHES_START -->\n<!-- PATCHES_END -->", patches)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("| Paste clipboard images | Notes |", text)
+        self.assertIn("| One &#124; Two |", text)
+        self.assertNotIn("](#", text)
+
     def test_package_index(self):
         item = {"packageName": "org.example", "name": "A | <demo>", "apkFileType": "APK"}
         catalog = [{"name": "One", "compatiblePackages": [item, item, {"packageName": "z.example"}]},
