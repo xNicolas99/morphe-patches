@@ -2454,4 +2454,45 @@ public final class ClipUiTest {
             assertNull(tile.getParent());
         } finally {release.countDown();LocalSuggestions.clear(ime);ime.window.dismiss();host.finish();}
     }
+
+    public static class TwinShots extends Shots {
+        long taken = System.currentTimeMillis() - 2300;
+        int count = 1;
+        @Override public android.database.Cursor query(Uri uri, String[] columns, String selection, String[] args, String sort) {
+            android.database.MatrixCursor result = new android.database.MatrixCursor(columns);
+            for (int i = count; i >= 1; i--) result.addRow(new Object[]{"primary:DCIM/Screenshots/shot"+i+".png", "image/png", taken, 20});
+            return result;
+        }
+        @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            return ParcelFileDescriptor.open(png, ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+    }
+
+    @Test public void auditTwinDocuments() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipStore store = new ClipStore(ime);
+        Grid grid = grid(store);
+        Uri tree = grantFolder(store, System.currentTimeMillis() - 15000);
+        TwinShots source = Robolectric.setupContentProvider(TwinShots.class, tree.getAuthority());
+        source.png = new File(sample(store).getPath());
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            drainClipboardWorker();
+            ClipScreens screens = org.robolectric.util.ReflectionHelpers.getField(shelf, "screens");
+            assertTrue(screens.newest());
+            assertEquals(1, grid.entries.size());
+            source.count = 2;
+            assertTrue(screens.newest());
+            assertFalse(screens.newest());
+            assertEquals("both documents must be handed off precisely once", 2, grid.entries.size());
+            source.count = 4;
+            assertTrue(screens.newest());
+            assertTrue(screens.newest());
+            assertFalse(screens.newest());
+            assertEquals(4, grid.entries.size());
+            assertFalse(store.prefs.getStringSet("docSeen", java.util.Collections.emptySet()).toString().contains("shot"));
+        } finally { shelf.close(); }
+    }
 }

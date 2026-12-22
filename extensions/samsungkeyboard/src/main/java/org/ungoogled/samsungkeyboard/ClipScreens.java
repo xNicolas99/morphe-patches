@@ -15,6 +15,12 @@ import android.provider.MediaStore.Images.Media;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -213,15 +219,29 @@ final class ClipScreens {
         }
     }
 
+    private static String documentKey(String id) throws IOException {
+        try {
+            byte[] key = MessageDigest.getInstance("SHA-256").digest(id.getBytes(StandardCharsets.UTF_8));
+            return android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP);
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IOException(unavailable);
+        }
+    }
+
     private boolean newestDocument(long now, long since) throws IOException {
-        long latest = Math.max(now - RECENT, Math.max(since, store.prefs.getLong("lastShot", 0)));
+        long last = store.prefs.getLong("lastShot", 0);
+        long previous = store.prefs.getLong("docTime", last);
+        Set<String> seen = store.prefs.getStringSet("docSeen", Collections.emptySet());
+        long earliest = Math.max(now - RECENT, since);
+        long latest = previous;
+        boolean tied = false;
         String id = null, type = null;
         try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null, cancel)) {
             if (cursor == null) throw new IOException();
             while (!stopped && cursor.moveToNext()) {
                 long time = cursor.getLong(2);
                 String mime = ClipboardImages.normalize(cursor.getString(1));
-                if (time <= latest || time > now || !ClipboardImages.supported(mime)) continue;
+                if (time <= earliest || time < latest || time > now || !ClipboardImages.supported(mime)) continue;
                 String child = cursor.getString(0);
                 String prefix = DocumentsContract.getTreeDocumentId(tree) + "/";
                 if (child == null || !child.startsWith(prefix) || child.indexOf('/', prefix.length()) >= 0) continue;
@@ -229,6 +249,10 @@ final class ClipScreens {
                     incomplete = true;
                     continue;
                 }
+                // Keep only fingerprints for the latest time bucket. Legacy installs have
+                // no fingerprints, so skip that first ambiguous bucket instead of replaying it.
+                if (time == previous && (seen.isEmpty() || seen.size() >= 32 || seen.contains(documentKey(child)))) continue;
+                tied = time == latest && id != null;
                 id = child;
                 type = mime;
                 latest = time;
@@ -236,7 +260,17 @@ final class ClipScreens {
         }
         if (stopped || id == null) return false;
         Uri source = DocumentsContract.buildDocumentUriUsingTree(tree, id);
-        return save(source, type, latest, latest, since);
+        long timestamp = Math.max(last + 1, latest);
+        if (timestamp > now) {
+            incomplete = true;
+            return false;
+        }
+        Set<String> updated = latest == previous ? new HashSet<>(seen) : new HashSet<>();
+        updated.add(documentKey(id));
+        if (!save(source, type, timestamp, latest, since)) return false;
+        store.prefs.edit().putLong("docTime", latest).putStringSet("docSeen", updated).apply();
+        incomplete |= tied;
+        return true;
     }
 
     private boolean save(Uri source, String type, long time, long sourceTime, long since) throws IOException {

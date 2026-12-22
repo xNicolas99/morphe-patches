@@ -119,7 +119,7 @@ final class ClipStore {
 
     private SharedPreferences.Editor clearRecentShot() {
         return prefs.edit().remove("latest").remove("lastShot").remove("shotSourceTime").remove("pendingGridShot")
-                .remove("lastMediaId").remove("lastMediaTime");
+                .remove("lastMediaId").remove("lastMediaTime").remove("docTime").remove("docSeen");
     }
 
     // Called on the main thread even when Samsung settings are open without an input view.
