@@ -10,7 +10,8 @@ final class ClipBridge {
 
     // Called on the serial clipboard worker after permission, type and session checks.
     static void send(ClipStore store, Uri uri, String type, long time, boolean shot) {
-        if (!store.nativeHistory() || !ClipboardImages.supported(type) || uri == null
+        if (!store.acceptsNative(shot ? store.prefs.getLong("shotSourceTime", time) : time)
+                 || !ClipboardImages.supported(type) || uri == null
                 || !"content".equals(uri.getScheme()) || uri.getAuthority() == null || uri.getUserInfo() != null
                 || time <= 0 || time > System.currentTimeMillis() || (shot && store.shotSince() <= 0)) return;
         String key = shot ? "gridShot" : "gridCopy";

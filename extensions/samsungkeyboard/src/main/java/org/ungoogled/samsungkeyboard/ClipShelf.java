@@ -401,8 +401,7 @@ final class ClipShelf {
             if (settings) {
                 button(body, text("Samsung-Zwischenablage", "Samsung clipboard")
                         + (store.nativeHistory() ? text(" · An", " · On") : text(" · Aus", " · Off")), () -> {
-                    store.prefs.edit().putBoolean("nativeHistory", !store.nativeHistory())
-                            .remove("pendingGridShot").apply();
+                    store.setNativeHistory(!store.nativeHistory());
                     render();
                 });
                 label(text("Samsung verwaltet Bilder und Texte gemeinsam. Ausschalten stoppt neue Bildeinträge.",

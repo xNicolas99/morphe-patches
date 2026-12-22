@@ -231,11 +231,11 @@ final class ClipScreens {
         }
         if (stopped || id == null) return false;
         Uri source = DocumentsContract.buildDocumentUriUsingTree(tree, id);
-        return save(source, type, latest, since);
+        return save(source, type, latest, latest, since);
     }
 
-    private boolean save(Uri source, String type, long time, long since) throws IOException {
-        return store.shotSince() == since && store.saveShot(source, type, time, () -> !stopped
+    private boolean save(Uri source, String type, long time, long sourceTime, long since) throws IOException {
+        return store.shotSince() == since && store.saveShot(source, type, time, sourceTime, () -> !stopped
                 && (tree == null ? !store.prefs.contains("tree") : tree.toString().equals(store.prefs.getString("tree", null))),
                 (file, image) -> shelf.main.post(() -> {
                     if (stopped) return;
@@ -260,7 +260,8 @@ final class ClipScreens {
         long time = store.prefs.getLong("pendingGridShot", 0);
         if (time <= 0) return false;
         java.io.File file = store.latest();
-        if (!store.nativeHistory() || file == null || time < since || time != store.prefs.getLong("lastShot", 0)
+        if (!store.acceptsNative(store.prefs.getLong("shotSourceTime", time))
+                || file == null || time < since || time != store.prefs.getLong("lastShot", 0)
                 || time <= store.prefs.getLong("gridShot", 0)) {
             store.prefs.edit().remove("pendingGridShot").apply();
             return false;
@@ -334,7 +335,7 @@ final class ClipScreens {
             incomplete = true;
             return false;
         }
-        if (!save(ContentUris.withAppendedId(children, id), type, timestamp, since)) return false;
+        if (!save(ContentUris.withAppendedId(children, id), type, timestamp, latest, since)) return false;
         store.prefs.edit().putLong("lastMediaId", id).putLong("lastMediaTime", latest).apply();
         return true;
     }

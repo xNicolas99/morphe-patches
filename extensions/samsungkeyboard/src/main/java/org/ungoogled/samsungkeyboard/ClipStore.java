@@ -60,6 +60,16 @@ final class ClipStore {
 
     long since() { return prefs.getLong("since", 0); }
 
+    void setNativeHistory(boolean enabled) {
+        SharedPreferences.Editor edit = prefs.edit().putBoolean("nativeHistory", enabled).remove("pendingGridShot");
+        if (enabled) edit.putLong("nativeSince", System.currentTimeMillis());
+        edit.apply();
+    }
+
+    boolean acceptsNative(long sourceTime) {
+        return nativeHistory() && sourceTime > prefs.getLong("nativeSince", 0);
+    }
+
     boolean nativeHistory() { return prefs.getBoolean("nativeHistory", true); }
 
     boolean canReadPhotos() {
@@ -108,7 +118,7 @@ final class ClipStore {
     }
 
     private SharedPreferences.Editor clearRecentShot() {
-        return prefs.edit().remove("latest").remove("lastShot").remove("pendingGridShot")
+        return prefs.edit().remove("latest").remove("lastShot").remove("shotSourceTime").remove("pendingGridShot")
                 .remove("lastMediaId").remove("lastMediaTime");
     }
 
@@ -301,24 +311,24 @@ final class ClipStore {
     }
 
     boolean save(Uri source, String type, long time, BooleanSupplier valid) throws IOException {
-        return save(source, type, time, valid, false, null);
+        return save(source, type, time, time, valid, false, null);
     }
 
     boolean saveShot(Uri source, String type, long time, BooleanSupplier valid) throws IOException {
-        return saveShot(source, type, time, valid, null);
+        return saveShot(source, type, time, time, valid, null);
     }
 
-    boolean saveShot(Uri source, String type, long time, BooleanSupplier valid,
+    boolean saveShot(Uri source, String type, long time, long sourceTime, BooleanSupplier valid,
                      BiConsumer<File, Bitmap> onSaved) throws IOException {
-        return save(source, type, time, valid, true, onSaved);
+        return save(source, type, time, sourceTime, valid, true, onSaved);
     }
 
-    private boolean save(Uri source, String type, long time, BooleanSupplier valid, boolean shot,
+    private boolean save(Uri source, String type, long time, long sourceTime, BooleanSupplier valid, boolean shot,
                          BiConsumer<File, Bitmap> onSaved) throws IOException {
         long consent = shot ? shotSince() : since();
-        boolean preview = shot && (since() == 0 || time < since());
+        boolean preview = shot && (since() == 0 || sourceTime < since());
         String key = shot ? "lastShot" : "last";
-        if (consent == 0 || time < consent || time <= prefs.getLong(key, 0) || !valid.getAsBoolean()) return false;
+        if (consent == 0 || sourceTime < consent || time <= prefs.getLong(key, 0) || !valid.getAsBoolean()) return false;
         File root = directory();
         if (!root.isDirectory() && !root.mkdirs()) throw new IOException();
         File file = new File(root, (preview ? "s" : "") + time + "-" + UUID.randomUUID() + "." + type.substring(6));
@@ -340,7 +350,7 @@ final class ClipStore {
             Bitmap verified = thumbnail(stage, type);
             if (verified == null) throw new IOException();
             if (!valid.getAsBoolean() || (shot ? shotSince() : since()) != consent
-                    || !preview && (since() == 0 || time < since())) return false;
+                    || !preview && (since() == 0 || sourceTime < since())) return false;
             if (!preview && !trim(files, 1, stage.length())) {
                 // A full set of pins blocks archival, but the normal short-lived shot can
                 // still feed the Samsung grid without evicting pins or exceeding the byte cap.
@@ -356,7 +366,8 @@ final class ClipStore {
             if (shot) {
                 edit.putString("latest", file.getName());
                 // Remember only new, opted-in handoffs. Never backfill an old or deleted grid entry.
-                if (nativeHistory()) edit.putLong("pendingGridShot", time);
+                edit.putLong("shotSourceTime", sourceTime);
+                if (acceptsNative(sourceTime)) edit.putLong("pendingGridShot", time);
                 else edit.remove("pendingGridShot");
             }
             edit.apply();

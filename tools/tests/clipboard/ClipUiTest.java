@@ -2273,4 +2273,62 @@ public final class ClipUiTest {
             host.finish();
         }
     }
+
+    private Uri putCopy(ClipStore store) throws Exception {
+        Uri image = android.provider.DocumentsContract.buildDocumentUri("synthetic.images", "primary:DCIM/Screenshots/new.png");
+        ClipboardManager clipboard = store.app.getSystemService(ClipboardManager.class);
+        clipboard.setPrimaryClip(new ClipData("synthetic", new String[]{"image/png"}, new ClipData.Item(image)));
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(clipboard.getPrimaryClipDescription(), "setTimestamp",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class, System.currentTimeMillis()-100));
+        return image;
+    }
+    private Object currentProbe() {
+        ClipboardImages session = org.robolectric.util.ReflectionHelpers.getStaticField(ClipboardImages.class, "active");
+        return org.robolectric.util.ReflectionHelpers.getField(session, "probe");
+    }
+
+    @Test public void auditPausedImageRemainsCurrent() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipStore store = new ClipStore(ime);
+        Grid grid = grid(store);
+        Shots source = Robolectric.setupContentProvider(Shots.class, "synthetic.images");
+        source.png = new File(sample(store).getPath());
+        View title = new android.widget.TextView(host);
+        host.setContentView(title);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            assertTrue(shelf.open(title));
+            View panel = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+            String toggle = ClipShelf.text("Samsung-Zwischenablage", "Samsung clipboard");
+            assertTrue(find(panel, toggle).performClick());
+            assertFalse(store.nativeHistory());
+            idle(500);
+            putCopy(store);
+            idle(500);
+            assertTrue(grid.entries.isEmpty());
+            assertTrue(find(panel, toggle).performClick());
+            assertTrue(store.nativeHistory());
+        } finally {shelf.close();host.finish();}
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipboardImages.watch(ime, ClipboardImages::update);
+        try {
+            ClipboardImages.update(ime);
+            waitFor(() -> currentProbe()==null);
+            drainClipboardWorker();
+            assertTrue("native history must not backfill disabled interval", grid.entries.isEmpty());
+            // The mock wall clock does not advance with the looper on all SDKs.
+            long boundary = store.prefs.getLong("nativeSince", 0);
+            assertTrue(boundary > 0);
+            assertFalse(store.acceptsNative(boundary));
+            store.prefs.edit().putLong("nativeSince", System.currentTimeMillis() - 500).apply();
+            ClipboardImages.stop(ime);
+            putCopy(store);
+            ClipboardImages.watch(ime, ClipboardImages::update);
+            ClipboardImages.update(ime);
+            waitFor(() -> grid.entries.size() == 1);
+        } finally { ClipboardImages.stop(ime); }
+    }
 }
