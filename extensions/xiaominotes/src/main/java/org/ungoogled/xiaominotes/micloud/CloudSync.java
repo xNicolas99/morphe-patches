@@ -45,7 +45,12 @@ public final class CloudSync extends CloudImporter {
 
     // ---- the run
 
+    private static final String MISSING_NOTES =
+        "Some synced notes are missing locally. Check the Notes database and use Import from Xiaomi Cloud to restore them.";
+
     Result sync() throws IOException {
+        // The sync map lives in a separate database. A missing row is not a deletion request.
+        if (!store.containsAll(state.trackedIds())) throw new IOException(MISSING_NOTES);
         detectFormat();
         String tag = state.get("syncTag");
         e2ee = state.flag("e2ee");
@@ -73,7 +78,7 @@ public final class CloudSync extends CloudImporter {
         } else {
             push();
         }
-        state.set("lastSync", String.valueOf(System.currentTimeMillis()));
+        if (unsentMediaNotes == 0 && refused == 0) state.set("lastSync", String.valueOf(System.currentTimeMillis()));
         state.set("needsSignIn", null);
         return result;
     }
@@ -129,11 +134,12 @@ public final class CloudSync extends CloudImporter {
         State.Note known = state.note(str(e, "id"));
         if (known == null) return;
         Object[] local = store.note(known.localId);
-        if (local == null || local[NotesStore.DELETED] != null) {
+        if (local == null) throw new IOException(MISSING_NOTES);
+        if (local[NotesStore.DELETED] != null) {
             state.removeNote(known.cloudId);
             return;
         }
-        if (State.hash((String) local[NotesStore.TITLE], (String) local[NotesStore.CONTENT]).equals(known.hash)) {
+        if (matchesCloud(local, known)) {
             local[NotesStore.DELETED] = System.currentTimeMillis();
             try {
                 store.putNote(local);
@@ -171,12 +177,14 @@ public final class CloudSync extends CloudImporter {
         for (State.Note n : state.notes()) {
             if (cancelled) throw new IOException("cancelled");
             Object[] local = store.note(n.localId);
-            if (local == null || local[NotesStore.DELETED] != null) {
+            if (local == null) throw new IOException(MISSING_NOTES);
+            if (local[NotesStore.DELETED] != null) {
                 attempt(() -> deleteInCloud(n));
                 continue;
             }
             if (Boolean.TRUE.equals(local[NotesStore.PRIVATE])) continue;
             String hash = State.hash((String) local[NotesStore.TITLE], (String) local[NotesStore.CONTENT]);
+            if (keepLocal(local, cloudFiles(json(n.entry)))) continue;
             if (hash.equals(n.hash)) continue;
             if (special(json(n.entry))) {
                 // A mind map or handwriting note came down as text; the text goes up as a note of its own instead of
@@ -187,8 +195,7 @@ public final class CloudSync extends CloudImporter {
             }
             attempt(() -> updateInCloud(n, local, hash));
         }
-        Set<Long> mapped = new HashSet<>();
-        for (State.Note n : state.notes()) mapped.add(n.localId);
+        Set<Long> mapped = state.trackedIds();
         for (long[] row : store.plainNotes()) {
             if (cancelled) throw new IOException("cancelled");
             if (row[2] != 0 || mapped.contains(row[0])) continue;
@@ -209,20 +216,12 @@ public final class CloudSync extends CloudImporter {
             || "handNote".equals(type);
     }
 
-    /** Pictures and recordings the cloud knows for this note (by file id). */
-    private static Set<String> cloudFiles(JSONObject entry) {
-        Set<String> ids = new HashSet<>();
-        JSONArray data = json(entry.opt("setting")).optJSONArray("data");
-        if (data != null) for (int i = 0; i < data.length(); i++) {
-            JSONObject a = data.optJSONObject(i);
-            if (a != null && !str(a, "fileId").isEmpty()) ids.add(str(a, "fileId"));
-        }
-        JSONArray more = json(entry.opt("extraInfo")).optJSONArray("attachments");
-        if (more != null) for (int i = 0; i < more.length(); i++) {
-            JSONObject a = more.optJSONObject(i);
-            if (a != null && !str(a, "fileId").isEmpty()) ids.add(str(a, "fileId"));
-        }
-        return ids;
+    private int unsentMediaNotes;
+
+    private boolean keepLocal(Object[] local, Set<String> files) {
+        if (!CloudFormat.hasLocalMedia((String) local[NotesStore.CONTENT], files)) return false;
+        unsentMediaNotes++;
+        return true;
     }
 
     private String cloudContent(String markdown, Set<String> files) {
@@ -288,6 +287,7 @@ public final class CloudSync extends CloudImporter {
     }
 
     private void createInCloud(Object[] local) throws IOException {
+        if (keepLocal(local, java.util.Collections.emptySet())) return;
         JSONObject entry = new JSONObject();
         JSONObject data;
         try {
@@ -381,7 +381,7 @@ public final class CloudSync extends CloudImporter {
     }
 
     String syncSummary() {
-        StringBuilder sb = new StringBuilder("Synced.");
+        StringBuilder sb = new StringBuilder(unsentMediaNotes > 0 || refused > 0 ? "Sync incomplete." : "Synced.");
         java.util.List<String> parts = new java.util.ArrayList<>();
         if (result.imported > 0) parts.add(result.imported + " new from the cloud");
         if (result.updated > 0) parts.add(result.updated + " updated from the cloud");
@@ -391,6 +391,8 @@ public final class CloudSync extends CloudImporter {
         if (result.deletedFromCloud > 0) parts.add(result.deletedFromCloud + " moved to Recently deleted");
         if (result.conflicts > 0) parts.add(result.conflicts + " changed on both sides (kept both)");
         if (result.encrypted > 0) parts.add(result.encrypted + " encrypted skipped");
+        if (unsentMediaNotes > 0) parts.add(unsentMediaNotes + (unsentMediaNotes == 1
+            ? " note kept on this phone only" : " notes kept on this phone only") + " (local pictures or recordings)");
         if (report.localOnlyFiles > 0) parts.add(report.localOnlyFiles + (report.localOnlyFiles == 1
             ? " picture or recording was not uploaded (it stays on this phone)" : " pictures or recordings were not uploaded (they stay on this phone)"));
         if (refused > 0) parts.add(refused + (refused == 1 ? " note was" : " notes were") + " refused by the cloud (kept here)");

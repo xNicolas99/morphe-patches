@@ -66,6 +66,8 @@ public class HoneyboardManager extends Activity {
     }
 
     private void load(File apk) throws IOException {
+        PackStore.Scratch.clean(getCacheDir());
+        PackStore.Scratch.clean(getNoBackupFilesDir());
         PackStore next = openStore(apk);
         next.cleanAbandonedImports();
         if (backupOnly()) {
@@ -244,22 +246,15 @@ public class HoneyboardManager extends Activity {
                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "Honeyboard-Sicherung.zip"), SAVE);
     }
 
-    private File copy(Uri uri) throws IOException {
-        File tmp = File.createTempFile("hb-", ".zip", getCacheDir());
-        try {
-            try (InputStream in = getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(tmp)) {
-                if (in == null) throw new IOException();
-                byte[] buf = new byte[65536];
-                long remaining = PackStore.MAX_INPUT;
-                for (int n; (n = in.read(buf)) >= 0;) {
-                    if ((remaining -= n) < 0) throw new IOException();
-                    out.write(buf, 0, n);
-                }
+    private void copy(Uri uri, File tmp) throws IOException {
+        try (InputStream in = getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(tmp)) {
+            if (in == null) throw new IOException();
+            byte[] buf = new byte[65536];
+            long remaining = PackStore.MAX_INPUT;
+            for (int n; (n = in.read(buf)) >= 0;) {
+                if ((remaining -= n) < 0) throw new IOException();
+                out.write(buf, 0, n);
             }
-            return tmp;
-        } catch (IOException | RuntimeException e) {
-            tmp.delete();
-            throw e;
         }
     }
 
@@ -273,10 +268,12 @@ public class HoneyboardManager extends Activity {
             if (out == null) throw new IOException();
             expected.backup(out);
         }
-        File written = copy(uri);
-        try (PackStore.Change check = store.prepare(written)) {
-            if (!expected.same(check.incoming)) throw new IOException();
-        } finally { written.delete(); }
+        try (PackStore.Scratch input = new PackStore.Scratch(getCacheDir(), null)) {
+            copy(uri, input.data);
+            try (PackStore.Change check = store.prepare(input.data)) {
+                if (!expected.same(check.incoming)) throw new IOException();
+            }
+        }
         show("Sicherung geprüft. Alle aufgeführten Dateien stimmen mit der ZIP überein.");
     }
 
@@ -317,11 +314,11 @@ public class HoneyboardManager extends Activity {
         if (!"content".equals(uri.getScheme())) return;
         if (request == SAVE) work("ZIP wird gespeichert und erneut geprüft …", () -> backup(uri, requested));
         if (request == OPEN) work("Datei wird geprüft …", () -> {
-            File tmp = copy(uri);
-            try {
-                if (backupOnly()) load(tmp);
-                else preview(tmp);
-            } finally { tmp.delete(); }
+            try (PackStore.Scratch input = new PackStore.Scratch(getCacheDir(), null)) {
+                copy(uri, input.data);
+                if (backupOnly()) load(input.data);
+                else preview(input.data);
+            }
         });
     }
 }

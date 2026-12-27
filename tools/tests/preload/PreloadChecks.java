@@ -6,9 +6,60 @@ import java.nio.file.Path;
 import java.util.Arrays;
 
 public class PreloadChecks {
+    private static void interruptedStage(Path work, Path assets) throws Exception {
+        Path parent = Files.createDirectory(work.resolve("interrupt"));
+        Path foreign = Files.createDirectory(parent.resolve("hb-work-123"));
+        Path external = Files.writeString(work.resolve("outside.txt"), "preserve");
+        Files.createSymbolicLink(foreign.resolve("input.zip"), external);
+        Files.createFile(foreign.resolve(".owner"));
+        Files.writeString(foreign.resolve(".entries"), "#hb-work-v1\ninput.zip\n");
+        Path legacy = Files.writeString(parent.resolve("hb-456.zip"), "unknown");
+        var executable = Path.of(System.getProperty("java.home"), "bin", "java");
+        Process child = new ProcessBuilder(executable.toString(), "-ea", "-cp", System.getProperty("java.class.path"),
+                PreloadChecks.class.getName(), work.toString(), "interrupt").redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        try {
+            if (child.getInputStream().read() != 1) throw new AssertionError("Missing staging process");
+            try (var own = new PackStore.Scratch(parent.toFile(), null)) {
+                var unfinished = parent.toFile().listFiles(f -> f.getName().startsWith("hb-work-")
+                        && !f.equals(foreign.toFile()) && !f.equals(own.data.getParentFile()));
+                assert unfinished.length == 2;
+                PackStore.Scratch.clean(parent.toFile());
+                for (var dir : unfinished) assert dir.exists();
+                child.getOutputStream().close();
+                if (!child.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) || child.exitValue() != 0)
+                    throw new AssertionError("Staging process did not exit");
+                for (var dir : unfinished) assert dir.exists();
+                var installed = GermanPreload.stage(parent.toFile(), name -> Files.newInputStream(assets.resolve(name)));
+                assert installed.isDirectory() && own.data.isFile();
+                for (var dir : unfinished) assert !dir.exists();
+                assert Files.isSymbolicLink(foreign.resolve("input.zip")) && Files.exists(external) && Files.exists(legacy);
+                assert Files.exists(foreign.resolve(".entries"));
+            }
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Path work = Path.of(args[0]);
         Path assets = work.resolve("assets");
+        if (args.length > 1) {
+            var parent = work.resolve("interrupt").toFile();
+            var zip = new PackStore.Scratch(parent, null);
+            Files.writeString(zip.data.toPath(), "archive");
+            GermanPreload.stage(parent, name -> {
+                if (name.equals("1.bin")) {
+                    System.out.write(1);
+                    System.out.flush();
+                    System.in.read();
+                    java.lang.ref.Reference.reachabilityFence(zip);
+                    System.exit(0); // Simulate process death before either close() runs.
+                }
+                return Files.newInputStream(assets.resolve(name));
+            });
+            throw new AssertionError("Did not reach second part");
+        }
+        interruptedStage(work, assets);
         var parent = Files.createDirectory(work.resolve("private")).toFile();
         GermanPreload.Assets source = name -> Files.newInputStream(assets.resolve(name));
         for (String bad : new String[]{"1.bin", "index"}) {

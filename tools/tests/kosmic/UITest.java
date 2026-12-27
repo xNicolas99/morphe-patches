@@ -419,6 +419,18 @@ public class UITest {
         }
     }
 
+    private static void samplePhase(KosmicMeter meter, int pair) {
+        int typing = (pair == 4 && meter.control()) || (pair == 5 && !meter.control()) ? 17 : 18;
+        int drawn = pair < 3 ? 1 : pair == 3 ? 17 : 18;
+        for (int i = 0; i < 24; i++) {
+            if (i < typing) meter.keyActivity();
+            if (!meter.control() && i < drawn) {
+                for (int frame = 0; frame < 24; frame++) meter.effectDrawn();
+            }
+            waitFor(5000);
+        }
+    }
+
     @Test public void measurements() throws Exception {
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
         org.robolectric.shadows.ShadowBatteryManager battery=org.robolectric.shadow.api.Shadow.extract(a.getSystemService(android.os.BatteryManager.class));
@@ -431,23 +443,28 @@ public class UITest {
         battery.setIntProperty(1,4000000);
         KosmicProfile p=new KosmicProfile(9);
         KosmicMeter meter=new KosmicMeter(a,p);
-        for(int i=0;i<3;i++) {
+        for(int i=0;i<9;i++) {
             battery.setIntProperty(1,4000000);
             meter.toggle();meter.open();
             assertTrue(meter.report(true),meter.testing());
             assertEquals(i%2==0,meter.control());
-            if (!meter.control()) meter.effectDrawn();
-            waitFor(120000);
+            samplePhase(meter,i);
             battery.setIntProperty(1,i%2==0?3990000:3989000);
             meter.check(false);
             assertEquals(i%2==1,meter.control());
-            if (!meter.control()) meter.effectDrawn();
-            waitFor(120000);
+            samplePhase(meter,i);
             battery.setIntProperty(1,3979000);
             meter.check(false);
             assertFalse(meter.testing());meter.close();
+            if (i < 8) {
+                String raw = new KosmicMeter(a,p).report(false);
+                assertTrue(raw,raw.contains("Sparse or unverified activity   "+Math.min(6,i+1)));
+                assertFalse(raw,raw.contains("in 10 min."));
+            }
         }
         String report=meter.report(true);
+        assertTrue(report,report.contains("Aus 3 Vergleichen mit regelmäßiger Aktivität"));
+        assertTrue(report,report.contains("Vergleiche   9"));
         assertTrue(report,report.contains("+0,60"));
         assertTrue(report,report.contains("+0,10"));
         assertTrue(report,report.contains("6,00") && report.contains("6,60"));
@@ -462,6 +479,8 @@ public class UITest {
         meter.toggle();meter.open();waitFor(1000);meter.close();
         assertTrue(meter.report(true).contains("Unterbrochen"));
         meter.reset();assertTrue(meter.report(true).contains("Noch keine"));
+        assertFalse(app.getSharedPreferences("kosmic_usage",Context.MODE_PRIVATE).getAll().keySet()
+                .stream().anyMatch(k -> k.startsWith("k1."+p.pack()+".verified.paced.")));
         battery.setIntProperty(1,Integer.MIN_VALUE);
         meter.toggle();meter.open();assertFalse(meter.testing());meter.close();
         assertTrue(meter.report(true).contains("Ladungszähler"));

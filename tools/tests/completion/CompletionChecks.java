@@ -35,6 +35,15 @@ public final class CompletionChecks {
             assert words.suggest("Tastaur", true).contains("Tastatur");
             assert "Hallo".equals(words.correction("HAllo", true, true));
             assert "Tastatur".equals(words.correction("Tastaur", true, true));
+            for (boolean german : new boolean[]{true, false}) {
+                for (String word : new String[]{"Kevin", "Micha", "waser", "shnell", "einal", "versuchst"})
+                    assert words.correction(word, german, true) == null : word;
+            }
+            assert "Kein".equals(words.correction("Kevin", true, false));
+            assert "versucht".equals(words.correction("versuchst", true, false));
+            assert words.correction("kevin", false, true) == null;
+            assert words.correction("Tastaur", false, true) == null;
+            assert "Tastatur".equals(words.correction("Tastaur", false, false));
             assert "keyboard".equals(words.correction("keybaord", false, false));
             assert "Tastatur".equals(words.correction("Tastattur", true, false));
             assert "Tastatur".equals(words.correction("Tastxtur", true, false));

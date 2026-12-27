@@ -21,6 +21,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -42,7 +43,7 @@ final class ClipScreens {
     private final Runnable scan = this::scan;
     private final CancellationSignal cancel = new CancellationSignal();
     private boolean running, notified, incomplete;
-    private long scheduledAt, nextNotification;
+    private long scheduledAt, nextNotification, lastActivity;
     private File preparedFile;
     private Bitmap prepared;
     private int retries, hiddenChecks;
@@ -50,7 +51,39 @@ final class ClipScreens {
     private long deliveryTime;
     private int deliveryAttempts;
     private boolean awaitingPublication = true;
-    private volatile boolean stopped, querying;
+    private volatile boolean stopped, querying, hidden;
+
+    // Only metadata for the newest small burst lives on the serial worker. Never
+    // persist document names or keep a second archive of files for the queue.
+    private static final int MAX_BURST = 5;
+    private static final int HANDOFF_GAP = 300;
+    private final TreeSet<Shot> burst = new TreeSet<>();
+    private long burstSince, burstAt;
+    private boolean more;
+    private long nextHandoff;
+
+    private static final class Shot implements Comparable<Shot> {
+        final long time, row;
+        final String document, type;
+
+        Shot(long time, long row, String document, String type) {
+            this.time = time;
+            this.row = row;
+            this.document = document;
+            this.type = type;
+        }
+
+        @Override public int compareTo(Shot other) {
+            int order = Long.compare(time, other.time);
+            if (order != 0) return order;
+            return document == null ? Long.compare(row, other.row) : document.compareTo(other.document);
+        }
+    }
+
+    private void offer(Shot shot) {
+        burst.add(shot);
+        if (burst.size() > MAX_BURST) burst.pollFirst();
+    }
 
     ClipScreens(ClipShelf shelf, Uri tree) {
         this.shelf = shelf;
@@ -68,11 +101,12 @@ final class ClipScreens {
                 requestScan(delay);
             }
         };
+        // FileSystemProvider can stop observing its directory when its cursor closes.
+        // In folder mode these notifications are wake-ups only. Never read a MediaStore row.
+        for (Uri images : new Uri[]{Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), Media.EXTERNAL_CONTENT_URI}) {
+            try { resolver.registerContentObserver(images, true, observer); } catch (RuntimeException ignored) {}
+        }
         if (tree == null) {
-            // OEMs may notify either the primary volume or the aggregate external URI.
-            for (Uri images : new Uri[]{children, Media.EXTERNAL_CONTENT_URI}) {
-                try { resolver.registerContentObserver(images, true, observer); } catch (RuntimeException ignored) {}
-            }
             // Some editors restart input before the former 200 ms delay has elapsed.
             // Post once so a closed or hidden session still gets a chance to cancel.
             schedule(0);
@@ -91,8 +125,20 @@ final class ClipScreens {
     }
 
     void resume() {
-        // The short hidden-view retries may already have run out during a system overlay.
-        if (restore && !running && scheduledAt == 0) requestScan(0);
+        // Visibility can change between scans. Some overlays don't even deliver a
+        // hidden layout, so also catch up on the first input event after a quiet gap.
+        if (stopped) return;
+        if (!shelf.service.isInputViewShown()) {
+            hidden = restore = true;
+            return;
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean quiet = lastActivity != 0 && now - lastActivity >= 2500;
+        lastActivity = now;
+        if (hidden || quiet) {
+            hidden = false;
+            requestScan(0);
+        }
     }
 
     void clipboardOpened() {
@@ -110,7 +156,7 @@ final class ClipScreens {
 
     private void schedule(long delay) {
         // A burst of media changes must not keep pushing the first scan into the future.
-        long at = android.os.SystemClock.uptimeMillis() + delay;
+        long at = Math.max(nextHandoff, android.os.SystemClock.uptimeMillis() + delay);
         if (stopped || scheduledAt != 0 && scheduledAt <= at) return;
         scheduledAt = at;
         shelf.main.removeCallbacks(scan);
@@ -131,10 +177,11 @@ final class ClipScreens {
         if (stopped || !shelf.sameField()) return false;
         if (shelf.service.isInputViewShown()) {
             hiddenChecks = 0;
+            hidden = false;
             return true;
         }
         // The screenshot UI may briefly hide the IME without starting a new input session.
-        restore = true;
+        hidden = restore = true;
         if (hiddenChecks++ < 4) schedule(hiddenChecks == 1 ? 100 : 650);
         return false;
     }
@@ -144,7 +191,8 @@ final class ClipScreens {
         else {
             awaitingPublication = false;
             retries = 0;
-            schedule(15000);
+            // Bound the delay even on OEMs which send neither kind of notification.
+            schedule(tree == null ? 15000 : 5000);
         }
     }
 
@@ -152,6 +200,7 @@ final class ClipScreens {
         scheduledAt = 0;
         if (running || !visible()) return;
         running = true;
+        lastActivity = android.os.SystemClock.uptimeMillis();
         incomplete = false;
         if (!ClipStore.run(() -> {
             boolean changed = false;
@@ -179,13 +228,22 @@ final class ClipScreens {
                         shelf.changed();
                         return;
                     }
+                    if (more) {
+                        restore |= refresh;
+                        // Give Samsung's async reader time to open each URI. Keep the
+                        // existing one-previous-file limit and recheck visibility per item.
+                        nextHandoff = android.os.SystemClock.uptimeMillis()
+                                + (store.prefs.contains("pendingGridShot") ? 700 : HANDOFF_GAP);
+                        schedule(0);
+                        return;
+                    }
                     if (refresh || restore) shelf.changed();
                     else if (statusChanged) shelf.update();
                     restore = false;
-                    // A pending MediaStore row can be invisible even if an older screenshot
-                    // was found. Keep the bounded follow-up after the first successful read.
+                    // A new document or pending MediaStore row may still be invisible
+                    // even if an older screenshot was found.
                     boolean settling = awaitingPublication && shelf.scanStatus == ClipStatus.SCANNED
-                            && (!refresh || tree == null && retries == 0);
+                            && (!refresh || retries == 0);
                     next(notified || incomplete || settling);
                     notified = false;
                 });
@@ -196,25 +254,84 @@ final class ClipScreens {
         }
     }
 
+    private boolean sameSource() {
+        return tree == null ? !store.folderOnly() : tree.toString().equals(store.prefs.getString("tree", null));
+    }
+
     boolean newest() throws IOException {
+        more = false;
         long now = System.currentTimeMillis();
         long since = store.shotSince();
-        if (since <= 0 || stopped) return false;
+        if (since <= 0 || stopped || hidden || !sameSource()) return false;
+        if (since != burstSince || now < burstAt || now - burstAt > 5000) burst.clear();
         querying = true;
         try {
-            if (stopped) return false;
-            boolean changed;
-            try {
-                changed = tree == null ? newestMedia(now, since) : newestDocument(now, since);
-            } catch (SecurityException denied) {
-                if (tree != null) shelf.main.post(() -> {
-                    if (!stopped) store.folderDenied(tree, since);
-                });
-                throw denied;
+            // An unavailable Samsung provider must get its bounded retries before
+            // another save can replace the single durable pending handoff.
+            if (store.prefs.contains("pendingGridShot")) {
+                if (deliverPending(since)) {
+                    // A retry can coincide with a notification for a newer image.
+                    incomplete = true;
+                    return true;
+                }
+                if (store.prefs.contains("pendingGridShot") && deliveryAttempts < 3) return false;
             }
-            boolean delivered = !stopped && deliverPending(since);
-            return changed || delivered;
+            if (stopped || hidden || store.shotSince() != since) return false;
+            if (burst.isEmpty()) {
+                burstSince = since;
+                burstAt = now;
+                try {
+                    if (tree == null) collectMedia(now, since);
+                    else collectDocuments(now, since);
+                } catch (IOException | RuntimeException error) {
+                    burst.clear(); // Never use a partial or denied result.
+                    throw error;
+                }
+                // On first use don't sweep unrelated older images into history. Keep
+                // only the contiguous rapid series ending at the newest capture.
+                if (!burst.isEmpty() && store.prefs.getLong("lastShot", 0) == 0) {
+                    long earliest = burst.last().time;
+                    for (Shot shot : burst.descendingSet()) {
+                        if (earliest - shot.time > 1500) break;
+                        earliest = shot.time;
+                    }
+                    while (burst.first().time < earliest) burst.pollFirst();
+                }
+            }
+            if (stopped || hidden || burst.isEmpty()) return false;
+            Shot shot = burst.first();
+            long time = Math.max(store.prefs.getLong("lastShot", 0) + 1, shot.time);
+            if (time > now) {
+                // A backwards wall-clock change must not leave the burst timer running.
+                if (time > now + 1) burst.clear();
+                incomplete = true;
+                return false;
+            }
+            burst.pollFirst();
+            if (shot.time < now - RECENT) return false;
+            Uri source = tree == null ? ContentUris.withAppendedId(children, shot.row)
+                    : DocumentsContract.buildDocumentUriUsingTree(tree, shot.document);
+            Set<String> seen = null;
+            if (tree != null) {
+                seen = store.prefs.getLong("docTime", 0) == shot.time
+                        ? new HashSet<>(store.prefs.getStringSet("docSeen", Collections.emptySet())) : new HashSet<>();
+                if (seen.size() >= 32 || !seen.add(documentKey(shot.document))) return false;
+            }
+            if (!save(source, shot.type, time, shot.time, since)) return false;
+            if (tree == null)
+                store.prefs.edit().putLong("lastMediaId", shot.row).putLong("lastMediaTime", shot.time).apply();
+            else store.prefs.edit().putLong("docTime", shot.time).putStringSet("docSeen", seen).apply();
+            if (!stopped && !hidden) deliverPending(since);
+            return true;
+        } catch (SecurityException denied) {
+            burst.clear();
+            if (tree != null) shelf.main.post(() -> {
+                if (!stopped) store.folderDenied(tree, since);
+            });
+            throw denied;
         } finally {
+            if (stopped || hidden) burst.clear();
+            more = !burst.isEmpty();
             querying = false;
         }
     }
@@ -228,22 +345,19 @@ final class ClipScreens {
         }
     }
 
-    private boolean newestDocument(long now, long since) throws IOException {
+    private void collectDocuments(long now, long since) throws IOException {
         long last = store.prefs.getLong("lastShot", 0);
         long previous = store.prefs.getLong("docTime", last);
         Set<String> seen = store.prefs.getStringSet("docSeen", Collections.emptySet());
         long earliest = Math.max(now - RECENT, since);
-        long latest = previous;
-        boolean tied = false;
-        String id = null, type = null;
+        String prefix = DocumentsContract.getTreeDocumentId(tree) + "/";
         try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null, cancel)) {
             if (cursor == null) throw new IOException();
-            while (!stopped && cursor.moveToNext()) {
+            while (!stopped && !hidden && cursor.moveToNext()) {
                 long time = cursor.getLong(2);
                 String mime = ClipboardImages.normalize(cursor.getString(1));
-                if (time <= earliest || time < latest || time > now || !ClipboardImages.supported(mime)) continue;
+                if (time <= earliest || time < previous || time > now || !ClipboardImages.supported(mime)) continue;
                 String child = cursor.getString(0);
-                String prefix = DocumentsContract.getTreeDocumentId(tree) + "/";
                 if (child == null || !child.startsWith(prefix) || child.indexOf('/', prefix.length()) >= 0) continue;
                 if (!cursor.isNull(3) && cursor.getLong(3) <= 0) {
                     incomplete = true;
@@ -252,30 +366,14 @@ final class ClipScreens {
                 // Keep only fingerprints for the latest time bucket. Legacy installs have
                 // no fingerprints, so skip that first ambiguous bucket instead of replaying it.
                 if (time == previous && (seen.isEmpty() || seen.size() >= 32 || seen.contains(documentKey(child)))) continue;
-                tied = time == latest && id != null;
-                id = child;
-                type = mime;
-                latest = time;
+                offer(new Shot(time, 0, child, mime));
             }
         }
-        if (stopped || id == null) return false;
-        Uri source = DocumentsContract.buildDocumentUriUsingTree(tree, id);
-        long timestamp = Math.max(last + 1, latest);
-        if (timestamp > now) {
-            incomplete = true;
-            return false;
-        }
-        Set<String> updated = latest == previous ? new HashSet<>(seen) : new HashSet<>();
-        updated.add(documentKey(id));
-        if (!save(source, type, timestamp, latest, since)) return false;
-        store.prefs.edit().putLong("docTime", latest).putStringSet("docSeen", updated).apply();
-        incomplete |= tied;
-        return true;
     }
 
     private boolean save(Uri source, String type, long time, long sourceTime, long since) throws IOException {
-        return store.shotSince() == since && store.saveShot(source, type, time, sourceTime, () -> !stopped
-                && (tree == null ? !store.prefs.contains("tree") : tree.toString().equals(store.prefs.getString("tree", null))),
+        return store.shotSince() == since && store.saveShot(source, type, time, sourceTime,
+                () -> !stopped && !hidden && sameSource(),
                 (file, image) -> shelf.main.post(() -> {
                     if (stopped) return;
                     preparedFile = file;
@@ -309,7 +407,7 @@ final class ClipScreens {
             deliveryTime = time;
             deliveryAttempts = 0;
         }
-        if (stopped || deliveryAttempts >= 3 || store.shotSince() != since) return false;
+        if (stopped || hidden || deliveryAttempts >= 3 || store.shotSince() != since) return false;
         deliveryAttempts++;
         ClipBridge.send(store, store.uri(file), ClipStore.mime(file), time, true);
         if (store.prefs.getLong("gridShot", 0) == time) return true;
@@ -327,8 +425,8 @@ final class ClipScreens {
         return false;
     }
 
-    private boolean newestMedia(long now, long since) throws IOException {
-        if (!store.canReadPhotos()) return false;
+    private void collectMedia(long now, long since) throws IOException {
+        if (!store.canReadPhotos()) return;
         long earliest = Math.max(now - RECENT, since);
         Bundle query = new Bundle();
         String[] args = java.util.Arrays.copyOf(DIRECTORIES, DIRECTORIES.length + 1);
@@ -342,11 +440,9 @@ final class ClipScreens {
         long last = store.prefs.getLong("lastShot", 0);
         long previous = store.prefs.getLong("lastMediaId", -1);
         long lastSource = store.prefs.getLong("lastMediaTime", last);
-        long id = -1, latest = 0;
-        String type = null;
         try (Cursor cursor = resolver.query(children, MEDIA_COLUMNS, query, cancel)) {
             if (cursor == null) throw new IOException();
-            while (!stopped && cursor.moveToNext()) {
+            while (!stopped && !hidden && cursor.moveToNext()) {
                 long row = cursor.getLong(0);
                 if (row <= 0 || !directory(cursor.getString(1)) || cursor.getInt(7) != 0) continue;
                 String mime = ClipboardImages.normalize(cursor.getString(2));
@@ -362,20 +458,8 @@ final class ClipScreens {
                 // Some providers round DATE_TAKEN too. Distinguish ties by ID, keeping the
                 // original timestamp separate from the monotonic clipboard timestamp.
                 if (time <= last && (previous <= 0 || row <= previous || taken > 0 && time < lastSource)) continue;
-                if (time < latest || time == latest && row < id) continue;
-                id = row;
-                type = mime;
-                latest = time;
+                offer(new Shot(time, row, null, mime));
             }
         }
-        if (id < 0 || stopped) return false;
-        long timestamp = Math.max(last + 1, latest);
-        if (timestamp > now) {
-            incomplete = true;
-            return false;
-        }
-        if (!save(ContentUris.withAppendedId(children, id), type, timestamp, latest, since)) return false;
-        store.prefs.edit().putLong("lastMediaId", id).putLong("lastMediaTime", latest).apply();
-        return true;
     }
 }

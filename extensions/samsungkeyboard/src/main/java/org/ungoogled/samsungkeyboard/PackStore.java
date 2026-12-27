@@ -216,6 +216,99 @@ public final class PackStore {
                 StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
     }
 
+    // Both the manager's input ZIP and the preload tree can outlive a killed process.
+    // Publish a private inventory only after acquiring the lock. Never infer ownership
+    // from a filename or timestamp in the shared cache or no-backup directory.
+    static final class Scratch implements AutoCloseable {
+        private final File folder;
+        private final FileChannel owner;
+        final File data;
+
+        Scratch(File parent, List<String> models) throws IOException {
+            synchronized (ACTIVE) {
+                folder = Files.createTempDirectory(parent.toPath(), "hb-work-").toFile().getCanonicalFile();
+                data = new File(folder, models == null ? "input.zip" : "models");
+                owner = lease(folder);
+                try {
+                    require(owner.tryLock() != null);
+                    List<String> entries = new ArrayList<>();
+                    entries.add("#hb-work-v1");
+                    if (models == null) entries.add("input.zip");
+                    else for (String line : models) entries.add("models/" + line.substring(65));
+                    Files.write(new File(folder, ".entries").toPath(), entries, StandardCharsets.UTF_8,
+                            StandardOpenOption.CREATE_NEW);
+                    require(models == null ? data.createNewFile() : data.mkdir());
+                    ACTIVE.add(folder);
+                } catch (IOException | RuntimeException e) {
+                    owner.close();
+                    new File(folder, ".entries").delete();
+                    new File(folder, LEASE).delete();
+                    folder.delete();
+                    throw e;
+                }
+            }
+        }
+
+        private static void discard(File folder) throws IOException {
+            Path root = folder.toPath(), inventory = root.resolve(".entries");
+            if (!Files.isRegularFile(inventory, LinkOption.NOFOLLOW_LINKS) || Files.size(inventory) > MAX_INDEX) return;
+            List<String> entries = Files.readAllLines(inventory, StandardCharsets.UTF_8);
+            if (entries.size() < 2 || entries.size() > 2049 || !"#hb-work-v1".equals(entries.get(0))) return;
+            Set<String> files = new HashSet<>(), dirs = new HashSet<>();
+            for (String name : entries.subList(1, entries.size())) {
+                if (name.length() > 320 || (!name.equals("input.zip") && !name.startsWith("models/"))) return;
+                files.add(name);
+                for (int i = name.indexOf('/'); i >= 0; i = name.indexOf('/', i + 1)) dirs.add(name.substring(0, i));
+            }
+            // Validate the entire tree first. Only delete paths actually encountered,
+            // never resolve a string read from the inventory against the filesystem.
+            ArrayList<Path> owned = new ArrayList<>();
+            try (java.util.stream.Stream<Path> walk = Files.walk(root, 4)) {
+                Iterator<Path> it = walk.iterator();
+                while (it.hasNext()) {
+                    Path path = it.next();
+                    String name = root.relativize(path).toString();
+                    if (name.isEmpty() || name.equals(LEASE) || name.equals(".entries")) continue;
+                    if (!(files.contains(name) && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+                            && !(dirs.contains(name) && Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS))) return;
+                    owned.add(path);
+                }
+            }
+            for (int i = owned.size() - 1; i >= 0; i--) Files.delete(owned.get(i));
+            Files.delete(inventory);
+            Files.delete(root.resolve(LEASE));
+            Files.delete(root);
+        }
+
+        static void clean(File parent) {
+            synchronized (ACTIVE) {
+                File[] folders = parent.listFiles(f -> f.getName().matches("hb-work--?[0-9]+"));
+                if (folders == null) return;
+                for (File folder : folders) {
+                    try {
+                        if (!Files.isDirectory(folder.toPath(), LinkOption.NOFOLLOW_LINKS)
+                                || ACTIVE.contains(folder.getCanonicalFile())
+                                || !Files.isRegularFile(folder.toPath().resolve(".entries"), LinkOption.NOFOLLOW_LINKS)
+                                || !Files.isRegularFile(folder.toPath().resolve(LEASE), LinkOption.NOFOLLOW_LINKS)) continue;
+                        try (FileChannel channel = FileChannel.open(folder.toPath().resolve(LEASE),
+                                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS); FileLock lock = channel.tryLock()) {
+                            if (lock != null) discard(folder);
+                        }
+                    } catch (IOException | UncheckedIOException | OverlappingFileLockException | SecurityException ignored) {}
+                }
+            }
+        }
+
+        @Override public void close() {
+            synchronized (ACTIVE) {
+                if (!ACTIVE.remove(folder)) return;
+                try { discard(folder); }
+                catch (IOException | UncheckedIOException | SecurityException ignored) {}
+                finally { try { owner.close(); } catch (IOException ignored) {} }
+            }
+        }
+    }
+
     void cleanAbandonedImports() {
         synchronized (ACTIVE) {
             File[] folders = dir.listFiles(f -> f.getName().matches("import--?[0-9]+"));

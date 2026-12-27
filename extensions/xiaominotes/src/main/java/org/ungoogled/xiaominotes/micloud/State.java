@@ -9,7 +9,9 @@ import android.database.sqlite.SQLiteOpenHelper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Our own record of what came from Xiaomi Cloud (a separate database, not Notes'): cloud note id -> local note id with
@@ -103,6 +105,14 @@ final class State extends SQLiteOpenHelper {
 
     void removeNote(String cloudId) {
         getWritableDatabase().delete("notes", "cloud_id = ?", new String[] {cloudId});
+    }
+
+    Set<Long> trackedIds() {
+        Set<Long> ids = new HashSet<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT local_id FROM notes", null)) {
+            while (c.moveToNext()) ids.add(c.getLong(0));
+        }
+        return ids;
     }
 
     int noteCount() {

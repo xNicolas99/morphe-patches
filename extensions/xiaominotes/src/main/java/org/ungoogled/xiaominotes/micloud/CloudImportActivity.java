@@ -535,14 +535,7 @@ public final class CloudImportActivity extends Activity {
         new Thread(() -> {
             IOException failure = null;
             try {
-                boolean v2;
-                try {
-                    v2 = api.get("/note/v2/hasData", null).optBoolean("hasData", false);
-                } catch (MiCloudApi.SessionExpired | MiCloudApi.RegionMoved | MiCloudApi.Unreachable e) {
-                    throw e;
-                } catch (IOException e) {
-                    v2 = false; // the website falls back to the original format too
-                }
+                boolean v2 = api.usesV2();
                 api.get(v2 ? "/note/v2/full/page" : "/note/full/page", MiCloudApi.map("limit", "1"));
             } catch (IOException e) {
                 failure = e;

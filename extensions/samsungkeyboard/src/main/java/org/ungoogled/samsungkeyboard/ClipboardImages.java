@@ -68,6 +68,10 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         if (session == null || session.owner.get() != service || session.resumePosted) return;
         try {
             if (session.shelf != null) {
+                if (!service.isInputViewShown() && session.shelf.sameField()) {
+                    session.shelf.resumeScreens();
+                    return;
+                }
                 if (session.checked && session.shelf.valid()) {
                     session.shelf.resumeScreens();
                     return;
@@ -117,9 +121,17 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     static boolean prepareRestart(InputMethodService service, EditorInfo next) {
         ClipboardImages session = active;
         if (session == null || !session.canRestart(service, next)) return false;
-        // Keep only the live shelf and passive tile. Recheck the clip and invalidate old taps.
+        // Never preserve a copied image after a silent clipboard change or grant loss.
+        try {
+            Image old = session.current;
+            if (old == null || old.time <= 0 || !old.matches(session.read(service, null, old.resolved)))
+                session.shelf.discardCopy();
+            session.resetClip();
+            session.shelf = session.shelf.restart(next);
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
         session.restarting = true;
-        session.resetClip();
         session.startRetries = 0;
         return true;
     }
@@ -223,6 +235,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             }
             if (!service.isInputViewShown() || service.getCurrentInputConnection() == null
                     || service.getCurrentInputEditorInfo() == null) {
+                if (session.shelf != null) session.shelf.resumeScreens();
                 session.retryStart();
                 return;
             }

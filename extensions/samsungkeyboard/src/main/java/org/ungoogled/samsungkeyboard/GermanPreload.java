@@ -129,6 +129,7 @@ public final class GermanPreload {
 
     static synchronized File stage(File parent, Assets assets, File downloaded) throws IOException, NoSuchAlgorithmException {
         parent = parent.getCanonicalFile();
+        PackStore.Scratch.clean(parent);
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         ArrayList<String> index = new ArrayList<>();
         ArrayList<Integer> numbers = new ArrayList<>();
@@ -172,9 +173,8 @@ public final class GermanPreload {
                 throw new IOException();
             }
         }
-        File temp = Files.createTempDirectory(parent.toPath(), "hb-staging-").toFile();
-        ArrayList<File> created = new ArrayList<>();
-        try {
+        try (PackStore.Scratch work = new PackStore.Scratch(parent, index)) {
+            File temp = work.data;
             long remaining = LIMIT;
             byte[] buffer = new byte[32768];
             for (int i = 0; i < index.size(); i++) {
@@ -183,15 +183,12 @@ public final class GermanPreload {
                 File de = new File(temp, line.substring(65, line.indexOf('/', 65)));
                 if (!de.isDirectory()) {
                     if (!de.mkdir()) throw new IOException();
-                    created.add(de);
                 }
                 File dir = child.getParentFile();
                 if (!dir.equals(de) && !dir.isDirectory()) {
                     if (!dir.mkdir()) throw new IOException();
-                    created.add(dir);
                 }
                 if (!child.createNewFile()) throw new IOException();
-                created.add(child);
                 try (InputStream input = assets.open(numbers.get(i) + ".bin");
                      OutputStream output = Files.newOutputStream(child.toPath())) {
                     for (int n; (n = input.read(buffer)) != -1;) {
@@ -205,9 +202,6 @@ public final class GermanPreload {
             }
             if (!temp.renameTo(root) && !intact(root, index)) throw new IOException();
             return root;
-        } finally {
-            for (int i = created.size() - 1; i >= 0; i--) created.get(i).delete();
-            temp.delete();
         }
     }
 }

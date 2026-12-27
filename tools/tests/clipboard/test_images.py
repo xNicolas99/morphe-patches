@@ -49,6 +49,7 @@ STUBS = {
         ClipStatus status;
         boolean history() { return false; }
         boolean canRestart(android.view.inputmethod.EditorInfo next) { return false; }
+        ClipShelf restart(android.view.inputmethod.EditorInfo next) { throw new AssertionError(); }
         void resumeScreens() {}
         boolean sameField() { return true; }
         boolean valid() { return true; }

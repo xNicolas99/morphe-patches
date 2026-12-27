@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date, datetime
 from pathlib import Path
 
 from project_docs import app_index, render, section
@@ -18,9 +19,17 @@ def check_release_notes(notes, version, app_names):
     title, _, body = sections[1].partition("\n")
     if not re.fullmatch(re.escape(version) + r" \(\d{4}-\d{2}-\d{2}\)", title):
         raise ValueError(f"Start CHANGELOG.md with '## {version} (YYYY-MM-DD)'")
+    current = date.fromisoformat(title[-11:-1])
+    if len(sections) > 2:
+        previous = re.fullmatch(r"\S+ \((\d{4}-\d{2}-\d{2})\)", sections[2].splitlines()[0])
+        if previous and current < date.fromisoformat(previous[1]):
+            raise ValueError("Current release date precedes the previous release")
     for line in body.splitlines():
         if not re.match(r"^[-+*] ", line):
             continue
+        if re.match(r"(?i)(\*\*.+?:\*\*\s*)?add(ed)?\s+experimental\s+support\s+for\b", line[2:]):
+            continue
+        line = re.sub(r"\]\([^)]*\)", "]", line)
         # A scoped bullet is matched only by its scope, never by its description.
         scope = re.match(r"^\*\*(.+?):\*\*(.*)", line[2:])
         if scope:
@@ -33,15 +42,51 @@ def check_release_notes(notes, version, app_names):
     raise ValueError(f"Name an affected app from patches-list.json in a bullet for {version}")
 
 
+def check_source(source, properties):
+    version = source["version"]
+    if re.findall(r"^version\s*=\s*(\S+)", properties, re.M) != [version]:
+        raise ValueError("Gradle version differs from the published source")
+    if not re.fullmatch(r"https://raw\.githubusercontent\.com/xNicolas99/morphe-patches/"
+                        r"[a-f0-9]{40}/patches-" + re.escape(version) + r"\.mpp", source["download_url"]):
+        raise ValueError("Expected this release pinned to an immutable repository revision")
+    if source["public_key"] != "339l5h+YSvrF8/a9eMJJZ8zi9PozGlOOlWJAoOraTUY=":
+        raise ValueError("Unexpected signing key")
+    datetime.fromisoformat(source["created_at"])
+
+
 class ProjectDocsTest(unittest.TestCase):
+    def test_public_workflows_stay_on_github_runners(self):
+        # A check for accidental changes, never the permission boundary.
+        for path in Path(__file__).resolve().parents[1].joinpath("workflows").glob("*.y*ml"):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(path=path):
+                self.assertNotIn("self-hosted", text.lower())
+                jobs = re.findall(r"^\s*runs-on:[ \t]*(.*)$", text, re.M)
+                self.assertTrue(jobs)
+                for target in jobs:
+                    self.assertIn(target.strip(), ("ubuntu-24.04", "ubuntu-latest"))
+
     def test_published_version_has_app_notes(self):
         root = Path(__file__).resolve().parents[2]
         source = json.loads((root / "patches-bundle.json").read_text(encoding="utf-8"))
         catalog = json.loads((root / "patches-list.json").read_text(encoding="utf-8"))
         self.assertEqual(source["version"], catalog["version"])
+        check_source(source, (root / "gradle.properties").read_text(encoding="utf-8"))
         apps = {app["name"] for patch in catalog["patches"]
                 for app in patch["compatiblePackages"] or [] if app.get("name")}
         check_release_notes((root / "CHANGELOG.md").read_text(encoding="utf-8"), source["version"], apps)
+
+    def test_reject_unpinned_or_inconsistent_source(self):
+        root = Path(__file__).resolve().parents[2]
+        source = json.loads((root / "patches-bundle.json").read_text(encoding="utf-8"))
+        props = (root / "gradle.properties").read_text(encoding="utf-8")
+        url = source["download_url"]
+        for altered in (dict(version="0.0.0"), dict(public_key="other"),
+                        dict(download_url=re.sub(r"/[0-9a-f]{40}/", "/main/", url)),
+                        dict(download_url=url.replace("xNicolas99/", "another/")),
+                        dict(download_url=url + "?query"), dict(created_at="invalid")):
+            with self.subTest(altered=altered), self.assertRaises(ValueError):
+                check_source(dict(source, **altered), props)
 
     def test_app_notes_do_not_leak_between_versions(self):
         heading = "## 1.0-dev.2 (2026-12-22)\n\n"
@@ -50,6 +95,10 @@ class ProjectDocsTest(unittest.TestCase):
         check_release_notes(heading + "- Samsung Keyboard updated.", "1.0-dev.2", apps)
         check_release_notes(heading + "- **YouTube:** Updated.", "1.0-dev.2", apps)
         for invalid in (heading + "- Fixed a bug.", heading + "- com.youtube.app updated.",
+                        heading + "- [Fixed](https://site/YouTube/issue)",
+                        heading + "- Added experimental support for YouTube.",
+                        heading.replace("12-22", "12-20") + "- YouTube changed.",
+                        heading.replace("12-22", "12-32") + "- YouTube changed.",
                         heading + "- **Other:** YouTube changed.", heading + "YouTube changed.",
                         "## 1.0-dev.2 (22. Dezember 2026)\n- YouTube updated.", previous):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):

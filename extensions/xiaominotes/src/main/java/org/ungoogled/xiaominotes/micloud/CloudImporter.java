@@ -153,16 +153,7 @@ class CloudImporter {
 
     /** The website asks /note/v2/hasData and, if true, uses the /note/v2/... calls. */
     void detectFormat() throws IOException {
-        try {
-            JSONObject data = api.get("/note/v2/hasData", null);
-            format = data.optBoolean("hasData", false) ? "/v2" : "";
-        } catch (MiCloudApi.SessionExpired | MiCloudApi.RegionMoved | MiCloudApi.Unreachable e) {
-            throw e;
-        } catch (IOException e) {
-            // As the website: if the check fails, use the original format.
-            MiCloudApi.trace("hasData failed (" + e.getMessage() + "), using the original format");
-            format = "";
-        }
+        format = api.usesV2() ? "/v2" : "";
         String previous = state.get("format");
         if (previous != null && !previous.equals(format)) {
             // The account moved to the new format: the notes have new ids there, start the record afresh.
@@ -563,6 +554,29 @@ class CloudImporter {
         return "mc_" + State.hash(id, "").substring(0, 20);
     }
 
+    /** Pictures and recordings the cloud knows for this note (by file id). */
+    static Set<String> cloudFiles(JSONObject entry) {
+        Set<String> ids = new HashSet<>();
+        JSONArray data = json(entry.opt("setting")).optJSONArray("data");
+        if (data != null) for (int i = 0; i < data.length(); i++) {
+            JSONObject a = data.optJSONObject(i);
+            if (a != null && !str(a, "fileId").isEmpty()) ids.add(str(a, "fileId"));
+        }
+        JSONArray more = json(entry.opt("extraInfo")).optJSONArray("attachments");
+        if (more != null) for (int i = 0; i < more.length(); i++) {
+            JSONObject a = more.optJSONObject(i);
+            if (a != null && !str(a, "fileId").isEmpty()) ids.add(str(a, "fileId"));
+        }
+        return ids;
+    }
+
+    /** A legacy hash can include media that never made it to the cloud. Never overwrite or trash it. */
+    static boolean matchesCloud(Object[] local, State.Note known) {
+        String body = (String) local[NotesStore.CONTENT];
+        return State.hash((String) local[NotesStore.TITLE], body).equals(known.hash)
+            && !CloudFormat.hasLocalMedia(body, cloudFiles(json(known.entry)));
+    }
+
     /** Writes a cloud note into Notes: new, in place (not edited here since), or as a "(conflict)" copy. */
     long writeLocal(JSONObject entry, Content c, State.Note known, Object[] local, boolean asConflict) throws IOException {
         String id = str(entry, "id");
@@ -575,7 +589,7 @@ class CloudImporter {
         long localId;
         try {
             if (local != null && local[NotesStore.DELETED] == null && known != null
-                && State.hash((String) local[NotesStore.TITLE], (String) local[NotesStore.CONTENT]).equals(known.hash)) {
+                && matchesCloud(local, known)) {
                 // Unchanged on this phone since it came from the cloud: take the cloud's version.
                 local[NotesStore.TITLE] = title;
                 local[NotesStore.CONTENT] = c.markdown;

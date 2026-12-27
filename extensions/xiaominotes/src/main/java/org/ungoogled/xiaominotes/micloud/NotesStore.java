@@ -9,6 +9,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -86,6 +87,16 @@ final class NotesStore implements Closeable {
     }
 
     // ---- notes
+
+    /** Check mappings before a two-way run, including private and recently deleted rows. */
+    boolean containsAll(Set<Long> ids) {
+        if (ids.isEmpty()) return true;
+        if (read() == null) return false;
+        try (Cursor c = read.rawQuery("SELECT id FROM documents", null)) {
+            while (c.moveToNext() && !ids.isEmpty()) ids.remove(c.getLong(0));
+            return ids.isEmpty();
+        }
+    }
 
     /** A `documents` row as NoteEntity's constructor arguments, or null. */
     Object[] note(long id) {

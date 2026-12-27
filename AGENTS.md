@@ -8,7 +8,7 @@ Gilt für dieses Repository. Die Sammlung erweitert Android-Apps über Morphe. D
 - `2.11.0-dev.29` · 281 Patches für 89 Android-Pakete und 83 Erweiterungsmodule.
 - CI mit Java 21, Gradle 9.9.4 und Morphe Patcher 2.0.0.
 - Workflows in `.github/workflows/` · open_pull_request.yml, release.yml, sync-morphe-dev.yml
-- Testbereiche in `tools/tests/` · clamp, clipboard, completion, emoji, galaxytransfer, kosmic, languages, manager, png, preload, samsung, sboard, voice, weather
+- Testbereiche in `tools/tests/` · clamp, clipboard, completion, emoji, galaxytransfer, kosmic, languages, manager, png, preload, samsung, sboard, voice, weather, xiaominotes
 <!-- PROJECT_STATE_END -->
 
 ## Wo gehört die Änderung hin?
@@ -21,7 +21,7 @@ Gilt für dieses Repository. Die Sammlung erweitert Android-Apps über Morphe. D
 ## Morphe-Vorabversionen
 
 - Die bestehende Remote-URL bleibt auf `main/patches-bundle.json`. In `CHANGELOG.md` die aktuelle Version zuerst im Format `## 2.11.0-dev.29 (2026-12-22)` eintragen. Für jede betroffene App einen eigenen Listenpunkt mit ihrem vollständigen Namen aus `patches-list.json` schreiben. Nur tatsächlich geänderte Apps nennen. `python3 -B .github/scripts/test_project_docs.py` prüft die Überschrift und mindestens eine App.
-- Nach einem Push auf `main` prüft `sync-morphe-dev.yml` die Angaben und setzt `dev` auf denselben Commit. Der Job läuft unabhängig vom Android-Build. `dev` ist ein Spiegel für Morphe. Änderungen über Arbeitsbranches nach `main` bringen. Der Workflow übernimmt weder Signierung noch das Aktualisieren der älteren Quelle `honeyboard-preview`.
+- Nach einem Push auf `main` prüft `sync-morphe-dev.yml` App-Hinweise, Datumsfolge, Version, feste Download-URL und Signatur der tatsächlich heruntergeladenen MPP und setzt `dev` auf denselben Commit. Bei Fehlern bleibt dev unverändert. Mit `python3 -B tools/signing/test_bundle.py` auch beschädigte Artefakte prüfen. Der Job läuft unabhängig vom Android-Build. `dev` ist ein Spiegel für Morphe. Änderungen über Arbeitsbranches nach `main` bringen. Der Workflow übernimmt weder Signierung noch das Aktualisieren der älteren Quelle `honeyboard-preview`.
 - Nach der Veröffentlichung die Commit-IDs und die ausgelieferten Dateien `patches-bundle.json` und `CHANGELOG.md` auf `main` und `dev` vergleichen. Bei Bedarf **Sync Morphe dev channel** auf `main` erneut starten. Bei abweichenden eigenen Commits auf `dev` die Unterschiede zuerst prüfen. Kein Force-Push.
 
 ## Ablauf pro Änderung
@@ -43,11 +43,17 @@ Die Android-Klassen liegen unter `extensions/samsungkeyboard/src/main/java/org/u
 - **Vorschau und Berührung.** Bilder gehören ins native Samsung-Raster. Keine zusätzlichen Zeilen, permanenten Schaltflächen oder reservierten Randflächen einfügen. Samsung-Vorschläge freihalten. `ClipInline` ist rein visuell. Ein Tipp auf Rahmen oder äußeres Element des mittigen Knopfs öffnet genau einmal den Verlauf. Erst die Wahl im Verlauf darf einfügen. Beim Auffrischen desselben Bildes Ansicht und Bild erhalten. Auch beim Eingabeneustart mit gleicher Verbindung nur die geprüfte passive Anzeige erhalten. Mit und ohne zwischenzeitlichen Clipwechsel sowie bei Feldwechsel testen.
 - **Verzögertes Lesen.** Ohne privates Archiv höchstens eine zuvor an Samsung übergebene Miniatur innerhalb des Speicherlimits für maximal 15 Sekunden zusätzlich lesbar halten. Zwei schnelle Aufnahmen, verspätetes Öffnen, Ablauf, Widerruf und Speichergrenze prüfen. Samsung kann bei erfolgreicher Übergabe `null` zurückgeben. `HB-CL-304` bestätigt lediglich den Aufruf. Die Speicherung im Raster muss am Gerät gesondert geprüft werden.
 
+- **Serien und Neustart.** In `ClipScreens` eine stumme Ordnerquelle, die Rückkehr ohne Benachrichtigung, schnelle Serien mit gemischten Zeitstempeln und einen fehlgeschlagenen Übergabeversuch prüfen. Bis zu fünf aktuelle Einträge aus einer Abfrage in zeitlicher Reihenfolge anbieten. Keine älteren Einzelbilder beim ersten Öffnen nachladen. Nur bei eindeutig gleichem Feld, gleicher Verbindung und identischem Bild die passive Vorschau übertragen. Ein anderes Feld, Passwort, eine neue Verbindung oder ein anderer Clip muss sie verwerfen.
+
 Bei Änderungen am Manager oder Design zusätzlich die passenden Bereiche in `tools/tests/` prüfen.
 
 - **Wiederherstellung.** In `HoneyboardManager` und `PackStore` einen unlesbaren Bestand nur nach Prüfung der Sicherung und ausdrücklicher Bestätigung vollständig ersetzen. Bis zum atomaren Wechsel die bisherige Auswahl schützen. Intakte Bestände beim Import wie bisher zusammenführen. Mit `manager/ui/ManagerUITest.java` Abbruch, fehlerhafte Sicherung, Speicherfehler und erneutes Öffnen prüfen.
 - **Importverzeichnisse.** In `PackStore` nur eigene verwaiste Importdateien aufräumen, wenn die bisherige Dateisperre frei ist und die Bereinigung die exklusive Sperre selbst erwerben kann. Bei Unsicherheit alles stehen lassen. Mit `manager/ManagerChecks.java` parallel aktive Importe, fremde Verzeichnisse und unveränderten Paketindex prüfen.
-- **Akkuvergleich.** In `KosmicMeter` nur Vergleiche mit tatsächlich gezeichneter Bewegung oder gezeichnetem Effekt in der Effektphase werten. Alte Vergleiche getrennt ausweisen. Keine Eingaben, Tasten oder App-Namen speichern. Mit `kosmic/UITest.java` beide Phasenfolgen, „Still“ ohne Tastendruck, gezeichnete Effekte, Laden und Helligkeitswechsel prüfen. Die Differenz bezieht sich auf den Verbrauch des gesamten Geräts.
+- **Akkuvergleich.** In `KosmicMeter` nur Vergleiche mit tatsächlich gezeichneter Bewegung oder gezeichnetem Effekt in der Effektphase werten. Alte Vergleiche getrennt ausweisen. Keine Eingaben, Tasten oder App-Namen speichern. Mit `kosmic/UITest.java` beide Phasenfolgen, „Still“ ohne Tastendruck, gezeichnete Effekte, Laden und Helligkeitswechsel prüfen. Die Differenz bezieht sich auf den Verbrauch des gesamten Geräts. Eine Hochrechnung setzt mindestens drei geeignete Vergleiche voraus. Wenig Aktivität und ältere Messwerte dürfen die Hochrechnung nicht beeinflussen.
+
+## Xiaomi Notes prüfen
+
+Den Zwei-Wege-Abgleich in `extensions/xiaominotes/.../micloud` bei fehlender lokaler Datenbank oder Zuordnung anhalten. Nur eine explizite lokale Löschmarkierung darf einen Cloud-Papierkorbauftrag auslösen. Rein lokale Medien auch bei älteren Zuordnungen schützen. Mehrdeutige Schreibfehler und unbekannte Cloud-Formate dürfen keine Wiederholung oder Fortschreibung auslösen. Mit `bash tools/tests/xiaominotes/run.sh "$ANDROID_JAR" "$ROBO_DEPS" "$ROBO_PLATFORM"` auf API 33 und 35 gegen synthetische Daten und den lokalen Testserver prüfen.
 
 ## Patchkatalog und Buildprüfungen
 
@@ -57,7 +63,7 @@ Bei Änderungen am Manager oder Design zusätzlich die passenden Bereiche in `to
 
 ## Build und Prüfung
 
-In `.github/workflows/release.yml` läuft `verify` bei Pushes und manuellen Starts auf `main` im Original-Repository auf dem Debian-Runner mit dem Label `morphe-patches`. Pull Requests, andere Branches, Tags und der Job `draft` bleiben auf GitHub-gehosteten Runnern. Zum Test den Workflow auf `main` ohne `draft_version` starten. Im Protokoll den Runner und das Artefakt `morphe-bundle` prüfen. Der Entwurfsjob muss übersprungen werden.
+Alle Jobs im öffentlichen Repository werden ausschließlich auf GitHub-gehosteten Runnern ausgeführt. Keine eigenen Maschinen zuordnen. In `.github/workflows/release.yml` für `verify` und `draft` nur feste Ubuntu-Runner verwenden. Die Workflow-Prüfung in `.github/scripts/test_project_docs.py` und den tatsächlichen Runner im GitHub-Protokoll kontrollieren. Eigene Builds nur in einem getrennten privaten Repository mit Eigentümerprüfung.
 
 Aus dem Projektstamm in einer Linux-Buildumgebung mit der oben genannten Java-Version ausführen. Für spätere Durchläufe können die bereits geprüften Werkzeuge in `build/deps` weiterverwendet werden.
 

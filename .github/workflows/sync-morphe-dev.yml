@@ -22,6 +22,14 @@ jobs:
           persist-credentials: false
       - name: Check release notes for the current bundle
         run: python3 -B .github/scripts/test_project_docs.py
+      - name: Verify the pinned public download before updating dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/published.mpp"
+          curl --fail --silent --show-error --proto '=https' --max-time 120 --retry 2 \
+            --max-filesize 67108864 --output "$bundle" "$(jq -er .download_url patches-bundle.json)"
+          /usr/bin/python3 -B tools/signing/bundle.py verify --manifest patches-bundle.json "$bundle"
       - name: Publish the same commit to dev
         env:
           GH_TOKEN: ${{ github.token }}

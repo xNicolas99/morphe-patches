@@ -177,6 +177,19 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         onGlobalLayout();
     }
 
+    void takePreview(ClipInline old) {
+        if (old.closed || old.loading || old.root != root || old.preview == null || old.reserved == null
+                || old.preview.getParent() == null || old.preview.getParent() != old.reserved.getParent()
+                || !shelf.valid() || old.screenshot != null && !shelf.previewable(old.screenshot)) return;
+        screenshot = old.screenshot;
+        copied = old.copied;
+        copyTime = old.copyTime;
+        preview = old.preview;
+        reserved = old.reserved;
+        old.preview = null;
+        old.reserved = null;
+    }
+
     void discardCopy() {
         if (copied != null) clearPreview();
     }
@@ -208,6 +221,7 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
                 unbindTitle();
                 return;
             }
+            shelf.resumeScreens();
             if (!shelf.service.isInputViewShown()) {
                 release();
                 unbindTitle();

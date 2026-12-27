@@ -35,6 +35,8 @@ final class ClipShelf {
     final InputMethodService service;
     final EditorInfo editor;
     final InputConnection connection;
+    private final String appPackage, fieldName;
+    private final int fieldId;
     final ClipStore store;
     final Handler main = new Handler(Looper.getMainLooper());
     ClipStatus status = ClipStatus.EMPTY;
@@ -61,6 +63,9 @@ final class ClipShelf {
         this.service = service;
         editor = service.getCurrentInputEditorInfo();
         connection = service.getCurrentInputConnection();
+        appPackage = editor == null ? null : editor.packageName;
+        fieldName = editor == null ? null : editor.fieldName;
+        fieldId = editor == null ? 0 : editor.fieldId;
         store = new ClipStore(service);
         store.observeSamsungSwitch();
         store.prefs.registerOnSharedPreferenceChangeListener(grant);
@@ -95,6 +100,7 @@ final class ClipShelf {
 
     void resumeScreens() {
         if (restartScreens) {
+            if (!valid()) return;
             restartScreens = false;
             main.removeCallbacks(sync);
             main.post(sync);
@@ -121,8 +127,34 @@ final class ClipShelf {
     boolean history() { return store.since() > 0; }
 
     boolean canRestart(EditorInfo next) {
-        return editor == next && valid() && panel == null && inline != null
-                && inline.attachedTo(service.getWindow().getWindow().getDecorView());
+        if (closed || panel != null || inline == null || connection == null || !service.isInputViewShown()
+                || service.getCurrentInputConnection() != connection || service.getCurrentInputEditorInfo() != next
+                || !ClipboardImages.allowed(editor) || !ClipboardImages.allowed(next)
+                || fieldId != next.fieldId || !java.util.Objects.equals(appPackage, next.packageName)
+                || !java.util.Objects.equals(fieldName, next.fieldName)) return false;
+        // restartInput can recreate EditorInfo by parcel. Never infer identity from an
+        // absent field ID, just the package, or a connection shared by different fields.
+        if (editor != next && (fieldId <= 0 || appPackage == null || appPackage.isEmpty()
+                || next.inputType != editor.inputType || next.imeOptions != editor.imeOptions
+                || !java.util.Objects.equals(editor.privateImeOptions, next.privateImeOptions)
+                || !java.util.Arrays.equals(editor.contentMimeTypes, next.contentMimeTypes))) return false;
+        return inline.attachedTo(service.getWindow().getWindow().getDecorView());
+    }
+
+    ClipShelf restart(EditorInfo next) {
+        if (editor == next) return this;
+        // Keep only the attached decoration. Old taps, listeners, delayed decodes and
+        // outstanding provider work still belong to the previous EditorInfo.
+        ClipShelf replacement = new ClipShelf(service, refresh);
+        try {
+            replacement.recent = recent;
+            replacement.binding().takePreview(inline);
+            close();
+            return replacement;
+        } catch (RuntimeException unavailable) {
+            replacement.close();
+            throw unavailable;
+        }
     }
 
     boolean valid() {
@@ -201,13 +233,17 @@ final class ClipShelf {
         if (inline != null) inline.discardCopy();
     }
 
-    void present(Uri source, long time) {
+    private ClipInline binding() {
         if (inline == null) {
             View decor = service.getWindow().getWindow().getDecorView();
             inline = new ClipInline(this, decor, name ->
                     service.getResources().getIdentifier(name, "id", service.getPackageName()));
         }
-        inline.show(source, time, recent);
+        return inline;
+    }
+
+    void present(Uri source, long time) {
+        binding().show(source, time, recent);
     }
 
     void requestScreenshots() {
