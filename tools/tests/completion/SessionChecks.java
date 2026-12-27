@@ -129,6 +129,26 @@ public class SessionChecks {
             service.info.inputType = 1;
             LocalSuggestions.start(service);
             settle();
+            // The editor can report plain text even in a login form. Cancel pending word reads,
+            // suppress the pasted prefix through a restart, then recover in the next session.
+            LocalSuggestions.changed(service, 0, 0, 5, 5);
+            LocalSuggestions.beforePrivatePaste(service);
+            service.editor.text = "Tasta";
+            LocalSuggestions.changed(service, 0, 0, 5, 5);
+            settle();
+            assert frame.getChildCount() == 0;
+            // restartInput may also exchange the Android connection for the same field.
+            service.editor = new android.view.inputmethod.InputConnection();
+            service.editor.text = "Tasta";
+            LocalSuggestions.begin(service, service.info, true);
+            LocalSuggestions.start(service);
+            settle();
+            assert frame.getChildCount() == 0;
+            LocalSuggestions.clear(service);
+            service.editor.text = "";
+            LocalSuggestions.start(service);
+            settle();
+            assert frame.getChildCount() == 1;
             LocalSuggestions.clear(service);
             settle();
             assert frame.getChildCount() == 0;

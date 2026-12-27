@@ -213,7 +213,7 @@ val localKeyboardMicPatch = bytecodePatch(
 @Suppress("unused")
 val imageClipPatch = bytecodePatch(
     name = "Paste clipboard images",
-    description = "Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history and select an image there to paste. Hold the clipboard title for settings.",
+    description = "Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history. Paste sensitive plain text once within 60 seconds without saving it to history. Hold the clipboard title for settings.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_SAMSUNG_KEYBOARD)

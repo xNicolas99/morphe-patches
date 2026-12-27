@@ -254,6 +254,236 @@ public final class ClipUiTest {
         }
     }
 
+    private final class PasteToolbar implements AutoCloseable {
+        final android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        final WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        final ClipboardManager clipboard = ime.getApplicationContext().getSystemService(ClipboardManager.class);
+        final FrameLayout root = new FrameLayout(host), header = new FrameLayout(host), slot;
+        final LinearLayout tools = new LinearLayout(host);
+        final java.util.List<String> commits = new java.util.ArrayList<>();
+        final String paste = host.getString(android.R.string.paste);
+        int opens;
+
+        PasteToolbar(int type) throws Exception {
+            ime.window = new android.app.Dialog(host, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+            ime.apk = resources(host);
+            ime.editor.inputType = type;
+            ime.editor.packageName = "synthetic.login";
+            ime.editor.fieldId = 12;
+            ime.connection = new BaseInputConnection(root, false) {
+                @Override public boolean commitText(CharSequence text, int cursor) {
+                    assertEquals(String.class, text.getClass());
+                    commits.add(text.toString());
+                    return true;
+                }
+            };
+            header.setId(id("layout_header"));
+            tools.setId(id("layout_toolbar"));
+            slot = clipboardSlot(tools, ime.apk);
+            tools.getChildAt(0).setOnClickListener(v -> opens++);
+            header.addView(tools, -1, -1);
+            root.addView(header, -1, 48);
+            ime.window.setContentView(root);
+            ime.window.show();
+            idle(100);
+        }
+
+        int id(String name) { return ime.apk.getIdentifier(name, "id", ime.getPackageName()); }
+
+        void copy(ClipData clip, long age) {
+            android.os.PersistableBundle extras = new android.os.PersistableBundle();
+            extras.putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(extras);
+            clipboard.setPrimaryClip(clip);
+            // Robolectric stamps clips with uptime. Android uses wall time.
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(clip.getDescription(), "setTimestamp",
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class, System.currentTimeMillis() - age));
+        }
+
+        View start(String secret, long age) {
+            copy(ClipData.newPlainText("", secret), age);
+            LocalSuggestions.start(ime);
+            idle(150);
+            View action = find(header, paste);
+            assertTrue("Expected a separate Paste action", action instanceof android.widget.Button && action.isShown());
+            assertEquals(paste, ((android.widget.Button) action).getText().toString());
+            assertFalse(String.valueOf(action.getContentDescription()).contains(secret));
+            assertNull(find(root, secret));
+            return action;
+        }
+
+        @Override public void close() {
+            LocalSuggestions.clear(ime);
+            ime.window.dismiss();
+            host.finish();
+        }
+    }
+
+    @Test public void privatePasteUsesOnlyItsOwnActionInPasswordEditor() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)) {
+            View action = ui.start("synthetic #p4ss!", 0);
+            assertNull(activeShelf());
+            assertEquals(1, ui.root.getChildCount());
+            assertEquals(48, ui.header.getHeight());
+            android.graphics.Rect button = new android.graphics.Rect(), history = new android.graphics.Rect();
+            assertTrue(action.getGlobalVisibleRect(button));
+            assertTrue(ui.slot.getGlobalVisibleRect(history));
+            assertFalse(android.graphics.Rect.intersects(button, history));
+            tapClipboard(ui.slot);
+            assertEquals(1, ui.opens);
+            assertTrue(ui.commits.isEmpty());
+            action.performClick();
+            idle(100);
+            assertNull(find(ui.root, ui.paste));
+            assertEquals(1, ui.header.getChildCount());
+            assertEquals(0, ((FrameLayout.LayoutParams) ui.tools.getLayoutParams()).getMarginStart());
+            assertEquals(0, ui.tools.getPaddingStart());
+            action.performClick();
+            assertEquals(java.util.List.of("synthetic #p4ss!"), ui.commits);
+            assertTrue(ui.clipboard.hasPrimaryClip());
+        }
+    }
+
+    @Test public void privatePasteMovesToClipboardTitleWithoutDuplicatingOrShowingCode() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_NUMBER)) {
+            ui.ime.editor.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+            ui.start("012345", 0);
+            assertNull(activeShelf());
+            FrameLayout panel = new FrameLayout(ui.host), title = new FrameLayout(ui.host);
+            panel.setId(ui.id("clipboardPanel"));
+            LinearLayout main = new LinearLayout(ui.host);
+            main.setId(ui.id("header_main_view"));
+            android.widget.TextView label = new android.widget.TextView(ui.host);
+            label.setId(ui.id("label"));
+            label.setText("Clipboard");
+            title.addView(label, 96, 48);
+            main.addView(title, -1, 48);
+            panel.addView(main, -1, 48);
+            ui.root.addView(panel, -1, -1);
+            idle(150);
+            assertNull(find(ui.header, ui.paste));
+            assertEquals(2, title.getChildCount());
+            assertNull(find(ui.root, "012345"));
+            View action = find(title, ui.paste);
+            assertNotNull(action);
+            assertTrue(ui.commits.isEmpty());
+            action.performClick();
+            idle(100);
+            assertEquals(java.util.List.of("012345"), ui.commits);
+            assertEquals(1, title.getChildCount());
+            assertSame(label, title.getChildAt(0));
+        }
+    }
+
+    @Test public void privatePasteRequiresUnlockedDeviceAndOnePlainItem() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_NUMBER)) {
+            View button = ui.start("000001", 0);
+            android.app.KeyguardManager lock = ui.ime.getSystemService(android.app.KeyguardManager.class);
+            shadowOf(lock).setIsDeviceLocked(true);
+            button.performClick();
+            assertTrue(ui.commits.isEmpty());
+            LocalSuggestions.clear(ui.ime);
+            shadowOf(lock).setIsDeviceLocked(false);
+            shadowOf(lock).setKeyguardLocked(true);
+            LocalSuggestions.start(ui.ime);
+            idle(100);
+            assertNull(find(ui.root, ui.paste));
+            LocalSuggestions.clear(ui.ime);
+            shadowOf(lock).setKeyguardLocked(false);
+            ClipData mixed = ClipData.newPlainText("", "first");
+            mixed.addItem(new ClipData.Item("second"));
+            ui.copy(mixed, 0);
+            LocalSuggestions.start(ui.ime);
+            idle(100);
+            View mixedAction = find(ui.root, ui.paste);
+            if (mixedAction != null) mixedAction.performClick();
+            assertTrue(ui.commits.isEmpty());
+        }
+    }
+
+    @Test public void privatePasteYieldsToSuggestionsAndStaysConsumedOnRestart() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_TEXT)) {
+            View first = ui.start("synthetic-word", 0);
+            android.widget.TextView suggestion = new android.widget.TextView(ui.host);
+            suggestion.setId(ui.id("layout_smart_candidate"));
+            suggestion.setText("Suggestion");
+            ui.header.addView(suggestion, -1, 48);
+            idle(100);
+            assertNull(find(ui.header, ui.paste));
+            assertEquals(0, ((FrameLayout.LayoutParams) ui.tools.getLayoutParams()).getMarginStart());
+            first.performClick();
+            assertTrue(ui.commits.isEmpty());
+            suggestion.setVisibility(View.GONE);
+            idle(100);
+            View replacement = find(ui.header, ui.paste);
+            assertNotNull(replacement);
+            replacement.performClick();
+            assertEquals(java.util.List.of("synthetic-word"), ui.commits);
+            LocalSuggestions.clear(ui.ime);
+            LocalSuggestions.start(ui.ime);
+            idle(150);
+            assertNull(find(ui.header, ui.paste));
+            assertEquals(1, ui.commits.size());
+        }
+    }
+
+    @Test public void privatePasteRejectsStaleEditorConnectionAndSession() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_NUMBER)) {
+            View action = ui.start("123456", 0);
+            ui.ime.editor.fieldId++;
+            action.performClick();
+            LocalSuggestions.clear(ui.ime);
+            action = ui.start("123456", 0);
+            ui.ime.shown = false;
+            action.performClick();
+            LocalSuggestions.clear(ui.ime);
+            ui.ime.shown = true;
+            action = ui.start("123456", 0);
+            ui.ime.connection = new BaseInputConnection(ui.root, false) {
+                @Override public boolean commitText(CharSequence text, int cursor) {
+                    throw new AssertionError("A stale action reached a replacement input connection");
+                }
+            };
+            action.performClick();
+            LocalSuggestions.clear(ui.ime);
+            action = ui.start("123456", 0);
+            LocalSuggestions.clear(ui.ime);
+            action.performClick();
+            assertTrue(ui.commits.isEmpty());
+            assertNull(find(ui.root, ui.paste));
+        }
+    }
+
+    @Test public void privatePasteExpiresFromCopyTimeAndDropsClearedOrReplacedClips() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_TEXT)) {
+            idle(61000);
+            View action = ui.start("012345", 59000);
+            idle(1200);
+            assertNull(find(ui.root, ui.paste));
+            action.performClick();
+            LocalSuggestions.clear(ui.ime);
+            action = ui.start("654321", 0);
+            ui.clipboard.clearPrimaryClip();
+            action.performClick();
+            idle(100);
+            assertNull(find(ui.root, ui.paste));
+            LocalSuggestions.clear(ui.ime);
+            action = ui.start("246810", 0);
+            ui.clipboard.setPrimaryClip(ClipData.newPlainText("", "plain"));
+            action.performClick();
+            idle(100);
+            assertNull(find(ui.root, ui.paste));
+            LocalSuggestions.clear(ui.ime);
+            ui.copy(new ClipData("", new String[]{"image/png"},
+                    new ClipData.Item(Uri.parse("content://synthetic.images/protected"))), 0);
+            LocalSuggestions.start(ui.ime);
+            idle(150);
+            assertNull(find(ui.root, ui.paste));
+            assertEquals(1, ui.slot.getChildCount());
+            assertTrue(ui.commits.isEmpty());
+        }
+    }
+
     private final class CenteredToolbar implements AutoCloseable {
         final android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
         final WindowIme ime = Robolectric.buildService(WindowIme.class).get();

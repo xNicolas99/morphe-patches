@@ -2,6 +2,14 @@
 
 Stand 22. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
 
+## Vertraulicher Text im Arbeitsstand
+
+Die Tests in `tools/tests/clipboard` und `tools/tests/completion/SessionChecks.java` prüfen die Filterung des Android-Clips, das Einfügen und die Pause der lokalen Wortvorschläge. Die Fälle `privatePaste*` in `ClipUiTest` verwenden den unten beschriebenen UI-Testlauf mit einer lokal gepatchten APK.
+
+Auf dem Gerät nur erfundene Daten verwenden. In einem Testeintrag des Passwortmanagers einen markierten Testtext kopieren und in der gepatchten Tastatur ein leeres Passwortfeld öffnen. In der Leiste darf ausschließlich die Beschriftung „Einfügen“ erscheinen. Das mittige Symbol muss den Verlauf öffnen, ohne Text einzufügen. Bei genügend Platz erscheint die Aktion dort neben der Überschrift. Den Knopf einmal antippen und prüfen, dass genau der Testtext ankommt. Mit einer Zahl mit führender Null wiederholen. Keine sensible Kopie darf im Raster oder als Wortvorschlag erscheinen. Vor dem Tipp die Systemkopie löschen, ersetzen oder 60 Sekunden warten und prüfen, dass der Knopf verschwindet. Anschließend eine gewöhnliche Kopie und einen unkritischen Screenshot testen.
+
+Für die Rückkehr zur vorherigen Version die Original-APK mit dem vorherigen Patchpaket und demselben Profil erneut patchen. Den bisherigen App-Signierschlüssel für das Update verwenden.
+
 ## Regressionstests für dev.29
 
 Ausgangsstand `ec4b54be` mit dev.28. Die 117 bisherigen UI-Prüfungen waren grün. Zehn zusätzliche Prüffälle aus der Analyse schlugen jeweils auf API 33 und 35 fehl. Die Regressionstests nutzen nachgestellte Anbieter und Eingabefelder. Ein erfolgreicher Aufruf von Samsungs Anbieter beweist keine Übernahme auf dem Xiaomi.

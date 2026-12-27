@@ -44,6 +44,10 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
     private Paste pending;
     private boolean checked;
     private ClipShelf shelf;
+    private ClipPrivatePaste privatePaste;
+    // Text-only editors (including passwords) never get an image shelf or a media observer.
+    private EditorInfo textEditor;
+    private InputConnection textConnection;
     private volatile int revision;
     private int retries;
     private boolean scheduled;
@@ -77,7 +81,10 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                     return;
                 }
             } else if (!service.isInputViewShown() || service.getCurrentInputConnection() == null
-                    || !allowed(service.getCurrentInputEditorInfo())) return;
+                    || service.getCurrentInputEditorInfo() == null
+                    || (session.textEditor == service.getCurrentInputEditorInfo()
+                    && session.textConnection == service.getCurrentInputConnection()
+                    && !allowed(session.textEditor))) return;
             session.resumePosted = true;
             session.main.post(() -> {
                 session.resumePosted = false;
@@ -97,7 +104,20 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             scheduled = false;
             checked = false;
             InputMethodService service = owner.get();
-            if (service != null) refresh.accept(service);
+            if (service == null) return;
+            if (textEditor != null) {
+                EditorInfo editor = textEditor;
+                InputConnection connection = textConnection;
+                textEditor = null;
+                textConnection = null;
+                try {
+                    if (editor != service.getCurrentInputEditorInfo() || !service.isInputViewShown()
+                            || connection != service.getCurrentInputConnection()) return;
+                } catch (RuntimeException unavailable) {
+                    return;
+                }
+            }
+            refresh.accept(service);
         }, ++retries == 1 ? 200 : 650);
     }
     private Image current;
@@ -157,16 +177,18 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
 
     private void detach() {
         active = null;
+        resetClip();
         if (shelf != null) shelf.close();
-        probe = null;
-        pending = null;
-        current = null;
         try {
             clipboard.removePrimaryClipChangedListener(this);
         } catch (RuntimeException ignored) {}
     }
 
     private void resetClip() {
+        if (privatePaste != null) privatePaste.close();
+        privatePaste = null;
+        textEditor = null;
+        textConnection = null;
         revision++;
         retries = 0;
         scheduled = false;
@@ -239,6 +261,24 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
                 session.retryStart();
                 return;
             }
+            EditorInfo info = service.getCurrentInputEditorInfo();
+            if (session.textEditor != null && (session.textEditor != info
+                    || session.textConnection != service.getCurrentInputConnection() || allowed(info)))
+                session.resetClip();
+            if (!allowed(info)) {
+                if (session.textEditor == null) {
+                    session.textEditor = info;
+                    session.textConnection = service.getCurrentInputConnection();
+                    if (ClipPrivatePaste.supports(info) && session.clipboard != null) {
+                        try {
+                            if (session.describe(service) == null) session.retry();
+                        } catch (RuntimeException unavailable) {
+                            session.retry();
+                        }
+                    }
+                }
+                return;
+            }
             if (session.shelf != null) session.shelf.resumeScreens();
             create(service, true);
             if (session != active || session.shelf == null || !session.shelf.valid()) return;
@@ -270,7 +310,7 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
             if (!session.checked) {
                 session.checked = true;
                 try {
-                    Image candidate = session.read(service, store || inline ? null : info, null);
+                    Image candidate = session.read(service, store || inline ? null : info, null, session.describe(service));
                     if (candidate != null) {
                         if (!candidate.generic && (inline || accepts(candidate.description, info, null))) {
                             session.current = candidate;
@@ -380,13 +420,24 @@ final class ClipboardImages implements ClipboardManager.OnPrimaryClipChangedList
         return null;
     }
 
+    // Only the initial check may offer paste. Image retries and deferred validations cannot re-arm a tap.
+    private ClipDescription describe(InputMethodService service) {
+        ClipDescription description = clipboard == null ? null : clipboard.getPrimaryClipDescription();
+        if (privatePaste == null)
+            privatePaste = ClipPrivatePaste.offer(service, clipboard, description, main);
+        return description;
+    }
+
     private Image read(InputMethodService service, EditorInfo editor, String actual) {
+        return read(service, editor, actual, clipboard == null ? null : clipboard.getPrimaryClipDescription());
+    }
+
+    private Image read(InputMethodService service, EditorInfo editor, String actual, ClipDescription description) {
         shelf.status = ClipStatus.EMPTY;
         if (clipboard == null) {
             shelf.status = ClipStatus.BUSY;
             return null;
         }
-        ClipDescription description = clipboard.getPrimaryClipDescription();
         if (description == null) {
             retry();
             return null;

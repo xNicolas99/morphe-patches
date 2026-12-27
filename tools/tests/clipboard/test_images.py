@@ -37,7 +37,44 @@ STUBS = {
             assert ime.clipboard.descriptions == 1;
             ClipboardImages.stop(ime);
             assert ime.clipboard.listener == null;
+
+            // Password editors may have to wait for metadata, but never start an image session.
+            ime.editor.inputType = 0x81;
+            ClipShelf.instance = null;
+            ime.clipboard.clip = null;
+            ime.clipboard.denied = true;
+            ClipboardImages.watch(ime, ClipboardImages::update);
+            ClipboardImages.update(ime);
+            handler = android.os.Handler.main;
+            assert handler.timeout != null;
+            ime.clipboard.denied = false;
+            handler.timeout.run(); // Null metadata, still no change callback.
+            ime.clipboard.clip = new android.content.ClipData("text/plain", null);
+            ime.clipboard.clip.description.sensitive = true;
+            Runnable last = handler.timeout;
+            handler.timeout = null;
+            last.run();
+            assert handler.timeout == null && ClipPrivatePaste.sensitiveOffers == 1;
+            assert ime.clipboard.reads == 0 && ClipShelf.instance == null;
+            ime.clipboard.set(null);
+            assert handler.timeout != null;
+            ime.connection = new android.view.inputmethod.InputConnection();
+            int checks = ime.clipboard.descriptions;
+            handler.timeout.run();
+            assert ime.clipboard.descriptions == checks : "stale retry after a field change";
+            ClipboardImages.stop(ime);
         }
+    """,
+    "org.ungoogled.samsungkeyboard.ClipPrivatePaste": """
+        static int sensitiveOffers;
+        static boolean supports(android.view.inputmethod.EditorInfo editor) { return true; }
+        static ClipPrivatePaste offer(android.inputmethodservice.InputMethodService service,
+                android.content.ClipboardManager clipboard, android.content.ClipDescription description,
+                android.os.Handler main) {
+            if (description != null && description.sensitive) sensitiveOffers++;
+            return null;
+        }
+        void close() {}
     """,
     "org.ungoogled.samsungkeyboard.ClipShelf": """
         static ClipShelf instance;
@@ -156,7 +193,12 @@ STUBS = {
         public int reads, descriptions;
         public void set(ClipData data) { clip = data; if (listener != null) listener.onPrimaryClipChanged(); }
         public ClipData getPrimaryClip() { reads++; return clip; }
-        public ClipDescription getPrimaryClipDescription() { descriptions++; return clip == null ? null : clip.description; }
+        public boolean denied;
+        public ClipDescription getPrimaryClipDescription() {
+            descriptions++;
+            if (denied) throw new SecurityException();
+            return clip == null ? null : clip.description;
+        }
         public void addPrimaryClipChangedListener(OnPrimaryClipChangedListener l) { listener = l; }
         public void removePrimaryClipChangedListener(OnPrimaryClipChangedListener l) {
             assert listener == l;

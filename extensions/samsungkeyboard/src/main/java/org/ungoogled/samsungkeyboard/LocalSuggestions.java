@@ -32,6 +32,7 @@ public final class LocalSuggestions {
     private static PersonalWords personal; // worker thread only
     private static WeakReference<SamsungCandidates> row = new WeakReference<>(null);
     private static WeakReference<InputMethodService> owner = new WeakReference<>(null);
+    private static boolean privateSession;
     private static volatile long generation;
     private static boolean unavailable;
     private static boolean restarting;
@@ -49,8 +50,21 @@ public final class LocalSuggestions {
 
     private static boolean eligible(InputMethodService service, InputConnection connection) {
         EditorInfo info = service.getCurrentInputEditorInfo();
-        return !restarting && owner.get() == service && info != null && CompletionWords.allowed(info.inputType, info.imeOptions)
+        return !restarting && !privateSession && owner.get() == service
+                && info != null && CompletionWords.allowed(info.inputType, info.imeOptions)
                 && service.isInputViewShown() && connection != null && connection == service.getCurrentInputConnection();
+    }
+
+    // A login form may use a plain text editor. Do not turn a pasted password into a
+    // suggestion, a dictionary action or an autocorrection on the next selection update.
+    static void beforePrivatePaste(InputMethodService service) {
+        if (owner.get() != service) return;
+        privateSession = true;
+        generation++;
+        last = null;
+        undo = null;
+        hide(service);
+        if (useMic()) KeyboardMic.stop(service);
     }
 
     /** A restart can happen on every correction. Invalidate actions immediately, keep only the row's footprint. */
@@ -59,7 +73,8 @@ public final class LocalSuggestions {
         boolean keepImages = restart && useImages() && ClipboardImages.prepareRestart(service, next);
         boolean keepRow = restart && useWords() && !unavailable && next != null
                 && CompletionWords.allowed(next.inputType, next.imeOptions) && service.isInputViewShown();
-        if (!keepRow && !keepImages) {
+        // restartInput can replace the connection for the same form field.
+        if (!keepRow && !keepImages && !(restart && privateSession)) {
             clear(service);
             return;
         }
@@ -81,7 +96,8 @@ public final class LocalSuggestions {
 
     /** Called before the original onStartInputView. The IME may only become visible after it returns. */
     public static void start(InputMethodService service) {
-        if (owner.get() == service && !restarting) begin(service, service.getCurrentInputEditorInfo(), true);
+        if (owner.get() != service) privateSession = false;
+        else if (!restarting) begin(service, service.getCurrentInputEditorInfo(), true);
         restarting = false;
         WeakReference<InputMethodService> session = new WeakReference<>(service);
         owner = session;
@@ -118,6 +134,7 @@ public final class LocalSuggestions {
         // End callbacks can be nested. Invalidate the session before disposing any controls.
         if (owner.get() != service) return;
         owner.clear();
+        privateSession = false;
         restarting = false;
         invalidate(service, false);
         hide(service);
@@ -173,7 +190,7 @@ public final class LocalSuggestions {
             // A transiently missing connection is not a request to shrink the chat. Never add a
             // new row without a connection, and never keep actions or text from a previous editor.
             boolean attached = bar != null && bar.getContext() == service && bar.getParent() != null;
-            if (owner.get() == service && useWords() && !unavailable && service.isInputViewShown() &&
+            if (owner.get() == service && !privateSession && useWords() && !unavailable && service.isInputViewShown() &&
                     info != null && CompletionWords.allowed(info.inputType, info.imeOptions) &&
                     (attached || service.getCurrentInputConnection() != null)) {
                 barFor(service).showIdle();
@@ -188,7 +205,7 @@ public final class LocalSuggestions {
     public static void changed(InputMethodService service, int oldStart, int oldEnd, int start, int end) {
         if (owner.get() != service || restarting) return;
         if (useImages()) ClipboardImages.resumeIfNeeded(service);
-        if (!useWords() && !useMic()) return;
+        if (privateSession || (!useWords() && !useMic())) return;
         if (useMic()) KeyboardMic.stop(service);
         if (start != end || start < 0) {
             generation++;

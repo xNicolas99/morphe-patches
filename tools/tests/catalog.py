@@ -96,6 +96,7 @@ with ZipFile(generated / name) as archive:
                    b"clip_uri", b"android.permission.READ_MEDIA_IMAGES",
                    b"bee_item_layout", b"bee_image_view_frame", b"bee_item_icon"):
         assert marker in dex, f"Native image clipboard missing from the built keyboard: {marker!r}"
+    assert b"Lorg/ungoogled/samsungkeyboard/ClipPrivatePaste;" in dex, "Missing temporary paste action"
     assert b"appliedEnd" not in dex, "Obsolete clipboard side slot in the built keyboard"
     for label in (b"Screenshots zulassen", b"Allow screenshots",
                   b"Bildverlauf und Einstellungen", b"Image history and settings"):

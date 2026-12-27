@@ -240,7 +240,7 @@ def session_test(work, sdk, auto, images_only=False):
         "public Runnable posted;", """
             public Runnable posted;
             public final android.view.inputmethod.EditorInfo info = new android.view.inputmethod.EditorInfo();
-            public final android.view.inputmethod.InputConnection editor = new android.view.inputmethod.InputConnection();
+            public android.view.inputmethod.InputConnection editor = new android.view.inputmethod.InputConnection();
             public android.view.inputmethod.EditorInfo getCurrentInputEditorInfo() { return info; }
             public boolean disconnected;
             public android.view.inputmethod.InputConnection getCurrentInputConnection() { return disconnected ? null : editor; }
