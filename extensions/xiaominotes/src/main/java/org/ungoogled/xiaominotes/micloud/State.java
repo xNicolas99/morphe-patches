@@ -31,7 +31,7 @@ final class State extends SQLiteOpenHelper {
         String entry;
     }
 
-    /** A new note sent to the cloud without a clear answer yet: it may or may not exist there. Hashes only. */
+    /** A new or changed note sent to the cloud without a clear answer yet: it may or may not be there. Hashes only. */
     static final class Unconfirmed {
         long localId;
         /** Tells the note from another one that later gets the same local id. */
@@ -42,7 +42,7 @@ final class State extends SQLiteOpenHelper {
         String sent;
     }
 
-    private static final String UNCONFIRMED = "create:";
+    private static final String UNCONFIRMED = "upload:";
 
     private static State instance;
 
@@ -152,7 +152,7 @@ final class State extends SQLiteOpenHelper {
         set("format", null);
     }
 
-    // ---- new notes without a clear answer (in meta, so an older build can still open this database)
+    // ---- uploads without a clear answer (in meta, so an older build can still open this database)
 
     void unconfirmed(Unconfirmed u) {
         set(UNCONFIRMED + u.localId, u.identity + " " + u.hash + " " + u.sent);

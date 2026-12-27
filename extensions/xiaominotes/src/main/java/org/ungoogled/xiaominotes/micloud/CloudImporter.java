@@ -326,16 +326,17 @@ class CloudImporter {
             result.unsupported++;
             return;
         }
-        if (known == null && adopt(entry, content)) {
+        if (adopt(entry, known)) {
             result.unchanged++;
             return;
         }
         writeLocal(entry, content, known, local, false);
     }
 
-    /** Title and body as compared between what was sent and what the cloud lists. */
-    static String fingerprint(Content c) {
-        return State.hash(c.title.trim(), c.markdown.replace("\r\n", "\n").trim());
+    /** Title and body as compared between what was sent and what the cloud lists; files by their cloud ids. */
+    String fingerprint(JSONObject entry) {
+        Content c = text(entry);
+        return c == null ? "" : State.hash(c.title, c.markdown.replace("\r\n", "\n").trim());
     }
 
     static String identity(Object[] local) {
@@ -343,15 +344,16 @@ class CloudImporter {
     }
 
     /**
-     * A note new in the cloud can be one this phone sent without getting the answer. Links it to the local note, which
-     * is not written: an edit or a deletion made here since then goes up as for any synced note.
+     * A new or changed cloud note can be what this phone sent without getting the answer. Links it to the local note,
+     * which is not written: an edit or a deletion made here since then goes up as for any synced note.
      */
-    private boolean adopt(JSONObject entry, Content c) {
+    private boolean adopt(JSONObject entry, State.Note known) {
         List<State.Unconfirmed> open = state.unconfirmed();
         if (open.isEmpty()) return false;
-        String sent = fingerprint(c);
+        String sent = fingerprint(entry);
         for (State.Unconfirmed u : open) {
-            if (!u.sent.equals(sent) || state.noteByLocal(u.localId) != null) continue;
+            if (!u.sent.equals(sent)) continue;
+            if (known != null ? known.localId != u.localId : state.noteByLocal(u.localId) != null) continue;
             Object[] local = store.note(u.localId);
             if (local == null || !identity(local).equals(u.identity)) continue;
             remember(entry, u.localId, u.hash);
@@ -389,6 +391,13 @@ class CloudImporter {
 
     /** Title and Markdown for a cloud note, with its attachments downloaded; null for what Notes cannot show. */
     Content content(JSONObject entry) throws IOException {
+        Content c = text(entry);
+        if (c != null) c.markdown = attachments(c.markdown, entry, json(entry.opt("extraInfo")));
+        return c;
+    }
+
+    /** The same without its attachments, which stay as the cloud's file ids: nothing is downloaded. */
+    Content text(JSONObject entry) {
         JSONObject extra = json(entry.opt("extraInfo"));
         Content c = new Content();
         c.title = extra.optString("title", "").trim();
@@ -414,7 +423,6 @@ class CloudImporter {
             }
         }
         if (c.markdown == null) c.markdown = "";
-        c.markdown = attachments(c.markdown, entry, extra);
         return c;
     }
 

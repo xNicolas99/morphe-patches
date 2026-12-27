@@ -256,22 +256,28 @@ public final class CloudSync extends CloudImporter {
             entry.put("tag", n.tag);
             putBody(entry, local, cloudFiles(entry));
             entry.put("folderId", cloudFolder((Long) local[NotesStore.FOLDER], n.cloudFolder));
-            data = api.post(path("/note/" + n.cloudId), MiCloudApi.map("entry", strip(entry).toString()));
         } catch (JSONException e) {
             throw new IOException(e);
         }
+        data = send(path("/note/" + n.cloudId), strip(entry), local);
         if (data.optBoolean("conflict", false)) {
+            state.confirmed(n.localId);
             // Changed in the cloud meanwhile: bring the cloud's version down as a copy; ours goes up as a new note.
             JSONObject theirs = data.optJSONObject("conflictEntry");
             String id = n.cloudId;
-            state.removeNote(id);
-            result.conflicts++;
             JSONObject listed = theirs != null ? theirs : new JSONObject();
             try {
                 listed.put("id", id);
             } catch (JSONException ignored) {
             }
             JSONObject full = detail(id, listed);
+            if (fingerprint(full).equals(fingerprint(entry))) {
+                // An earlier attempt of ours arrived late: both sides already say the same.
+                remember(full, n.localId, hash);
+                return;
+            }
+            state.removeNote(id);
+            result.conflicts++;
             Content c = content(full);
             if (c != null) writeLocal(full, c, null, null, true);
             createInCloud(local);
@@ -291,6 +297,25 @@ public final class CloudSync extends CloudImporter {
         result.uploadedChanges++;
     }
 
+    /**
+     * Sends a note. Noted before that: without an answer, the next complete pull shows whether it arrived. The caller
+     * clears the note of it by recording the answer.
+     */
+    private JSONObject send(String path, JSONObject entry, Object[] local) throws IOException {
+        State.Unconfirmed u = new State.Unconfirmed();
+        u.localId = (Long) local[NotesStore.ID];
+        u.identity = identity(local);
+        u.hash = State.hash((String) local[NotesStore.TITLE], (String) local[NotesStore.CONTENT]);
+        u.sent = fingerprint(entry);
+        state.unconfirmed(u);
+        try {
+            return api.post(path, MiCloudApi.map("entry", entry.toString()));
+        } catch (MiCloudApi.ApiError | MiCloudApi.SessionExpired | MiCloudApi.RegionMoved notAccepted) {
+            state.confirmed(u.localId);
+            throw notAccepted;
+        }
+    }
+
     private void createInCloud(Object[] local) throws IOException {
         if (keepLocal(local, java.util.Collections.emptySet())) return;
         JSONObject entry = new JSONObject();
@@ -304,20 +329,7 @@ public final class CloudSync extends CloudImporter {
         } catch (JSONException e) {
             throw new IOException(e);
         }
-        // Noted before sending: without an answer, the next complete pull shows whether the note arrived.
-        long localId = (Long) local[NotesStore.ID];
-        State.Unconfirmed u = new State.Unconfirmed();
-        u.localId = localId;
-        u.identity = identity(local);
-        u.hash = State.hash((String) local[NotesStore.TITLE], (String) local[NotesStore.CONTENT]);
-        u.sent = fingerprint(content(entry));
-        state.unconfirmed(u);
-        try {
-            data = api.post(path("/note"), MiCloudApi.map("entry", entry.toString()));
-        } catch (MiCloudApi.ApiError | MiCloudApi.SessionExpired | MiCloudApi.RegionMoved notAccepted) {
-            state.confirmed(localId);
-            throw notAccepted;
-        }
+        data = send(path("/note"), entry, local);
         JSONObject made = data.optJSONObject("entry");
         if (made == null || str(made, "id").isEmpty()) throw new IOException("the cloud did not create the note");
         State.Note n = new State.Note();

@@ -20,7 +20,9 @@ Zwei absichtliche Codefehler dienten als Gegenprobe. Ohne die Prüfung vor dem L
 
 ## Xiaomi Notes ohne Antwort der Cloud und mit fehlenden Notizen
 
-Zwei Fehler wurden zuerst mit dem lokalen Testserver nachgestellt. Eine Notiz erschien doppelt, wenn die Cloud sie gespeichert hatte und nur die Antwort fehlte. Eine lokal und in der Cloud fehlende Notiz stoppte jeden weiteren Abgleich, auch nach einem Import. Von den elf zuerst ergänzten Testfällen scheiterten sechs mit dem vorherigen Code auf API 33 und 35. Fünf davon zeigen die beiden Fehler, der sechste prüft die neue Vormerkung. Mit der Korrektur und einem weiteren Testfall bestehen alle 52 Durchläufe von `tools/tests/xiaominotes/run.sh`.
+Zwei Fehler wurden zuerst mit dem lokalen Testserver nachgestellt. Eine Notiz erschien doppelt, wenn die Cloud sie gespeichert hatte und nur die Antwort fehlte. Eine lokal und in der Cloud fehlende Notiz stoppte jeden weiteren Abgleich, auch nach einem Import. Von den elf zuerst ergänzten Testfällen scheiterten sechs mit dem vorherigen Code auf API 33 und 35. Fünf davon zeigen die beiden Fehler, der sechste prüft die neue Vormerkung. Mit der Korrektur und einem weiteren Testfall bestanden alle 52 Durchläufe von `tools/tests/xiaominotes/run.sh`.
+
+Danach folgte derselbe Ablauf für geänderte Notizen. Neun Testfälle kamen zuerst hinzu, sieben davon scheiterten auf API 33 und 35. Der vorherige Code legte nach einer verlorenen Antwort eine Kopie mit „(conflict)“ an, überschrieb eine zurückgenommene Änderung mit der Cloud-Fassung und holte eine gelöschte Notiz zurück. Die beiden übrigen sichern das erneute Senden und einen echten Konflikt ab. Mit der Korrektur und einem weiteren Test für gleiche Texte in zwei Notizen bestehen 72 von 72 Durchläufen. Bilder werden für den Vergleich nicht geladen.
 
 Geprüft werden auch Bearbeiten und Löschen nach dem Abbruch, eine Anfrage, die nie ankam, unvollständig gelesene Cloud-Änderungen, eine fremde Notiz mit anderem Text, eine wiederverwendete lokale Kennung, Ablehnung durch die Cloud und Kontowechsel. Ohne den Vergleich von Kennung, Inhalt oder fehlender Zeile scheitert jeweils der zugehörige Test.
 
