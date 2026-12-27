@@ -46,4 +46,6 @@ Siehe [Prüfplan](TESTING.md), [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) und [Be
 
 ## Experimenteller Abgleich in Xiaomi Notes
 
-Fehlen lokal bereits zugeordnete Notizen, stoppt der Zwei-Wege-Abgleich. Vor einer Wiederherstellung lokale Inhalte sichern und die fehlenden Notizen prüfen. Nur ausdrücklich gelöschte Notizen dürfen in den Cloud-Papierkorb verschoben werden. Notizen mit rein lokalen Bildern oder Tonaufnahmen bleiben auf dem Telefon. Eine unvollständige Übertragung wird angezeigt. Bei einer abgebrochenen Schreibanfrage zuerst den Cloud-Stand kontrollieren. Die App wiederholt den Schreibversuch in dieser Situation nicht automatisch.
+Fehlen lokal bereits zugeordnete Notizen, stoppt der Zwei-Wege-Abgleich. Vor einer Wiederherstellung lokale Inhalte sichern und die fehlenden Notizen prüfen. Nur ausdrücklich gelöschte Notizen dürfen in den Cloud-Papierkorb verschoben werden. Notizen mit rein lokalen Bildern oder Tonaufnahmen bleiben auf dem Telefon. Eine unvollständige Übertragung wird angezeigt. Bei einer abgebrochenen Schreibanfrage zuerst den Cloud-Stand kontrollieren. Die App wiederholt den Schreibversuch innerhalb desselben Durchlaufs nicht.
+
+Zwei Fälle sind offen. Geht beim Anlegen einer neuen Notiz nur die Antwort der Cloud verloren, bleibt die lokale Notiz ohne Zuordnung. Der nächste Abgleich kann sie dann lokal und in der Cloud doppelt anlegen. Fehlt eine zugeordnete Notiz lokal und ist sie auch in der Cloud gelöscht, stoppt jeder weitere Abgleich. Der Import aus der Xiaomi Cloud kann diese Zuordnung nicht auflösen.

@@ -2,6 +2,22 @@
 
 Stand 22. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
 
+## Wiederhergestellter Arbeitsstand vom 27. Dezember 2026
+
+Die unveröffentlichten Änderungen wurden aus zwei Diffs auf `888a1c36` wiederhergestellt. Der erste Commit fasst 19 Audit-Commits zusammen, der zweite die zwei Commits zum vertraulichen Einfügen. Die Git-Bäume `725035187b18` und `12e6b5818ba0` entsprechen den Originalen. Mit `SOURCE_DATE_EPOCH=1798011823` entsteht dieselbe MPP wie im ursprünglichen Testbuild, SHA-256 `73a4bdf2c12ada057df7d45890571e3e0804fc0357a7c88bb3153450906f4b38`. Das Paket ist unsigniert und trägt weiterhin die Versionsangabe `2.11.0-dev.29`.
+
+| Prüfung | Öffentliche Basis | Wiederhergestellter Stand |
+| --- | --- | --- |
+| `tools/check.sh` mit neun synthetischen APK-Profilen | bestanden | bestanden |
+| UI-Suite auf API 33 und 35 | 137 von 139 | 165 von 167 |
+| `tools/tests/xiaominotes/run.sh` | nicht vorhanden | 28 von 28 |
+
+Für die UI-Suite stand keine gepatchte Samsung-APK bereit. Ein synthetisches Ressourcenpaket lieferte die benötigten Ansichts-IDs und die Beschriftung der Zwischenablage. In beiden Ständen scheitert damit nur `UITest.realResources` auf beiden API-Stufen, weil dieser Test die Designs der gepatchten APK lädt. Die Anwendung auf die echte APK und das Verhalten auf HyperOS wurden in diesem Durchlauf nicht geprüft.
+
+Ohne UTF-8-Locale bricht `tools/check.sh` in `FactoryChecks` am Dateinamen mit `İ` ab. In solchen Umgebungen vorher `export LC_ALL=C.UTF-8` setzen.
+
+Zwei absichtliche Codefehler dienten als Gegenprobe. Ohne die Prüfung vor dem Lesen in `LocalClipboard` scheitert `test_localclipboard.py`. Ohne die Sperrprüfung beim Anzeigen in `ClipPrivatePaste` scheitert `privatePasteRequiresUnlockedDeviceAndOnePlainItem`. Der erneute Abgleich des Clipzeitstempels beim Tippen ist nicht abgedeckt. Er greift, wenn der Clip wechselt, bevor die Benachrichtigung eintrifft. Dafür fehlt ein eigener Test.
+
 ## Vertraulicher Text im Arbeitsstand
 
 Die Tests in `tools/tests/clipboard` und `tools/tests/completion/SessionChecks.java` prüfen die Filterung des Android-Clips, das Einfügen und die Pause der lokalen Wortvorschläge. Die Fälle `privatePaste*` in `ClipUiTest` verwenden den unten beschriebenen UI-Testlauf mit einer lokal gepatchten APK.
