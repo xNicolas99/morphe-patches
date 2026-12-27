@@ -35,6 +35,9 @@ public class SyncTest {
     private volatile int postStatus = 200;
     private volatile String formatResponse = "{\"hasData\":true}";
     private volatile int readAttempts;
+    // What the server stored for a new note, even if its answer never reached the phone.
+    private volatile org.json.JSONObject stored;
+    private volatile String postResponse = "{}";
     private final List<String> writes = new CopyOnWriteArrayList<>();
 
     @Before public void init() throws Exception {
@@ -50,6 +53,8 @@ public class SyncTest {
                 String form = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 writes.add(path + "?" + URLDecoder.decode(form, StandardCharsets.UTF_8));
                 status = postStatus;
+                response = postResponse;
+                if (path.equals("/note/v2/note")) stored = made(form);
                 if (status == 0) {
                     exchange.close();
                     return;
@@ -59,7 +64,11 @@ public class SyncTest {
             } else if (path.endsWith("/hasData")) {
                 response = formatResponse;
             } else if (path.endsWith("/sync/full/")) {
-                response = "{\"note_view\":{\"data\":{\"syncTag\":\"next\",\"entries\":" + entries + "}}}";
+                response = "{\"note_view\":{\"data\":{\"syncTag\":\"next\",\"haveExtra\":" + haveExtra + ",\"entries\":" + entries + "}}}";
+            } else if (path.endsWith("/full/page")) {
+                response = "{\"lastPage\":" + lastPage + ",\"syncTag\":\"listed\",\"entries\":" + entries + "}";
+            } else if (path.endsWith("/note/made1/")) {
+                response = "{\"entry\":" + stored + "}";
             } else if (path.endsWith("/note/cloud1/")) {
                 response = "{\"entry\":{\"id\":\"cloud1\",\"tag\":\"3\",\"content\":\"remote\"}}";
             }
@@ -72,6 +81,19 @@ public class SyncTest {
         server.start();
         api = new MiCloudApi("http://127.0.0.1:" + server.getAddress().getPort(),
             "serviceToken=fixture", null, true, false);
+    }
+
+    private volatile boolean lastPage = true, haveExtra;
+
+    private static org.json.JSONObject made(String form) {
+        try {
+            String entry = null;
+            for (String part : form.split("&"))
+                if (part.startsWith("entry=")) entry = URLDecoder.decode(part.substring(6), StandardCharsets.UTF_8);
+            return new org.json.JSONObject(entry).put("id", "made1").put("tag", "1").put("status", "normal");
+        } catch (org.json.JSONException e) {
+            throw new AssertionError(e);
+        }
     }
 
     @After public void close() throws Exception {
@@ -95,9 +117,9 @@ public class SyncTest {
 
     private void database(String text, Long deleted) {
         try (SQLiteDatabase db = context.openOrCreateDatabase(NotesStore.DB_NAME, 0, null)) {
-            db.execSQL("CREATE TABLE documents (id INTEGER PRIMARY KEY, title TEXT, content TEXT, updatedAt INTEGER, "
+            db.execSQL("CREATE TABLE documents (id INTEGER PRIMARY KEY, title TEXT, content TEXT, createdAt INTEGER, uuid TEXT, updatedAt INTEGER, "
                 + "deletedAt INTEGER, parentId INTEGER, isPrivate INTEGER DEFAULT 0, noteType TEXT DEFAULT 'main', audioPath TEXT)");
-            if (text != null) db.execSQL("INSERT INTO documents (id,title,content,deletedAt) VALUES (1,'title',?,?)",
+            if (text != null) db.execSQL("INSERT INTO documents (id,title,content,createdAt,uuid,deletedAt) VALUES (1,'title',?,5,'first',?)",
                 new Object[] {text, deleted});
         }
     }
@@ -249,5 +271,195 @@ public class SyncTest {
         assertEquals(1, writes.size());
         assertTrue(writes.get(0).startsWith("/note/full/cloud1/delete?"));
         assertEquals("", state.get("format"));
+    }
+
+    // ---- a new note whose upload was not confirmed
+
+    /** The cloud keeps the note, the phone never gets the answer. The next pull then lists it. */
+    private void loseCreateAnswer(int status) throws Exception {
+        database("old", null);
+        postStatus = status;
+        assertThrows(IOException.class, this::sync);
+        assertEquals(1, writes.size());
+        assertEquals(0, state.noteCount());
+        assertNull(state.get("lastSync"));
+        entries = "[{\"id\":\"made1\",\"tag\":\"1\"}]";
+        postStatus = 200;
+        writes.clear();
+    }
+
+    private void sql(String statement) {
+        try (SQLiteDatabase db = context.openOrCreateDatabase(NotesStore.DB_NAME, 0, null)) {
+            db.execSQL(statement);
+        }
+    }
+
+    private long rows() {
+        try (SQLiteDatabase db = context.openOrCreateDatabase(NotesStore.DB_NAME, 0, null)) {
+            return android.database.DatabaseUtils.queryNumEntries(db, "documents");
+        }
+    }
+
+    private CloudImporter importNotes() throws Exception {
+        try (NotesStore store = new NotesStore(context)) {
+            CloudImporter job = new CloudImporter(context, api, state, store, null);
+            job.run();
+            return job;
+        }
+    }
+
+    @Test public void lostCreateAnswerIsMatchedInsteadOfRepeated() throws Exception {
+        loseCreateAnswer(0);
+        sync();
+        assertTrue(writes.isEmpty());
+        assertEquals(1, rows());
+        assertEquals(1, state.note("made1").localId);
+        assertNotNull(state.get("lastSync"));
+        entries = "[]";
+        sync();
+        assertTrue(writes.isEmpty());
+        assertEquals(1, rows());
+    }
+
+    @Test public void serverErrorAfterCreateIsMatchedByManualImport() throws Exception {
+        loseCreateAnswer(503);
+        importNotes();
+        assertEquals(1, rows());
+        assertEquals(1, state.note("made1").localId);
+        entries = "[]";
+        sync();
+        assertTrue(writes.isEmpty());
+    }
+
+    @Test public void editAfterLostCreateUpdatesTheSameCloudNote() throws Exception {
+        loseCreateAnswer(0);
+        sql("UPDATE documents SET content='edited'");
+        sync();
+        assertEquals(1, writes.size());
+        assertTrue(writes.get(0), writes.get(0).startsWith("/note/v2/note/made1?"));
+        assertTrue(writes.get(0).contains("edited"));
+        assertEquals(1, rows());
+        assertEquals(State.hash("title", "edited"), state.note("made1").hash);
+    }
+
+    @Test public void deletionAfterLostCreateGoesToTheCloudTrash() throws Exception {
+        loseCreateAnswer(0);
+        sql("UPDATE documents SET deletedAt=7");
+        sync();
+        assertEquals(1, writes.size());
+        assertTrue(writes.get(0).startsWith("/note/v2/full/made1/delete?"));
+        assertTrue(writes.get(0).contains("purge=false"));
+        assertEquals(1, rows());
+    }
+
+    @Test public void createThatNeverArrivedIsSentOnceMore() throws Exception {
+        loseCreateAnswer(503);
+        entries = "[]";
+        postResponse = "{\"entry\":{\"id\":\"made1\",\"tag\":\"1\"}}";
+        sync();
+        assertEquals(1, writes.size());
+        assertTrue(writes.get(0).startsWith("/note/v2/note?"));
+        assertEquals(1, state.note("made1").localId);
+        sync();
+        assertEquals(1, writes.size());
+        assertEquals(1, rows());
+    }
+
+    @Test public void unreadCloudChangesHoldBackAnUnconfirmedCreate() throws Exception {
+        loseCreateAnswer(0);
+        String listed = entries;
+        entries = "[]";
+        haveExtra = true;
+        assertThrows(IOException.class, this::sync);
+        assertTrue(writes.isEmpty());
+        assertEquals("next", state.get("syncTag"));
+        entries = listed;
+        haveExtra = false;
+        sync();
+        assertTrue(writes.isEmpty());
+        assertEquals(1, state.note("made1").localId);
+        assertEquals(1, rows());
+    }
+
+    @Test public void otherCloudNoteIsNeverMistakenForALostCreate() throws Exception {
+        loseCreateAnswer(0);
+        stored.put("content", "someone else's text");
+        postResponse = "{\"entry\":{\"id\":\"made2\",\"tag\":\"1\"}}";
+        sync();
+        assertEquals(2, rows());
+        assertEquals(1, state.note("made2").localId);
+        try (NotesStore store = new NotesStore(context)) {
+            assertEquals("old", store.note(1)[NotesStore.CONTENT]);
+            assertEquals("someone else's text", store.note(state.note("made1").localId)[NotesStore.CONTENT]);
+        }
+    }
+
+    @Test public void reusedLocalIdDoesNotOverwriteTheCloudNote() throws Exception {
+        loseCreateAnswer(0);
+        sql("UPDATE documents SET content='unrelated', uuid='second'");
+        postResponse = "{\"entry\":{\"id\":\"made2\",\"tag\":\"1\"}}";
+        sync();
+        assertEquals(2, rows());
+        assertNotEquals(1, state.note("made1").localId);
+        assertEquals(1, state.note("made2").localId);
+        for (String write : writes) assertFalse(write, write.contains("/made1"));
+    }
+
+    @Test public void refusedCreateAndAccountChangeLeaveNoMarker() throws Exception {
+        database("old", null);
+        postResponse = "{\"code\":10017}";
+        assertTrue(sync().syncSummary().contains("refused"));
+        assertTrue(state.unconfirmed().isEmpty());
+        postStatus = 0;
+        assertThrows(IOException.class, this::sync);
+        assertEquals(1, state.unconfirmed().size());
+        state.clearRecords();
+        assertTrue(state.unconfirmed().isEmpty());
+    }
+
+    // ---- mapped notes that are missing on the phone
+
+    @Test public void importReleasesNotesGoneFromPhoneAndCloud() throws Exception {
+        for (String gone : new String[] {"[]", "[{\"id\":\"cloud1\",\"tag\":\"2\",\"status\":\"deleted\"}]",
+                "[{\"id\":\"cloud1\",\"tag\":\"2\",\"encryptInfo\":\"x\"}]"}) {
+            context.deleteDatabase(NotesStore.DB_NAME);
+            state.clearRecords();
+            track(1, "old");
+            track(2, "old");
+            database(null, null);
+            sql("INSERT INTO documents (id,title,content) VALUES (2,'title','old')");
+            assertThrows(IOException.class, this::sync);
+            entries = gone;
+            assertTrue(gone, importNotes().result.summary().contains("removed from the sync list"));
+            assertNull(gone, state.note("cloud1"));
+            assertNotNull(gone, state.note("cloud2"));
+            assertEquals(1, rows());
+            entries = "[]";
+            sync();
+            assertTrue(gone, writes.isEmpty());
+        }
+    }
+
+    @Test public void importStillRestoresNotesTheCloudHas() throws Exception {
+        track(1, "old");
+        database(null, null);
+        entries = "[{\"id\":\"cloud1\",\"tag\":\"1\"}]";
+        assertFalse(importNotes().result.summary().contains("sync list"));
+        assertEquals(1, rows());
+        assertNotNull(state.note("cloud1"));
+        entries = "[]";
+        sync();
+        assertTrue(writes.isEmpty());
+    }
+
+    @Test public void mappingsSurviveWithoutADatabaseOrACompleteList() throws Exception {
+        track(1, "old");
+        importNotes();
+        assertEquals(1, state.noteCount());
+        database(null, null);
+        lastPage = false;
+        assertThrows(IOException.class, this::importNotes);
+        assertEquals(1, state.noteCount());
+        assertTrue(writes.isEmpty());
     }
 }

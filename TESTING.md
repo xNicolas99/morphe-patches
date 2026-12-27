@@ -18,6 +18,14 @@ Ohne UTF-8-Locale bricht `tools/check.sh` in `FactoryChecks` am Dateinamen mit `
 
 Zwei absichtliche Codefehler dienten als Gegenprobe. Ohne die Prüfung vor dem Lesen in `LocalClipboard` scheitert `test_localclipboard.py`. Ohne die Sperrprüfung beim Anzeigen in `ClipPrivatePaste` scheitert `privatePasteRequiresUnlockedDeviceAndOnePlainItem`. Der erneute Abgleich des Clipzeitstempels beim Tippen ist nicht abgedeckt. Er greift, wenn der Clip wechselt, bevor die Benachrichtigung eintrifft. Dafür fehlt ein eigener Test.
 
+## Xiaomi Notes ohne Antwort der Cloud und mit fehlenden Notizen
+
+Zwei Fehler wurden zuerst mit dem lokalen Testserver nachgestellt. Eine Notiz erschien doppelt, wenn die Cloud sie gespeichert hatte und nur die Antwort fehlte. Eine lokal und in der Cloud fehlende Notiz stoppte jeden weiteren Abgleich, auch nach einem Import. Von den elf zuerst ergänzten Testfällen scheiterten sechs mit dem vorherigen Code auf API 33 und 35. Fünf davon zeigen die beiden Fehler, der sechste prüft die neue Vormerkung. Mit der Korrektur und einem weiteren Testfall bestehen alle 52 Durchläufe von `tools/tests/xiaominotes/run.sh`.
+
+Geprüft werden auch Bearbeiten und Löschen nach dem Abbruch, eine Anfrage, die nie ankam, unvollständig gelesene Cloud-Änderungen, eine fremde Notiz mit anderem Text, eine wiederverwendete lokale Kennung, Ablehnung durch die Cloud und Kontowechsel. Ohne den Vergleich von Kennung, Inhalt oder fehlender Zeile scheitert jeweils der zugehörige Test.
+
+Der Testserver bildet Xiaomis Dienst nur nach. Ob die Cloud Titel und Text unverändert zurückgibt, muss mit einem Testkonto geprüft werden. Dazu eine erfundene Notiz anlegen, während des Abgleichs die Verbindung trennen und nach dem nächsten Abgleich beide Seiten vergleichen. Für die Rückkehr zur vorherigen Version sind keine Datenänderungen nötig. Sie ignoriert die Vormerkungen.
+
 ## Vertraulicher Text im Arbeitsstand
 
 Die Tests in `tools/tests/clipboard` und `tools/tests/completion/SessionChecks.java` prüfen die Filterung des Android-Clips, das Einfügen und die Pause der lokalen Wortvorschläge. Die Fälle `privatePaste*` in `ClipUiTest` verwenden den unten beschriebenen UI-Testlauf mit einer lokal gepatchten APK.

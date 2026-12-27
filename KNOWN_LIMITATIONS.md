@@ -46,6 +46,10 @@ Siehe [Prüfplan](TESTING.md), [Ursachenanalyse](HONEYBOARD_ANALYSIS.md) und [Be
 
 ## Experimenteller Abgleich in Xiaomi Notes
 
-Fehlen lokal bereits zugeordnete Notizen, stoppt der Zwei-Wege-Abgleich. Vor einer Wiederherstellung lokale Inhalte sichern und die fehlenden Notizen prüfen. Nur ausdrücklich gelöschte Notizen dürfen in den Cloud-Papierkorb verschoben werden. Notizen mit rein lokalen Bildern oder Tonaufnahmen bleiben auf dem Telefon. Eine unvollständige Übertragung wird angezeigt. Bei einer abgebrochenen Schreibanfrage zuerst den Cloud-Stand kontrollieren. Die App wiederholt den Schreibversuch innerhalb desselben Durchlaufs nicht.
+Fehlen lokal bereits zugeordnete Notizen, stoppt der Zwei-Wege-Abgleich. Vor einer Wiederherstellung lokale Inhalte sichern und die fehlenden Notizen prüfen. Nur ausdrücklich gelöschte Notizen dürfen in den Cloud-Papierkorb verschoben werden. Notizen mit rein lokalen Bildern oder Tonaufnahmen bleiben auf dem Telefon. Eine unvollständige Übertragung wird angezeigt. Die App wiederholt eine abgebrochene Schreibanfrage innerhalb desselben Durchlaufs nicht.
 
-Zwei Fälle sind offen. Geht beim Anlegen einer neuen Notiz nur die Antwort der Cloud verloren, bleibt die lokale Notiz ohne Zuordnung. Der nächste Abgleich kann sie dann lokal und in der Cloud doppelt anlegen. Fehlt eine zugeordnete Notiz lokal und ist sie auch in der Cloud gelöscht, stoppt jeder weitere Abgleich. Der Import aus der Xiaomi Cloud kann diese Zuordnung nicht auflösen.
+Bleibt beim Anlegen einer neuen Notiz die Antwort der Cloud aus, merkt sich die App Prüfsummen von Titel und Text. Der nächste Abgleich oder Import liest zuerst alle Cloud-Änderungen. Eine Notiz mit gleichem Titel und Text wird der vorhandenen lokalen Notiz zugeordnet. Erst wenn keine passende Notiz ankommt, sendet die App sie erneut. Wurde die Notiz in der Cloud inzwischen geändert oder speichert die Cloud den Text in anderer Form, bleiben beide Fassungen erhalten.
+
+Fehlt eine zugeordnete Notiz lokal, hilft der Import aus der Xiaomi Cloud. Er stellt sie wieder her, wenn die Cloud sie liefert. Andernfalls entfernt er nur die Zuordnung, danach läuft der Abgleich wieder. In der Cloud wird dabei nichts gelöscht.
+
+Offen ist ein verwandter Fall. Geht die Antwort auf die Änderung einer bereits zugeordneten Notiz verloren, legt der nächste Abgleich eine Kopie mit „(conflict)“ an und lädt die lokale Fassung als neue Notiz hoch. Inhalte gehen dabei nicht verloren.

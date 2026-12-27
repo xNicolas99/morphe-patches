@@ -31,6 +31,19 @@ final class State extends SQLiteOpenHelper {
         String entry;
     }
 
+    /** A new note sent to the cloud without a clear answer yet: it may or may not exist there. Hashes only. */
+    static final class Unconfirmed {
+        long localId;
+        /** Tells the note from another one that later gets the same local id. */
+        String identity;
+        /** The local title + body when it was sent, as in {@link Note#hash}. */
+        String hash;
+        /** Title + body as the cloud would give them back. */
+        String sent;
+    }
+
+    private static final String UNCONFIRMED = "create:";
+
     private static State instance;
 
     /** One instance per process, so the screen and a sync never write through two connections. */
@@ -100,7 +113,15 @@ final class State extends SQLiteOpenHelper {
         v.put("hash", n.hash);
         v.put("cloud_folder", n.cloudFolder);
         v.put("entry", n.entry);
-        getWritableDatabase().insertWithOnConflict("notes", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.insertWithOnConflict("notes", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+            confirmed(n.localId);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     void removeNote(String cloudId) {
@@ -126,8 +147,36 @@ final class State extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("notes", null, null);
         db.delete("folders", null, null);
+        db.delete("meta", "k LIKE '" + UNCONFIRMED + "%'", null);
         set("syncTag", null);
         set("format", null);
+    }
+
+    // ---- new notes without a clear answer (in meta, so an older build can still open this database)
+
+    void unconfirmed(Unconfirmed u) {
+        set(UNCONFIRMED + u.localId, u.identity + " " + u.hash + " " + u.sent);
+    }
+
+    void confirmed(long localId) {
+        set(UNCONFIRMED + localId, null);
+    }
+
+    List<Unconfirmed> unconfirmed() {
+        List<Unconfirmed> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT k, v FROM meta WHERE k LIKE '" + UNCONFIRMED + "%'", null)) {
+            while (c.moveToNext()) {
+                String[] v = c.getString(1).split(" ");
+                if (v.length != 3) continue;
+                Unconfirmed u = new Unconfirmed();
+                u.localId = Long.parseLong(c.getString(0).substring(UNCONFIRMED.length()));
+                u.identity = v[0];
+                u.hash = v[1];
+                u.sent = v[2];
+                out.add(u);
+            }
+        }
+        return out;
     }
 
     // ---- folders

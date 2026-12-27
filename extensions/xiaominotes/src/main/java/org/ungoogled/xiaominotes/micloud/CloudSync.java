@@ -104,7 +104,7 @@ public final class CloudSync extends CloudImporter {
             if (noteView == null) throw new IOException("sync answer without note_view");
             if (noteView.optInt("code", 0) != 0) throw new IOException("sync error " + noteView.optInt("code"));
             JSONObject changes = noteView.optJSONObject("data");
-            if (changes == null) break;
+            if (changes == null) return tag;
             JSONArray folders = changes.optJSONArray("folders");
             if (folders != null) {
                 java.util.List<JSONObject> list = new java.util.ArrayList<>();
@@ -124,7 +124,12 @@ public final class CloudSync extends CloudImporter {
             }
             String next = str(changes, "syncTag");
             if (!next.isEmpty()) tag = next;
-            if (!changes.optBoolean("haveExtra", false)) break;
+            if (!changes.optBoolean("haveExtra", false)) return tag;
+        }
+        if (!state.unconfirmed().isEmpty()) {
+            // An unconfirmed note may be in the part not read yet. Keep the progress, send nothing.
+            state.set("syncTag", tag);
+            throw new IOException("Xiaomi Cloud has more changes. Sync again to continue.");
         }
         return tag;
     }
@@ -296,9 +301,22 @@ public final class CloudSync extends CloudImporter {
             entry.put("createDate", created instanceof Long && (Long) created > 0 ? created : System.currentTimeMillis());
             entry.put("colorId", 0);
             entry.put("folderId", cloudFolder((Long) local[NotesStore.FOLDER], null));
-            data = api.post(path("/note"), MiCloudApi.map("entry", entry.toString()));
         } catch (JSONException e) {
             throw new IOException(e);
+        }
+        // Noted before sending: without an answer, the next complete pull shows whether the note arrived.
+        long localId = (Long) local[NotesStore.ID];
+        State.Unconfirmed u = new State.Unconfirmed();
+        u.localId = localId;
+        u.identity = identity(local);
+        u.hash = State.hash((String) local[NotesStore.TITLE], (String) local[NotesStore.CONTENT]);
+        u.sent = fingerprint(content(entry));
+        state.unconfirmed(u);
+        try {
+            data = api.post(path("/note"), MiCloudApi.map("entry", entry.toString()));
+        } catch (MiCloudApi.ApiError | MiCloudApi.SessionExpired | MiCloudApi.RegionMoved notAccepted) {
+            state.confirmed(localId);
+            throw notAccepted;
         }
         JSONObject made = data.optJSONObject("entry");
         if (made == null || str(made, "id").isEmpty()) throw new IOException("the cloud did not create the note");

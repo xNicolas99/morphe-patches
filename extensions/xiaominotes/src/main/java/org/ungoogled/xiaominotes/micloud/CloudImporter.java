@@ -34,7 +34,7 @@ class CloudImporter {
     }
 
     static final class Result {
-        int imported, updated, conflicts, unchanged, folders, encrypted, hidden, unsupported, deletedHere, failedFiles;
+        int imported, updated, conflicts, unchanged, folders, encrypted, hidden, unsupported, deletedHere, failedFiles, released;
         int uploaded, uploadedChanges, deletedInCloud, deletedFromCloud;
 
         String summary() {
@@ -50,6 +50,8 @@ class CloudImporter {
             if (hidden > 0) more.add(hidden + " hidden " + (hidden == 1 ? "note" : "notes") + " skipped");
             if (unsupported > 0) more.add(unsupported + " mind map or handwriting " + (unsupported == 1 ? "note" : "notes") + " skipped");
             if (deletedHere > 0) more.add(deletedHere + " deleted on this phone left out");
+            if (released > 0) more.add(released + (released == 1 ? " note" : " notes")
+                + " neither on this phone nor available from the cloud (removed from the sync list)");
             if (failedFiles > 0) more.add(failedFiles + (failedFiles == 1 ? " picture or recording" : " pictures or recordings") + " could not be downloaded");
             if (!more.isEmpty()) sb.append("\n").append(join(more)).append('.');
             return sb.toString();
@@ -139,12 +141,27 @@ class CloudImporter {
             done++;
         }
         progress("Importing notes…", done, notes.size());
+        releaseMissing();
         if (listing.syncTag != null) state.set("syncTag", listing.syncTag);
         state.set("format", format);
         state.set("lastImport", String.valueOf(System.currentTimeMillis()));
         MiCloudApi.trace("import done: " + result.imported + " new, " + result.updated + " updated, " + result.unchanged
             + " unchanged, " + result.encrypted + " encrypted, " + result.hidden + " hidden, " + result.failedFiles + " files failed");
         return result;
+    }
+
+    /**
+     * After the complete list was imported, a mapped note that still has no row here is one the cloud cannot give back
+     * (deleted, encrypted or hidden there). Only our record of it goes, so sync can run again; the cloud is not touched.
+     */
+    private void releaseMissing() {
+        Set<Long> missing = store.missing(state.trackedIds());
+        if (missing == null || missing.isEmpty()) return;
+        for (State.Note n : state.notes()) {
+            if (!missing.contains(n.localId)) continue;
+            state.removeNote(n.cloudId);
+            result.released++;
+        }
     }
 
     void progress(String text, int done, int total) {
@@ -309,7 +326,38 @@ class CloudImporter {
             result.unsupported++;
             return;
         }
+        if (known == null && adopt(entry, content)) {
+            result.unchanged++;
+            return;
+        }
         writeLocal(entry, content, known, local, false);
+    }
+
+    /** Title and body as compared between what was sent and what the cloud lists. */
+    static String fingerprint(Content c) {
+        return State.hash(c.title.trim(), c.markdown.replace("\r\n", "\n").trim());
+    }
+
+    static String identity(Object[] local) {
+        return State.hash(String.valueOf(local[NotesStore.UUID_]), String.valueOf(local[NotesStore.CREATED]));
+    }
+
+    /**
+     * A note new in the cloud can be one this phone sent without getting the answer. Links it to the local note, which
+     * is not written: an edit or a deletion made here since then goes up as for any synced note.
+     */
+    private boolean adopt(JSONObject entry, Content c) {
+        List<State.Unconfirmed> open = state.unconfirmed();
+        if (open.isEmpty()) return false;
+        String sent = fingerprint(c);
+        for (State.Unconfirmed u : open) {
+            if (!u.sent.equals(sent) || state.noteByLocal(u.localId) != null) continue;
+            Object[] local = store.note(u.localId);
+            if (local == null || !identity(local).equals(u.identity)) continue;
+            remember(entry, u.localId, u.hash);
+            return true;
+        }
+        return false;
     }
 
     /** The full note (/note/note/<id>/), merged over what the list said. */
@@ -615,7 +663,7 @@ class CloudImporter {
             throw new IOException("could not save note: " + e, e);
         }
         if (localId <= 0) throw new IOException("Notes did not save the note");
-        remember(entry, localId, title, c.markdown);
+        remember(entry, localId, State.hash(title, c.markdown));
         return localId;
     }
 
@@ -631,13 +679,13 @@ class CloudImporter {
     }
 
     /** Records cloud note -> local note with what was written here. */
-    void remember(JSONObject entry, long localId, String title, String markdown) {
+    void remember(JSONObject entry, long localId, String hash) {
         State.Note n = new State.Note();
         n.cloudId = str(entry, "id");
         n.localId = localId;
         n.tag = str(entry, "tag");
         n.modify = entry.optLong("modifyDate", 0L);
-        n.hash = State.hash(title, markdown);
+        n.hash = hash;
         n.cloudFolder = str(entry, "folderId");
         JSONObject meta = new JSONObject();
         try {

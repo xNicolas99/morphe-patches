@@ -91,10 +91,16 @@ final class NotesStore implements Closeable {
     /** Check mappings before a two-way run, including private and recently deleted rows. */
     boolean containsAll(Set<Long> ids) {
         if (ids.isEmpty()) return true;
-        if (read() == null) return false;
+        Set<Long> missing = missing(ids);
+        return missing != null && missing.isEmpty();
+    }
+
+    /** Which of [ids] have no row, or null when the database itself is not there and nothing can be said. */
+    Set<Long> missing(Set<Long> ids) {
+        if (read() == null) return null;
         try (Cursor c = read.rawQuery("SELECT id FROM documents", null)) {
             while (c.moveToNext() && !ids.isEmpty()) ids.remove(c.getLong(0));
-            return ids.isEmpty();
+            return ids;
         }
     }
 
