@@ -130,7 +130,7 @@ final class ExifOrientation {
                     }
                 }
             } catch (RuntimeException e) {
-                Log.w(TAG, "mirror: orientation of photos not read: " + e);
+                Logs.w("mirror: orientation of photos not read", e);
             } finally {
                 synchronized (IN_FLIGHT) {
                     IN_FLIGHT.clear();

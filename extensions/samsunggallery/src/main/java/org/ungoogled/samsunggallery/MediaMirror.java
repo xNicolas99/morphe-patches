@@ -4,11 +4,14 @@ import android.content.ContentProvider;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteException;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.util.Log;
@@ -16,8 +19,10 @@ import android.util.Log;
 import org.ungoogled.samsunggallery.search.SearchByContent;
 import org.ungoogled.samsunggallery.search.SearchIndex;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -52,6 +57,10 @@ public final class MediaMirror extends ContentProvider {
     private String syncedVersion;
     /** Whether this run already derived the copy's own values (a kept copy is only checked against MediaStore). */
     private boolean derivedThisRun;
+    /** The media access the copy was last checked against MediaStore with; null until this run checked it (see sync). */
+    private String checkedAccess;
+    /** More photos than this that the copy lacks are copied with a full copy instead of by id. */
+    private static final int FULL_COPY_FROM = 2_000;
     /**
      * The copy's shape: a copy kept from a run with another value is made again. Raise it whenever what the copy holds
      * changes (columns left out, values derived).
@@ -104,7 +113,7 @@ public final class MediaMirror extends ContentProvider {
             try {
                 mirror.db().execSQL("UPDATE files SET is_favorite = " + (favorite ? 1 : 0) + " WHERE _id IN (" + in + ")");
             } catch (SQLiteException e) {
-                Log.w(TAG, "mirror: favourite not marked: " + e.getMessage());
+                Logs.w("mirror: favourite not marked", e);
             }
         }
     }
@@ -127,7 +136,7 @@ public final class MediaMirror extends ContentProvider {
             try {
                 mirror.sync();
             } catch (RuntimeException e) {
-                Log.w(TAG, "mirror: " + e);
+                Logs.w("mirror", e);
             }
         }, "UA-mirror").start();
     }
@@ -215,7 +224,7 @@ public final class MediaMirror extends ContentProvider {
             }
             d.setTransactionSuccessful();
         } catch (SQLiteException e) {
-            Log.w(TAG, "mirror: known tables not added: " + e.getMessage());
+            Logs.w("mirror: known tables not added", e);
         } finally {
             d.endTransaction();
         }
@@ -226,7 +235,7 @@ public final class MediaMirror extends ContentProvider {
         try {
             d.execSQL("INSERT OR IGNORE INTO " + SAVED + ".mirror_schema (tbl, col) VALUES (?, ?)", new Object[]{table, column});
         } catch (SQLiteException e) {
-            Log.w(TAG, "mirror: " + e.getMessage());
+            Logs.w("mirror", e);
         }
     }
 
@@ -280,7 +289,7 @@ public final class MediaMirror extends ContentProvider {
             try (Cursor c = mirror.db().rawQuery("SELECT _id, tag FROM " + SAVED + ".exif_orientation WHERE tag IN (2, 4, 5, 7)", null)) {
                 while (c.moveToNext()) mirrored.put(c.getLong(0), c.getInt(1));
             } catch (SQLiteException e) {
-                Log.w(TAG, "mirror: " + e.getMessage());
+                Logs.w("mirror", e);
             }
         }
         return mirrored;
@@ -313,13 +322,13 @@ public final class MediaMirror extends ContentProvider {
                 d.execSQL("UPDATE mirror_state SET stamp = " + (mirror.syncedGeneration + mirror.stampOffset));
                 d.setTransactionSuccessful();
             } catch (SQLiteException e) {
-                Log.w(TAG, "mirror: album not " + (hidden ? "hidden" : "shown") + ": " + e.getMessage());
+                Logs.w("mirror: album not " + (hidden ? "hidden" : "shown"), e);
                 return 0;
             } finally {
                 d.endTransaction();
             }
         }
-        Log.i(TAG, "mirror: album " + bucket + (hidden ? " hidden, " : " shown, ") + files + " files");
+        Log.i(TAG, "mirror: album" + (hidden ? " hidden, " : " shown, ") + files + " files");
         mirror.getContext().getContentResolver().notifyChange(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, null);
         return files;
     }
@@ -339,7 +348,7 @@ public final class MediaMirror extends ContentProvider {
                 d.execSQL("UPDATE mirror_state SET stamp = " + (syncedGeneration + stampOffset));
                 d.setTransactionSuccessful();
             } catch (SQLiteException e) {
-                Log.w(TAG, "mirror: " + e.getMessage());
+                Logs.w("mirror", e);
             } finally {
                 d.endTransaction();
             }
@@ -356,13 +365,22 @@ public final class MediaMirror extends ContentProvider {
      * Copies MediaStore's photos and videos when its contents changed since the last copy: the rows MediaStore changed
      * since then (its generation), and drops the rows it no longer has. A first copy, or one after MediaStore's database
      * was made again, takes every row.
+     * MediaStore lists only what this app may see, and its generation says nothing about that: a copy made while the
+     * access was limited to selected photos (or refused, or withdrawn by Android) lacks the others, unchanged ones for
+     * good. So once per run, after any change of the access, and always while only selected photos are allowed, the copy
+     * is compared with what MediaStore lists now, and photos it lacks are copied whatever their generation.
      */
     private synchronized void sync() {
         Context c = getContext();
         String version = MediaStore.getVersion(c);
         long generation = MediaStore.getGeneration(c, MediaStore.VOLUME_EXTERNAL_PRIMARY);
         SQLiteDatabase d = db();
-        if (generation == syncedGeneration && version.equals(syncedVersion)) {
+        Uri files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
+        String where = MediaStore.Files.FileColumns.MEDIA_TYPE + " IN (1,3)";
+        boolean unchanged = generation == syncedGeneration && version.equals(syncedVersion);
+        String access = access(c);
+        if (unchanged && (access.equals(checkedAccess) && !SELECTED.equals(access) || complete(c, d, files, where, access))) {
+            checkedAccess = access;
             // A copy kept from the last run: what was still being read from the photos then is read now.
             if (!derivedThisRun) {
                 derivedThisRun = true;
@@ -377,8 +395,6 @@ public final class MediaMirror extends ContentProvider {
             return;
         }
         boolean full = !version.equals(syncedVersion) || generation < syncedGeneration || syncedGeneration < 0;
-        Uri files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
-        String where = MediaStore.Files.FileColumns.MEDIA_TYPE + " IN (1,3)";
         // The generation is the phone storage's own counter: rows on a memory card (counted apart) are copied every time.
         String changed = full ? where : where + " AND (" + MediaStore.MediaColumns.GENERATION_MODIFIED + " > " + syncedGeneration
                 + " OR " + MediaStore.MediaColumns.VOLUME_NAME + " != '" + MediaStore.VOLUME_EXTERNAL_PRIMARY + "')";
@@ -398,23 +414,13 @@ public final class MediaMirror extends ContentProvider {
                     if (!have.contains(n)) d.execSQL("ALTER TABLE files ADD COLUMN " + n + " NUMERIC");
                 }
                 if (full) d.execSQL("DELETE FROM files");
-                ContentValues v = new ContentValues();
-                while (src.moveToNext()) {
-                    v.clear();
-                    for (int i = 0; i < names.length; i++) {
-                        switch (src.getType(i)) {
-                            case Cursor.FIELD_TYPE_INTEGER: v.put(names[i], src.getLong(i)); break;
-                            case Cursor.FIELD_TYPE_FLOAT: v.put(names[i], src.getDouble(i)); break;
-                            case Cursor.FIELD_TYPE_STRING: v.put(names[i], src.getString(i)); break;
-                            case Cursor.FIELD_TYPE_BLOB: v.put(names[i], src.getBlob(i)); break;
-                            default: v.putNull(names[i]);
-                        }
-                    }
-                    if (full) d.insert("files", null, v);
-                    else d.replace("files", null, v);
-                    rows++;
+                rows = copyRows(d, src, names);
+                if (!full) {
+                    removed = dropRemoved(c, d, files, where);
+                    rows += copyAbsent(c, d, files, where);
                 }
-                if (!full) removed = dropRemoved(c, d, files, where);
+                // The copy changed though MediaStore did not: Gallery reads the change from this stamp.
+                if (unchanged) stampOffset += 1L << 40;
                 long copied = System.currentTimeMillis();
                 fillSamsungColumns(d);
                 if (!columns(d, "files").contains("orientation_tag")) {
@@ -445,6 +451,89 @@ public final class MediaMirror extends ContentProvider {
         }
         syncedGeneration = generation;
         syncedVersion = version;
+        checkedAccess = access;
+    }
+
+    private static final String ALL = "all";
+    private static final String SELECTED = "selected";
+
+    /** What of the phone's photos and videos MediaStore lists for this app. */
+    private static String access(Context c) {
+        if (Environment.isExternalStorageManager()) return ALL;
+        if (Build.VERSION.SDK_INT < 33) return granted(c, "android.permission.READ_EXTERNAL_STORAGE") ? ALL : "none";
+        boolean images = granted(c, "android.permission.READ_MEDIA_IMAGES");
+        boolean videos = granted(c, "android.permission.READ_MEDIA_VIDEO");
+        if (images && videos) return ALL;
+        if (granted(c, "android.permission.READ_MEDIA_VISUAL_USER_SELECTED")) return SELECTED;
+        return images ? "images" : videos ? "videos" : "none";
+    }
+
+    private static boolean granted(Context c, String permission) {
+        return c.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Whether an unchanged MediaStore's photos and videos are the copy's: by number, and by id while only selected photos
+     * are allowed (another selection can be as large). A copy that cannot be compared now is used as it is.
+     */
+    private static boolean complete(Context c, SQLiteDatabase d, Uri files, String where, String access) {
+        try (Cursor ids = c.getContentResolver().query(files, new String[]{MediaStore.MediaColumns._ID}, where, null, null)) {
+            if (ids == null) return true;
+            Set<Long> have = new HashSet<>();
+            try (Cursor copied = d.rawQuery("SELECT _id FROM files", null)) {
+                if (copied.getCount() != ids.getCount()) return false;
+                if (!SELECTED.equals(access)) return true;
+                while (copied.moveToNext()) have.add(copied.getLong(0));
+            }
+            while (ids.moveToNext()) if (!have.contains(ids.getLong(0))) return false;
+            return true;
+        } catch (RuntimeException e) {
+            Logs.w("mirror: not compared", e);
+            return true;
+        }
+    }
+
+    /** Copies MediaStore's rows; returns how many. */
+    private static int copyRows(SQLiteDatabase d, Cursor src, String[] names) {
+        int rows = 0;
+        ContentValues v = new ContentValues();
+        while (src.moveToNext()) {
+            v.clear();
+            for (int i = 0; i < names.length; i++) {
+                switch (src.getType(i)) {
+                    case Cursor.FIELD_TYPE_INTEGER: v.put(names[i], src.getLong(i)); break;
+                    case Cursor.FIELD_TYPE_FLOAT: v.put(names[i], src.getDouble(i)); break;
+                    case Cursor.FIELD_TYPE_STRING: v.put(names[i], src.getString(i)); break;
+                    case Cursor.FIELD_TYPE_BLOB: v.put(names[i], src.getBlob(i)); break;
+                    default: v.putNull(names[i]);
+                }
+            }
+            d.replace("files", null, v);
+            rows++;
+        }
+        return rows;
+    }
+
+    /** Copies the photos and videos dropRemoved just listed that the copy lacks; returns how many. */
+    private static int copyAbsent(Context c, SQLiteDatabase d, Uri files, String where) {
+        List<Long> absent = new ArrayList<>();
+        try (Cursor ids = d.rawQuery("SELECT _id FROM temp.listed WHERE _id NOT IN (SELECT _id FROM files)", null)) {
+            while (ids.moveToNext()) absent.add(ids.getLong(0));
+        }
+        if (absent.isEmpty()) return 0;
+        if (absent.size() > FULL_COPY_FROM) return copyWhere(c, d, files, where);
+        int rows = 0;
+        for (int i = 0; i < absent.size(); i += 500) {
+            rows += copyWhere(c, d, files, where + " AND _id IN ("
+                    + TextUtils.join(",", absent.subList(i, Math.min(absent.size(), i + 500))) + ")");
+        }
+        return rows;
+    }
+
+    private static int copyWhere(Context c, SQLiteDatabase d, Uri files, String where) {
+        try (Cursor src = queryFiles(c, files, projection(c, files), where)) {
+            return src == null ? 0 : copyRows(d, src, src.getColumnNames());
+        }
     }
 
     private static Cursor queryFiles(Context c, Uri files, String[] projection, String selection) {
@@ -452,7 +541,7 @@ public final class MediaMirror extends ContentProvider {
             try {
                 return c.getContentResolver().query(files, projection, selection, null, null);
             } catch (RuntimeException e) {
-                Log.w(TAG, "mirror: " + e + ", copying every column");
+                Logs.w("mirror: copying every column", e);
             }
         }
         return c.getContentResolver().query(files, null, selection, null, null);
@@ -522,7 +611,7 @@ public final class MediaMirror extends ContentProvider {
                 new String[]{"_id"}, q, null)) {
             while (c != null && c.moveToNext()) lost.remove(c.getLong(0));
         } catch (RuntimeException e) {
-            Log.w(TAG, "mirror: tags not checked: " + e.getMessage());
+            Logs.w("mirror: tags not checked", e);
             return;
         }
         if (lost.isEmpty()) return;
@@ -635,7 +724,8 @@ public final class MediaMirror extends ContentProvider {
                 return cursor;
             } catch (SQLiteException e) {
                 if (!heal(selection, e, retried)) {
-                    Log.w(TAG, "mirror: " + e.getMessage() + " in " + selection);
+                    Logs.w("mirror: a statement of Gallery's failed", e);
+                    Logs.debug("mirror: in " + selection);
                     return null;
                 }
             }
@@ -654,7 +744,7 @@ public final class MediaMirror extends ContentProvider {
                 return db().query(table, projection, selection, args, null, null, sortOrder);
             } catch (SQLiteException e) {
                 if (attempt > 0 || !reattach(e)) {
-                    Log.w(TAG, "mirror: " + e.getMessage() + " in " + table);
+                    Logs.w("mirror: " + table, e);
                     return null;
                 }
             }

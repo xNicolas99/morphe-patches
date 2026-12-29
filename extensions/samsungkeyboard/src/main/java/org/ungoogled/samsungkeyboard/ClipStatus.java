@@ -28,6 +28,8 @@ enum ClipStatus {
     PARTIAL(310, "Nur ausgewählte Fotos freigegeben. Auf „Aus“ tippen und den Screenshot-Ordner wählen.", "Only selected photos are available. Tap Off and select the screenshots folder."),
     RESTART(311, "Startzeit der Erkennung fehlt. Zum Neustart auf „Aus“ tippen.", "Detection start time missing. Tap Off to restart."),
     MEDIA_DENIED(312, "Android hat die Medienabfrage abgelehnt. Fotozugriff dieser Tastatur prüfen.", "Android denied the media query. Check photo access for this keyboard."),
+    REFUSED(313, "Neuester Screenshot übersprungen. Über 12 MiB, über 32 Megapixel oder unpassendes Bildformat.", "Latest screenshot skipped. Over 12 MiB, over 32 megapixels or unsuitable image format."),
+    UNCONFIRMED(314, "Screenshot übergeben. Samsung lehnt ihn vermutlich ab. Beim Patchen zusätzlich „Enable non-One UI ROM support“ auswählen.", "Screenshot submitted. Samsung probably refuses it. Also select “Enable non-One UI ROM support” when patching."),
     PANEL(401, "Bildverlauf konnte nicht geöffnet werden.", "Cannot open image history.");
 
     final int code;

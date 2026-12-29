@@ -59,23 +59,26 @@ public final class LocalClipboard extends SemClipboardManager {
         }
     }
 
+    private static boolean mayKeep(ClipDescription description) {
+        return description != null && (description.getExtras() == null
+                || !description.getExtras().getBoolean(ClipDescription.EXTRA_IS_SENSITIVE));
+    }
+
     /** Adds the phone's current clip to the keyboard's history, unless it is the one added last. */
     private synchronized void add(ClipboardManager clipboard) {
         try {
+            // Skip sensitive copies before requesting their contents. The clip can change between calls.
+            if (!mayKeep(clipboard.getPrimaryClipDescription())) return;
             ClipData clip = clipboard.getPrimaryClip();
             if (clip == null || clip.getItemCount() == 0) return;
             ClipDescription description = clip.getDescription();
-            if (description != null && description.getExtras() != null
-                    && description.getExtras().getBoolean(ClipDescription.EXTRA_IS_SENSITIVE)) {
-                // Passwords and the like: Android marks them sensitive, the history does not keep them.
-                return;
-            }
+            if (!mayKeep(description)) return;
             ClipData.Item item = clip.getItemAt(0);
             CharSequence text = item.getText();
             if (text == null || text.length() == 0) return;
             // Android can notify twice for one clip, e.g. after classification. Keep only the
             // system timestamp, so a new copy of the same text can be restored after deletion.
-            long timestamp = description != null ? description.getTimestamp() : 0;
+            long timestamp = description.getTimestamp();
             if (timestamp > 0 && timestamp == lastTimestamp) return;
 
             // The description covers every item. Only advertise the formats we actually store.
@@ -84,15 +87,16 @@ public final class LocalClipboard extends SemClipboardManager {
             values.put("time_stamp", System.currentTimeMillis());
             values.put("caller_app_uid", Process.myUid());
             values.put("user_id", Process.myUserHandle().hashCode());
-            values.put("clip_label", description != null && description.getLabel() != null ? description.getLabel().toString() : "");
+            values.put("clip_label", description.getLabel() != null ? description.getLabel().toString() : "");
             values.put("clip_mimetypes", html == null ? ClipDescription.MIMETYPE_TEXT_PLAIN
                     : ClipDescription.MIMETYPE_TEXT_HTML + "," + ClipDescription.MIMETYPE_TEXT_PLAIN);
             values.put("clip_text", text.toString());
             if (html != null) values.put("clip_html", html);
-            Uri inserted = context.getContentResolver().insert(
+            context.getContentResolver().insert(
                     Uri.parse("content://" + context.getPackageName() + ".provider.RichcontentProvider/clipboard"), values);
-            if (inserted != null) lastTimestamp = timestamp;
-            else Log.w(TAG, "clipboard: insert returned no URI");
+            // Build 594075400 returns null even when it accepted the copy, so null is no failure. An exception
+            // is, and leaves the clip open for its next notification. Copying again always has a new timestamp.
+            lastTimestamp = timestamp;
         } catch (RuntimeException e) {
             // A provider exception may contain the inserted values.
             Log.w(TAG, "clipboard: copy not kept");

@@ -1,5 +1,6 @@
 package org.ungoogled.samsungcalendar;
 
+import android.database.CharArrayBuffer;
 import android.database.Cursor;
 import android.database.CursorWrapper;
 
@@ -55,6 +56,11 @@ final class Columns extends CursorWrapper {
         return i;
     }
 
+    /** An index that is not one of these columns (-1 for a name that is none): what the cursor itself answers. */
+    private boolean outside(int column) {
+        return column < 0 || column >= names.length;
+    }
+
     private Number number(int column) {
         Object d = defaults[column];
         return d instanceof Number ? (Number) d : null;
@@ -62,13 +68,24 @@ final class Columns extends CursorWrapper {
 
     @Override
     public String getString(int column) {
+        if (outside(column)) return super.getString(column);
         if (from[column] >= 0) return super.getString(from[column]);
         Object d = defaults[column];
         return d == null ? null : String.valueOf(d);
     }
 
     @Override
+    public void copyStringToBuffer(int column, CharArrayBuffer buffer) {
+        String s = getString(column);
+        int length = s == null ? 0 : s.length();
+        if (buffer.data == null || buffer.data.length < length) buffer.data = new char[Math.max(length, 64)];
+        if (length > 0) s.getChars(0, length, buffer.data, 0);
+        buffer.sizeCopied = length;
+    }
+
+    @Override
     public short getShort(int column) {
+        if (outside(column)) return super.getShort(column);
         if (from[column] >= 0) return super.getShort(from[column]);
         Number n = number(column);
         return n == null ? 0 : n.shortValue();
@@ -76,6 +93,7 @@ final class Columns extends CursorWrapper {
 
     @Override
     public int getInt(int column) {
+        if (outside(column)) return super.getInt(column);
         if (from[column] >= 0) return super.getInt(from[column]);
         Number n = number(column);
         return n == null ? 0 : n.intValue();
@@ -83,6 +101,7 @@ final class Columns extends CursorWrapper {
 
     @Override
     public long getLong(int column) {
+        if (outside(column)) return super.getLong(column);
         if (from[column] >= 0) return super.getLong(from[column]);
         Number n = number(column);
         return n == null ? 0 : n.longValue();
@@ -90,6 +109,7 @@ final class Columns extends CursorWrapper {
 
     @Override
     public float getFloat(int column) {
+        if (outside(column)) return super.getFloat(column);
         if (from[column] >= 0) return super.getFloat(from[column]);
         Number n = number(column);
         return n == null ? 0 : n.floatValue();
@@ -97,6 +117,7 @@ final class Columns extends CursorWrapper {
 
     @Override
     public double getDouble(int column) {
+        if (outside(column)) return super.getDouble(column);
         if (from[column] >= 0) return super.getDouble(from[column]);
         Number n = number(column);
         return n == null ? 0 : n.doubleValue();
@@ -104,16 +125,19 @@ final class Columns extends CursorWrapper {
 
     @Override
     public byte[] getBlob(int column) {
+        if (outside(column)) return super.getBlob(column);
         return from[column] >= 0 ? super.getBlob(from[column]) : null;
     }
 
     @Override
     public boolean isNull(int column) {
+        if (outside(column)) return super.isNull(column);
         return from[column] >= 0 ? super.isNull(from[column]) : defaults[column] == null;
     }
 
     @Override
     public int getType(int column) {
+        if (outside(column)) return super.getType(column);
         if (from[column] >= 0) return super.getType(from[column]);
         Object d = defaults[column];
         if (d == null) return FIELD_TYPE_NULL;

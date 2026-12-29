@@ -26,8 +26,9 @@ import java.util.Map;
  * Java through AlerterNativeManager.updateAlertersRepository(NativeAlertRepositoryUpdate). The patch
  * calls alerts() from there with that update; this reads each alert's type, title, position and
  * trigger distance and broadcasts them on the phone (org.ungoogled.waze.ALERTS, plain intent extras)
- * to whichever app is listening -- Ungoogled Maps with Waze alerts turned on draws them on its map.
- * Nothing leaves the phone. While there are alerts the same list goes out again every minute, so
+ * to the apps that asked and may have them (MapsApps) -- Ungoogled Maps with Waze alerts turned on draws
+ * them on its map. Nothing leaves the phone, and no other app gets the list: it shows roughly where the
+ * car is. While there are alerts the same list goes out again every minute, so
  * Maps knows Waze is still running; once Waze is gone, Maps drops them a few minutes later. A Maps
  * that has just started, or just had the alerts switched on, asks for the list
  * (org.ungoogled.waze.ALERTS_REQUEST) and gets it at once rather than at the next minute.
@@ -42,10 +43,11 @@ public final class Bridge {
      * The broadcast's extras, one entry per alert: int[] type (Waze's AlerterType number: 1 police,
      * 2 crash, 3 jam, 5 hazard, 10 camera, 12 closure, ...), subType, lat and lng (degrees times a
      * million), trigger (metres ahead at which Waze would warn), thumbs, report; String[] id, title,
-     * description, icon; plus long at (the time) and String from (Waze's package name).
+     * description, icon; plus long at (the time), String from (Waze's package name) and PendingIntent
+     * proof (Waze's own, by which Android tells Maps which package the list is from).
      */
     public static final String ACTION = "org.ungoogled.waze.ALERTS";
-    /** From Maps: send the list now. Answered with the last list (an empty one before any), at most every 2 s. */
+    /** From Maps, its package in String from: send the list now. Answered with the last list (an empty one before any), at most every 2 s. */
     static final String ACTION_REQUEST = "org.ungoogled.waze.ALERTS_REQUEST";
     /**
      * Only after `adb shell setprop log.tag.UA DEBUG` and a restart of Waze: a broadcast of this
@@ -70,7 +72,9 @@ public final class Bridge {
 
     private static Intent last;
     private static String lastKey = "";
-    private static long lastSentAt, lastAskedAt;
+    private static long lastSentAt;
+    /** When each app was last answered. */
+    private static final Map<String, Long> ANSWERED = new HashMap<>();
     private static boolean beating;
 
     /** From WazeMobileApplication.onCreate. */
@@ -96,8 +100,10 @@ public final class Bridge {
     public static android.os.IBinder bound(Object binder, Intent intent) {
         if (!ours(intent)) return (android.os.IBinder) binder;
         try {
-            Log.i("UA", "Waze alerts bridge: started by " + intent.getStringExtra("from"));
-            if (Customization.on("shareAlerts")) MAIN.post(Bridge::start);
+            Context c = context();
+            boolean start = c != null && Customization.on("shareAlerts") && MapsApps.wakes(c, intent);
+            Log.i("UA", "Waze alerts bridge: " + (start ? "started by " : "not started for ") + intent.getStringExtra("from"));
+            if (start) MAIN.post(Bridge::start);
         } catch (Throwable t) {
             Log.w("UA", "Waze alerts bridge", t);
         }
@@ -132,7 +138,7 @@ public final class Bridge {
 
     public static void alerts(Object update) {
         try {
-            if (update == null || !Customization.on("shareAlerts")) return;
+            if (update == null) return;
             Object descriptors = call(update, "getDescriptorsList");
             int n = descriptors instanceof List ? ((List<?>) descriptors).size() : 0;
             int[] type = new int[n], sub = new int[n], lat = new int[n], lng = new int[n], trigger = new int[n],
@@ -164,7 +170,6 @@ public final class Bridge {
                 key.append(uid).append('|').append(type[k]).append('|').append(la).append(',').append(ln).append(';');
                 k++;
             }
-            Context c = context();
             Intent i = new Intent(ACTION)
                     .putExtra("type", Arrays.copyOf(type, k))
                     .putExtra("subType", Arrays.copyOf(sub, k))
@@ -177,50 +182,90 @@ public final class Bridge {
                     .putExtra("title", Arrays.copyOf(title, k))
                     .putExtra("description", Arrays.copyOf(description, k))
                     .putExtra("icon", Arrays.copyOf(icon, k))
-                    .putExtra("at", System.currentTimeMillis())
-                    .putExtra("from", c != null ? c.getPackageName() : "com.waze")
-                    // Foreground queue, and no skipping a Maps the system still counts as stopped: only
-                    // a running Maps has a receiver anyway, so nothing is woken up.
-                    .addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+                    .putExtra("at", System.currentTimeMillis());
             send(i, key.toString(), k);
         } catch (Throwable t) {
             Log.w("UA", "Waze alerts bridge", t);
         }
     }
 
-    /** Sends [i] unless the same list went out in the last 20 s; a list with alerts is sent again every minute. */
+    /**
+     * Sends [i] unless the same list went out in the last 20 s; a list with alerts is sent again every minute.
+     * Switched off, it is only kept, for when the switch goes back on.
+     */
     private static void send(Intent i, String key, int count) {
         long now = SystemClock.elapsedRealtime();
+        // Sent under the lock: a list being sent as the switch goes off arrives before the empty one.
         synchronized (Bridge.class) {
+            if (!Customization.on("shareAlerts")) {
+                last = i;
+                lastKey = "";
+                return;
+            }
             if (key.equals(lastKey) && now - lastSentAt < SAME_AGAIN_MS) return;
             last = i;
             lastKey = key;
             lastSentAt = now;
-            if (count > 0 && !beating) {
-                beating = true;
-                MAIN.postDelayed(BEAT, HEARTBEAT_MS);
-            }
+            beat(count);
+            broadcast(i, count);
         }
-        broadcast(i, count);
+    }
+
+    /** With the lock: the next minute's repeat, while there are alerts. */
+    private static void beat(int count) {
+        if (count == 0 || beating) return;
+        beating = true;
+        MAIN.postDelayed(BEAT, HEARTBEAT_MS);
+    }
+
+    /** The Customization switch: off, Maps gets one empty list and nothing after it; on, the list Waze has now. */
+    static void switched(boolean on) {
+        synchronized (Bridge.class) {
+            MAIN.removeCallbacks(BEAT);
+            beating = false;
+            lastKey = "";
+            Intent i = on && last != null ? new Intent(last) : empty();
+            i.putExtra("at", System.currentTimeMillis());
+            if (on) beat(count(i));
+            broadcast(i, count(i));
+        }
+    }
+
+    /** An app allowed on the Customization screen gets the list at once. */
+    static void allowed(String pkg) {
+        synchronized (Bridge.class) {
+            if (Customization.on("shareAlerts")) answer(pkg);
+        }
+    }
+
+    /** An app no longer allowed: one empty list, then nothing. */
+    static void forget(String pkg) {
+        synchronized (Bridge.class) {
+            Context c = context();
+            if (c == null) return;
+            sendTo(c, pkg, empty().putExtra("at", System.currentTimeMillis()));
+            MapsApps.forget(c, pkg);
+        }
+    }
+
+    private static int count(Intent list) {
+        int[] type = list.getIntArrayExtra("type");
+        return type == null ? 0 : type.length;
     }
 
     private static final Runnable BEAT = new Runnable() {
         @Override
         public void run() {
-            Intent again;
-            int count;
             synchronized (Bridge.class) {
                 beating = false;
-                int[] type = last == null ? null : last.getIntArrayExtra("type");
-                count = type == null ? 0 : type.length;
-                if (count == 0) return;
-                again = new Intent(last).putExtra("at", System.currentTimeMillis());
+                int count = last == null ? 0 : count(last);
+                if (count == 0 || !Customization.on("shareAlerts")) return;
+                Intent again = new Intent(last).putExtra("at", System.currentTimeMillis());
                 last = again;
                 lastSentAt = SystemClock.elapsedRealtime();
-                beating = true;
-                MAIN.postDelayed(this, HEARTBEAT_MS);
+                beat(count);
+                broadcast(again, count);
             }
-            broadcast(again, count);
         }
     };
 
@@ -230,45 +275,63 @@ public final class Bridge {
         public void onReceive(Context c, Intent in) {
             try {
                 if (!Customization.on("shareAlerts")) return;
-                Intent again;
-                int count;
+                String from = in.getStringExtra("from");
+                if (!MapsApps.asked(c, from)) {
+                    Log.i("UA", "Waze alerts bridge: " + from + " is not signed like this Waze and not allowed in Customization");
+                    return;
+                }
                 synchronized (Bridge.class) {
                     long now = SystemClock.elapsedRealtime();
-                    if (now - lastAskedAt < ASKED_AGAIN_MS) return;
-                    lastAskedAt = now;
-                    if (last == null) {
-                        again = new Intent(ACTION)
-                                .putExtra("type", new int[0]).putExtra("subType", new int[0])
-                                .putExtra("lat", new int[0]).putExtra("lng", new int[0])
-                                .putExtra("trigger", new int[0]).putExtra("thumbs", new int[0])
-                                .putExtra("report", new int[0]).putExtra("id", new String[0])
-                                .putExtra("title", new String[0]).putExtra("description", new String[0])
-                                .putExtra("icon", new String[0])
-                                .putExtra("from", c.getPackageName())
-                                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
-                    } else {
-                        again = new Intent(last);
-                    }
-                    again.putExtra("at", System.currentTimeMillis());
-                    int[] type = again.getIntArrayExtra("type");
-                    count = type == null ? 0 : type.length;
+                    Long at = ANSWERED.get(from);
+                    if (at != null && now - at < ASKED_AGAIN_MS) return;
+                    ANSWERED.put(from, now);
+                    Log.i("UA", "Waze alerts bridge: asked by " + from);
+                    answer(from);
                 }
-                Log.i("UA", "Waze alerts bridge: asked by " + in.getStringExtra("from"));
-                broadcast(again, count);
             } catch (Throwable t) {
                 Log.w("UA", "Waze alerts bridge", t);
             }
         }
     }
 
+    private static Intent empty() {
+        return new Intent(ACTION)
+                .putExtra("type", new int[0]).putExtra("subType", new int[0])
+                .putExtra("lat", new int[0]).putExtra("lng", new int[0])
+                .putExtra("trigger", new int[0]).putExtra("thumbs", new int[0])
+                .putExtra("report", new int[0]).putExtra("id", new String[0])
+                .putExtra("title", new String[0]).putExtra("description", new String[0])
+                .putExtra("icon", new String[0]);
+    }
+
+    /** With the lock: the last list, or an empty one before any, to [pkg]. */
+    private static void answer(String pkg) {
+        Context c = context();
+        if (c == null) return;
+        Intent i = last == null ? empty() : new Intent(last);
+        sendTo(c, pkg, i.putExtra("at", System.currentTimeMillis()));
+        Log.i("UA", "Waze alerts shared: " + count(i));
+    }
+
+    /** To every app that asked and may have the list; to no one before that. */
     private static void broadcast(Intent i, int count) {
         Context c = context();
         if (c == null) {
             Log.w("UA", "Waze alerts bridge: no context yet");
             return;
         }
-        c.sendBroadcast(i);
-        Log.i("UA", "Waze alerts shared: " + count);
+        List<String> to = MapsApps.receivers(c);
+        for (String pkg : to) sendTo(c, pkg, i);
+        Log.i("UA", "Waze alerts shared: " + count + ", with " + to.size() + " apps");
+    }
+
+    private static void sendTo(Context c, String pkg, Intent list) {
+        c.sendBroadcast(new Intent(list).setPackage(pkg)
+                .putExtra("from", c.getPackageName())
+                .putExtra(MapsApps.EXTRA_PROOF, MapsApps.proof(c))
+                // Foreground queue, and no skipping a Maps the system still counts as stopped: only
+                // a running Maps has a receiver anyway, so nothing is woken up.
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES));
     }
 
     private static Context context() {

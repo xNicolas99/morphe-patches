@@ -72,10 +72,14 @@ public final class Modules {
         }
     }
 
-    /** Good Lock's module list, cut to the modules that run off One UI with this bundle and those installed. */
+    /**
+     * Good Lock's module list, cut to the modules that run off One UI with this bundle and those installed. With the
+     * Galaxy Store installed (a Galaxy phone) it stays whole, see Store.
+     */
     public static List<Object> keep(List<?> modules) {
         Context context = App.context();
-        if (modules == null || context == null) return modules == null ? null : new ArrayList<>(modules);
+        if (modules == null) return null;
+        if (context == null || Store.galaxyStore()) return new ArrayList<>(modules);
         List<Object> out = new ArrayList<>();
         for (Object module : modules) {
             String name = packageOf(module);
@@ -90,7 +94,7 @@ public final class Modules {
      * version (or none), without the store's version, metadata or staged rollout. [entryType] is the store entry class.
      */
     public static List<Object> store(List<?> modules, List<?> storeEntries, Class<?> entryType) {
-        if (modules == null) return storeEntries == null ? null : new ArrayList<>(storeEntries);
+        if (modules == null || Store.galaxyStore()) return storeEntries == null ? null : new ArrayList<>(storeEntries);
         try {
             Context context = App.context();
             Constructor<?> constructor = null;

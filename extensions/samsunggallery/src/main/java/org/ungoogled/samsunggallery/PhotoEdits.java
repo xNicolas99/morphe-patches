@@ -5,7 +5,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.util.Log;
 import android.widget.Toast;
 
 /**
@@ -15,7 +14,6 @@ import android.widget.Toast;
  * none is installed.
  */
 public final class PhotoEdits {
-    private static final String TAG = "UA";
     private static final ComponentName PHOTO_EDITOR = new ComponentName(
             "com.sec.android.mimage.photoretouching", "com.sec.android.mimage.photoretouching.SPEActivity");
 
@@ -83,7 +81,7 @@ public final class PhotoEdits {
         try {
             activity.startActivity(edit);
         } catch (RuntimeException e) {
-            Log.w(TAG, "no photo editor: " + e);
+            Logs.w("no photo editor", e);
             Toast.makeText(activity, VideoEdits.noEditorMessage(activity), Toast.LENGTH_SHORT).show();
         }
         return true;

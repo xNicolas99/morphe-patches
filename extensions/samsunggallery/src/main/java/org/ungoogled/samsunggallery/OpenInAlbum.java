@@ -97,11 +97,11 @@ public final class OpenInAlbum {
                 if (!album) intent.putExtra("bucketId", bucket);
                 // Gallery waits only 2 s for the photo's row in the album; on a cold start the copy is made first.
                 MediaMirror.warmUp();
-                Log.i(TAG, "open in album: " + source(uri) + " -> " + item + " in " + c.getString(1)
+                Logs.debug("open in album: " + source(uri) + " -> " + item + " in " + c.getString(1)
                         + (review ? " (camera review)" : ""));
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "open in album: " + e);
+            Logs.w("open in album", e);
         }
     }
 
@@ -281,7 +281,7 @@ public final class OpenInAlbum {
                     ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
             return ContentUris.withAppendedId(base, id);
         } catch (RuntimeException e) {
-            Log.w(TAG, "open in album: " + e);
+            Logs.w("open in album", e);
             return null;
         }
     }

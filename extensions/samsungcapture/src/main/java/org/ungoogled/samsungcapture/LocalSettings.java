@@ -34,6 +34,8 @@ import java.util.Map;
  * after the announcement put the previous file back while the writer was replacing it).
  */
 public final class LocalSettings {
+    /** ContentResolver.NOTIFY_NO_DELAY (hidden; ContentService accepts it from any app). */
+    private static final int NOTIFY_NO_DELAY = 1 << 15;
     private static final String TAG = "UA";
     /** Where these settings were kept before (shared preferences, "table/name" keys), moved to files on first use. */
     private static final String OLD_PREFS = "smartcapture_local_settings";
@@ -210,7 +212,9 @@ public final class LocalSettings {
             }
         }
         try {
-            r.notifyChange(uri(table, name), null);
+            // At once, as Android's settings provider does: Android holds a change back 10 s for an app that is not in
+            // the foreground.
+            r.notifyChange(uri(table, name), null, NOTIFY_NO_DELAY);
         } catch (RuntimeException e) {
             Log.w(TAG, "local setting " + f.getName() + " not announced", e);
         }

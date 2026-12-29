@@ -46,6 +46,8 @@ public class AVFoundationPlayer {
     private int state = STATE_IDLE;
     private boolean prepared;
     private float speed = 1f;
+    /** Whether the player was given another speed than 1x, which it keeps while paused. */
+    private boolean speedChanged;
     private float volume = 1f;
     private Surface surface;
     private boolean videoDisabled;
@@ -184,7 +186,7 @@ public class AVFoundationPlayer {
         if (!prepared) return;
         try {
             player.start();
-            if (speed != 1f) player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
+            if (speed != 1f || speedChanged) applySpeed();
             state(STATE_STARTED);
         } catch (IllegalStateException | IllegalArgumentException e) {
             Log.w(Media.TAG, "start: " + e);
@@ -275,10 +277,15 @@ public class AVFoundationPlayer {
     public void setPlaybackSpeed(float s) {
         speed = s;
         try {
-            if (isPlaying()) player.setPlaybackParams(player.getPlaybackParams().setSpeed(s));
+            if (isPlaying()) applySpeed();
         } catch (IllegalStateException | IllegalArgumentException e) {
             Log.w(Media.TAG, "speed: " + e);
         }
+    }
+
+    private void applySpeed() {
+        player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
+        speedChanged = speed != 1f;
     }
 
     public float getPlaybackSpeed() {

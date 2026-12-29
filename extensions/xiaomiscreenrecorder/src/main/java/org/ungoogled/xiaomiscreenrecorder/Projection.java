@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.os.SystemClock;
 
 /**
  * Screen capture with the user's consent. On HyperOS Screen Recorder is a system app and makes its own capture token
@@ -17,7 +18,11 @@ import android.content.pm.ServiceInfo;
 public final class Projection {
     static final String RECORDER_SERVICE = "com.miui.screenrecorder.service.RecorderService";
 
+    /** A consent nobody used within this long is asked for again (Android drops unused ones too). */
+    private static final long CONSENT_MILLIS = 4 * 60 * 1000L;
+
     private static Intent consent;
+    private static long consentAt;
 
     private Projection() {
     }
@@ -33,7 +38,8 @@ public final class Projection {
      * capture dialog and answers true (the service stops there; the dialog's answer starts the recording again).
      */
     public static synchronized boolean ask(Service service) {
-        if (consent != null || privileged(service)) return false;
+        if (consent != null && SystemClock.elapsedRealtime() - consentAt < CONSENT_MILLIS || privileged(service)) return false;
+        consent = null;
         try {
             service.startActivity(new Intent(service, ConsentActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
@@ -52,6 +58,7 @@ public final class Projection {
 
     static synchronized void granted(Context context, Intent data) {
         consent = data;
+        consentAt = SystemClock.elapsedRealtime();
         // The start-immediately path of the recording service; the microphone question was settled before the dialog.
         context.startService(new Intent().setClassName(context, RECORDER_SERVICE)
                 .putExtra("is_start_immediately", true)

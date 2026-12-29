@@ -20,8 +20,10 @@ final class KosmicMeter {
     private final BatteryManager battery;
     private final boolean hasMotion;
     private final KosmicEnergy stats = new KosmicEnergy();
+    private final KosmicEnergy paced = new KosmicEnergy();
     private long since, animating, visible, animated, phase;
-    private boolean running, firstStill, effectSeen;
+    private boolean running, firstStill;
+    private int effects, typedStill, typedMoving;
     private long lastFrame;
     private int start, middle, percentage, brightness;
     private double staticTotal, effectsTotal;
@@ -47,6 +49,9 @@ final class KosmicMeter {
         stats.count = prefs.getInt(pairs+"n", 0);
         stats.mean = prefs.getFloat(pairs+"mean", 0);
         stats.m2 = prefs.getFloat(pairs+"m2", 0);
+        paced.count = prefs.getInt(pairs+"paced.n", 0);
+        paced.mean = prefs.getFloat(pairs+"paced.mean", 0);
+        paced.m2 = prefs.getFloat(pairs+"paced.m2", 0);
         note = prefs.getString(id+"note", "");
     }
 
@@ -135,7 +140,7 @@ final class KosmicMeter {
         if (brightness < 0) { finish("brightness_unavailable"); return; }
         phase = SystemClock.elapsedRealtime();
         middle = 0;
-        effectSeen = false;
+        effects = typedStill = typedMoving = 0;
         lastFrame = -1;
         running = true;
     }
@@ -143,20 +148,27 @@ final class KosmicMeter {
     boolean control() { return running && ((middle == 0) == firstStill); }
     boolean testing() { return running; }
 
-    // Transient evidence only. A scheduled redraw, static wallpaper or control frame is insufficient.
-    private boolean samplingEffects() {
-        return owner == this && running && !effectSeen && !control()
-                && SystemClock.elapsedRealtime() - phase < KosmicEnergy.WINDOW;
+    // One bit per five seconds, memory only. Repeated frames or taps in one short
+    // burst must not look like regular use over the entire two-minute phase.
+    private int slot() {
+        if (owner != this || !running) return 0;
+        long elapsed = SystemClock.elapsedRealtime() - phase;
+        return elapsed >= 0 && elapsed < KosmicEnergy.WINDOW ? 1 << (elapsed / 5000) : 0;
+    }
+
+    void keyActivity() {
+        if (control()) typedStill |= slot();
+        else typedMoving |= slot();
     }
 
     void backgroundDrawn(long frame) {
-        if (!samplingEffects()) return;
-        if (lastFrame >= 0 && frame != lastFrame) effectSeen = true;
+        if (!running || control()) return;
+        if (lastFrame >= 0 && frame != lastFrame) effects |= slot();
         lastFrame = frame;
     }
 
     void effectDrawn() {
-        if (samplingEffects()) effectSeen = true;
+        if (!control()) effects |= slot();
     }
 
     long nextCheckDelay() {
@@ -181,15 +193,21 @@ final class KosmicMeter {
         }
         double delta = KosmicEnergy.difference(start, middle, n, percentage, firstDuration, now-phase, firstStill);
         if (!Double.isFinite(delta)) { finish("invalid"); return; }
-        if (!effectSeen) { finish("no_effect"); return; }
+        if (effects == 0) { finish("no_effect"); return; }
         double scale = 3600000d * percentage / start;
         double first = (start - middle)*scale/firstDuration;
         double second = (middle - n)*scale/(now-phase);
         staticTotal += firstStill ? first : second;
         effectsTotal += firstStill ? second : first;
         stats.add(delta);
+        // Keep whole-phone readings, but extrapolate only from pairs with typing
+        // in both phases and rendered effects in at least 18 of 24 intervals.
+        if (Integer.bitCount(effects) >= 18 && Integer.bitCount(typedStill) >= 18
+                && Integer.bitCount(typedMoving) >= 18) paced.add(delta);
         prefs.edit().putInt(pairs+"n", stats.count).putFloat(pairs+"still", (float)staticTotal)
                 .putFloat(pairs+"effects", (float)effectsTotal).putFloat(pairs+"mean", (float) stats.mean)
+                .putInt(pairs+"paced.n", paced.count).putFloat(pairs+"paced.mean", (float)paced.mean)
+                .putFloat(pairs+"paced.m2", (float)paced.m2)
                 .putFloat(pairs+"m2", (float) stats.m2).apply();
         finish("done");
     }
@@ -216,6 +234,7 @@ final class KosmicMeter {
         SharedPreferences.Editor e = prefs.edit();
         e.remove(id+"visible").remove(id+"animated").remove(id+"note");
         for (String key : new String[]{"n","mean","m2","still","effects"}) e.remove(id+key).remove(pairs+key);
+        e.remove(pairs+"paced.n").remove(pairs+"paced.mean").remove(pairs+"paced.m2");
         if (requested()) e.remove(REQUEST);
         e.apply();
         if (active != null) active.open();
@@ -238,9 +257,14 @@ final class KosmicMeter {
             text += String.format(locale, de ? "\nDifferenz   %+.2f Prozentpunkte/h\nVergleiche   %d" :
                     "\n\nDifference   %+.2f percentage points/h\nComparisons   %d", stats.mean, stats.count);
             if (stats.count > 1) text += String.format(locale, de ? " · Streuung %.2f" : " · SD %.2f", stats.spread());
-            if (stats.count >= 3 && stats.mean > stats.spread())
-                text += String.format(locale, de ? "\nBei 10 Min. Tippen ca. +%.2f Prozentpunkte." :
-                        "\nAbout +%.2f percentage points in 10 min.", stats.mean / 6);
+            if (paced.count < stats.count) text += de ?
+                    "\nOhne regelmäßige oder geprüfte Aktivität   " + (stats.count - paced.count)
+                            + "\nNur in den Gesamtwerten enthalten. In beiden Phasen regelmäßig tippen." :
+                    "\nSparse or unverified activity   " + (stats.count - paced.count)
+                            + "\nIncluded in totals only. Type regularly during both phases.";
+            if (paced.count >= 3 && paced.mean > paced.spread())
+                text += String.format(locale, de ? "\nAus %d Vergleichen mit regelmäßiger Aktivität\nBei 10 Min. Tippen ca. +%.2f Prozentpunkte." :
+                        "\nFrom %d comparisons with regular activity\nAbout +%.2f percentage points in 10 min.", paced.count, paced.mean / 6);
             else text += de ?
                     "\nMehrverbrauch noch nicht eindeutig." : "\nNo clear evidence of extra drain yet.";
         } else text += de ? "\n\nNoch keine Schätzung für diese Auswahl." : "\n\nNo estimate for these settings yet.";

@@ -15,6 +15,7 @@ import org.ungoogled.patches.samsung.galaxyStoreChecksPatch
 import org.ungoogled.patches.samsung.redirectCalls
 import org.ungoogled.patches.samsung.redirectOneUiMembers
 import org.ungoogled.patches.samsung.redirectSystemServices
+import org.ungoogled.patches.samsung.requestPermissions
 import org.ungoogled.patches.samsung.rewriteStringLiterals
 import org.ungoogled.patches.samsungroutines.SamsungRoutinesConstants.COMPATIBILITY_SAMSUNG_ROUTINES
 import org.w3c.dom.Element
@@ -108,17 +109,12 @@ private val manifestPatch = resourcePatch {
                 },
             )
 
-            val declared = manifest.getElementsByTagName("uses-permission").let { list ->
-                (0 until list.length).map { (list.item(it) as Element).getAttribute("android:name") }.toSet()
-            }
-            // Time conditions set alarm clocks, which SystemUI may; any other app needs an exact-alarm permission.
-            for (permission in listOf(
+            // Time conditions set alarm clocks, which SystemUI may; any other app needs an exact-alarm permission. The
+            // engine host is a foreground service that comes back after a reboot.
+            manifest.requestPermissions(
                 "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
-                "android.permission.USE_EXACT_ALARM",
-            )) {
-                if (permission in declared) continue
-                root.appendChild(manifest.createElement("uses-permission").apply { setAttribute("android:name", permission) })
-            }
+                "android.permission.USE_EXACT_ALARM", "android.permission.RECEIVE_BOOT_COMPLETED",
+            )
         }
     }
 }

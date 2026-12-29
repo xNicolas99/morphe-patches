@@ -23,6 +23,7 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.ungoogled.patches.gmail.GmailConstants.COMPATIBILITY_GMAIL
 import org.ungoogled.patches.gmail.GmailConstants.GMAIL_EXTENSION
 import org.ungoogled.patches.shared.MicrogRe
+import org.ungoogled.patches.shared.addInstructionsAtLabel
 import org.ungoogled.patches.shared.keepIconAndNameOption
 import org.ungoogled.patches.shared.keepsIconAndName
 import org.ungoogled.patches.shared.microgBadge
@@ -325,7 +326,7 @@ val gmailMicrogSupportPatch: BytecodePatch = bytecodePatch(
         if (installer == InstallerType.MOUNT) PatchAvailability.UNAVAILABLE else PatchAvailability.DISABLED
     })
     // Google's "isn't Play Protect certified" verdict shut microG Gmail down (issue #70).
-    dependsOn(gmailMicrogResourcesPatch, gmailPlayProtectScreenCorePatch)
+    dependsOn(gmailMicrogResourcesPatch, gmailMenuShortcutPatch, gmailPlayProtectScreenCorePatch)
     extendWith(GMAIL_EXTENSION)
 
     execute {
@@ -343,25 +344,8 @@ val gmailMicrogSupportPatch: BytecodePatch = bytecodePatch(
         }.singleOrNull() ?: throw PatchException("Play services availability check not found")
         mutable(availability).addInstructions(0, "const/4 v0, 0x0\nreturn v0")
 
-        // Rewriting strings.xml round-trips every string through XML, which cannot hold a backspace: the Delete
-        // menu item's keyboard shortcut came back empty, and the menu inflater's charAt(0) crashed every
-        // conversation. Its two shortcut reads now treat an empty string as no shortcut.
-        var shortcuts = 0
-        val inflaters = mutableListOf<String>()
-        classDefForEach { c -> if (c.superclass == "Landroid/view/MenuInflater;") inflaters += c.type }
-        for (type in inflaters) {
-            for (m in mutableClassDefBy(type).methods) {
-                val instructions = m.implementation?.instructions?.toList() ?: continue
-                for ((index, insn) in instructions.withIndex()) {
-                    val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference ?: continue
-                    if (insn.opcode != Opcode.INVOKE_VIRTUAL || ref.definingClass != "Ljava/lang/String;" || ref.name != "charAt") continue
-                    val call = insn as Instruction35c
-                    m.replaceInstruction(index, "invoke-static { v${call.registerC}, v${call.registerD} }, Lorg/ungoogled/gmail/Safe;->charAt(Ljava/lang/String;I)C")
-                    shortcuts++
-                }
-            }
-        }
-        if (shortcuts != 2) throw PatchException("expected the menu inflater to read 2 shortcut keys, found $shortcuts")
+        // The manifest half above rewrote strings.xml.
+        if (menuShortcutReads != 2) throw PatchException("expected the menu inflater to read 2 shortcut keys, found $menuShortcutReads")
 
         // A Play services API microG-RE does not have (Gmail's account list asks for the first-party People API)
         // fails its connection with API_UNAVAILABLE, and Gmail answered that with "having trouble with Google Play
@@ -400,7 +384,7 @@ val gmailMicrogSupportPatch: BytecodePatch = bytecodePatch(
             val register = (ret.value as OneRegisterInstruction).registerA
             // (ClassLoader, String) -> Application: the parameters are dead at the return, p1 holds the interval.
             if (register == 1 || parameterTypes.size != 2) throw PatchException("app component factory changed shape")
-            addInstructions(
+            addInstructionsAtLabel(
                 ret.index,
                 """
                     invoke-static { v$register }, Lorg/ungoogled/gmail/NeedsMicrog;->app(Landroid/app/Application;)V

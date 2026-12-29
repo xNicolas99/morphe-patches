@@ -75,7 +75,7 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         return Math.round(value * root.getResources().getDisplayMetrics().density);
     }
 
-    private static View visible(View parent, int id) {
+    static View visible(View parent, int id) {
         View v = parent == null || id == 0 ? null : parent.findViewById(id);
         return v != null && v.isShown() && v.getAlpha() > 0 ? v : null;
     }
@@ -177,6 +177,19 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         onGlobalLayout();
     }
 
+    void takePreview(ClipInline old) {
+        if (old.closed || old.loading || old.root != root || old.preview == null || old.reserved == null
+                || old.preview.getParent() == null || old.preview.getParent() != old.reserved.getParent()
+                || !shelf.valid() || old.screenshot != null && !shelf.previewable(old.screenshot)) return;
+        screenshot = old.screenshot;
+        copied = old.copied;
+        copyTime = old.copyTime;
+        preview = old.preview;
+        reserved = old.reserved;
+        old.preview = null;
+        old.reserved = null;
+    }
+
     void discardCopy() {
         if (copied != null) clearPreview();
     }
@@ -208,6 +221,7 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
                 unbindTitle();
                 return;
             }
+            shelf.resumeScreens();
             if (!shelf.service.isInputViewShown()) {
                 release();
                 unbindTitle();
@@ -262,7 +276,7 @@ final class ClipInline implements ViewTreeObserver.OnGlobalLayoutListener {
         }
     }
 
-    private static boolean populated(View header, int id) {
+    static boolean populated(View header, int id) {
         View bar = visible(header, id);
         return bar != null && hasContent(bar);
     }

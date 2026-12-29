@@ -120,6 +120,12 @@ internal fun ResourcePatchContext.moveKeyboardManifest(new: String) {
             }
         }
 
+        // An explicit task affinity naming the package would open these screens in a task of Samsung's own keyboard.
+        for (element in manifest.elements("*").filter { it.tagName in components }) {
+            val affinity = movedAffinity(element.getAttribute("android:taskAffinity"), old, new) ?: continue
+            element.setAttribute("android:taskAffinity", affinity)
+        }
+
         // Only the app's own providers, not <queries> entries naming other apps' ones.
         val application = manifest.elements("application").single()
         for (provider in manifest.elements("provider").filter { it.parentNode == application }) {
@@ -136,6 +142,14 @@ internal fun ResourcePatchContext.moveKeyboardManifest(new: String) {
     }
     synchronized(renamePlans) { renamePlans[fileWorkspace] = renamed }
 }
+
+/**
+ * The new name of a task affinity naming the package [old], or null to leave it: relative ones follow the package by
+ * themselves, and other apps' (e.g. the settings') are meant as they are.
+ */
+internal fun movedAffinity(affinity: String, old: String, new: String): String? =
+    if (affinity == old || affinity.startsWith("$old.") || affinity.startsWith("$old:")) new + affinity.substring(old.length)
+    else null
 
 /** Moves every literal in code that names a moved authority or permission (and content:// URIs built on them). */
 internal fun BytecodePatchContext.moveKeyboardLiterals() {

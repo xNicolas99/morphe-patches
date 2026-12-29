@@ -12,6 +12,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import org.ungoogled.patches.samsung.android13Patch
 import org.ungoogled.patches.samsung.redirectOneUiMembers
+import org.ungoogled.patches.samsung.requestPermissions
 import org.ungoogled.patches.samsungsoundassistant.SamsungSoundAssistantConstants.COMPATIBILITY_SAMSUNG_SOUND_ASSISTANT
 import org.w3c.dom.Element
 
@@ -24,6 +25,10 @@ internal const val SAMSUNG_SOUND_ASSISTANT_EXTENSION = "extensions/samsungsounda
 private val appVolumesManifestPatch = resourcePatch {
     execute {
         document("AndroidManifest.xml").use { manifest ->
+            manifest.requestPermissions(
+                "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+            )
             val application = manifest.getElementsByTagName("application").item(0) as Element
             application.appendChild(
                 manifest.createElement("service").apply {

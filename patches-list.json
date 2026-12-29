@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when generatePatchesList runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.11.0-dev.29",
+  "version": "2.11.0-dev.30",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -100,6 +100,7 @@
       "category": "microG-RE",
       "dependencies": [
         "ResourcePatch",
+        "BytecodePatch",
         "BytecodePatch"
       ],
       "compatiblePackages": [
@@ -1456,7 +1457,9 @@
       "description": "Renames Gmail on the home screen.",
       "default": false,
       "category": null,
-      "dependencies": [],
+      "dependencies": [
+        "BytecodePatch"
+      ],
       "compatiblePackages": [
         {
           "packageName": "com.google.android.gm",
@@ -4273,6 +4276,7 @@
         "BytecodePatch",
         "ResourcePatch",
         "BytecodePatch",
+        "BytecodePatch",
         "BytecodePatch"
       ],
       "compatiblePackages": [
@@ -6484,7 +6488,7 @@
     },
     {
       "name": "Flock cameras",
-      "description": "Puts Flock and other license plate reader cameras on the map, from OpenStreetMap -- the cameras DeFlock's volunteers map -- and chimes and shows a note when one is coming up ahead. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the ones near you from an OpenStreetMap server, over the same area as the speed cameras.",
+      "description": "Puts Flock and other license plate reader cameras on the map, from OpenStreetMap -- the cameras DeFlock's volunteers map -- and chimes and shows a note when one is coming up ahead. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the ones near you, over the same area and from the same OpenStreetMap servers as the speed cameras.",
       "default": true,
       "category": null,
       "dependencies": [
@@ -9655,7 +9659,7 @@
     },
     {
       "name": "Paste clipboard images",
-      "description": "Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history and select an image there to paste. Hold the clipboard title for settings.",
+      "description": "Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history. Paste sensitive plain text once within 60 seconds without saving it to history. Hold the clipboard title for settings.",
       "default": false,
       "category": null,
       "dependencies": [
@@ -11589,7 +11593,7 @@
     },
     {
       "name": "Speed cameras",
-      "description": "Chimes and shows a note when a speed or red light camera is coming up ahead, and puts the cameras on the map, from OpenStreetMap. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the cameras near you from an OpenStreetMap server -- an area you choose there, about 25 to 175 km across.",
+      "description": "Chimes and shows a note when a speed or red light camera is coming up ahead, and puts the cameras on the map, from OpenStreetMap. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the cameras near you -- an area you choose there, about 25 to 175 km across -- from an OpenStreetMap server: overpass-api.de, or when it is busy maps.mail.ru or overpass.private.coffee.",
       "default": true,
       "category": null,
       "dependencies": [
@@ -11839,7 +11843,7 @@
         {
           "key": "minutes",
           "title": "Minutes in the background",
-          "description": "Waze: 10.",
+          "description": "0 to 1440, a day. Waze: 10.",
           "required": true,
           "type": "kotlin.Int",
           "default": 180,

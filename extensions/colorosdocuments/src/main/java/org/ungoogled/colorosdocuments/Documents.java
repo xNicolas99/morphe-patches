@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Environment;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
 import android.provider.DocumentsContract;
 import android.util.Log;
 
@@ -45,23 +47,44 @@ public final class Documents {
         Context context = app();
         if (context == null || intent == null || resolves(context, intent)) return intent;
         String dir = intent.getStringExtra("CurrentDir");
-        Intent files = filesAppIntent(dir);
+        Intent files = filesAppIntent(context, dir);
         if (files == null || !resolves(context, files)) return intent;
-        Log.i(TAG, "folder opens in Android's Files app: " + dir);
+        Log.i(TAG, "folder opens in Android's Files app");
         return files;
     }
 
-    private static Intent filesAppIntent(String dir) {
+    private static Intent filesAppIntent(Context context, String dir) {
         if (dir == null) return null;
-        String root = Environment.getExternalStorageDirectory().getAbsolutePath();
         String path = new File(dir).getAbsolutePath();
-        if (!path.equals(root) && !path.startsWith(root + "/")) return null;
-        String relative = path.length() > root.length() ? path.substring(root.length() + 1) : "";
-        Uri uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + relative);
+        String document = document("primary", Environment.getExternalStorageDirectory(), path);
+        if (document == null) document = cardDocument(context, path);
+        if (document == null) return null;
+        Uri uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", document);
         Intent files = new Intent(Intent.ACTION_VIEW);
         files.setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR);
         files.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return files;
+    }
+
+    /** The document id of a folder on an SD card or USB drive (its volume's id is the root's), or null. */
+    private static String cardDocument(Context context, String path) {
+        try {
+            for (StorageVolume volume : context.getSystemService(StorageManager.class).getStorageVolumes()) {
+                if (volume.isPrimary() || volume.getUuid() == null) continue;
+                String document = document(volume.getUuid(), volume.getDirectory(), path);
+                if (document != null) return document;
+            }
+        } catch (RuntimeException e) {
+            // No storage service: no card.
+        }
+        return null;
+    }
+
+    private static String document(String rootId, File directory, String path) {
+        if (directory == null) return null;
+        String root = directory.getAbsolutePath();
+        if (path.equals(root)) return rootId + ":";
+        return path.startsWith(root + "/") ? rootId + ":" + path.substring(root.length() + 1) : null;
     }
 
     /** The Private Safe is ColorOS's encryption app; its row and "move to Private Safe" only where it is installed. */

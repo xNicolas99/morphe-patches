@@ -23,6 +23,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.intOption
 import app.morphe.patcher.patch.resourcePatch
 import org.w3c.dom.Element
+import org.ungoogled.patches.shared.addInstructionsAtLabel
 import org.ungoogled.patches.waze.WazeConstants.COMPATIBILITY_WAZE
 
 /** org.ungoogled.waze.Bridge, the runtime half (extensions/waze). */
@@ -68,8 +69,11 @@ private object AidlServiceUnbindFingerprint : Fingerprint(
 /**
  * AIDLService answers Maps' wake-up action as an intent filter too, so Maps finds this Waze under any package name
  * (issue #207). A root mount install keeps the stock manifest; Maps then falls back to com.waze, which it is.
+ *
+ * The other way round, the Bridge compares Maps' signature with its own before it shares anything, and Android 11+
+ * shows Waze only the apps it declares an interest in: those that open geo: links, as Maps does under any name.
  */
-private val wazeWakeFilterPatch = resourcePatch(description = "Lets Maps find this Waze under any package name.") {
+private val wazeWakeFilterPatch = resourcePatch(description = "Lets Maps and this Waze find each other under any package name.") {
     execute {
         document("AndroidManifest.xml").use { manifest ->
             val services = manifest.getElementsByTagName("service")
@@ -79,6 +83,15 @@ private val wazeWakeFilterPatch = resourcePatch(description = "Lets Maps find th
             val filter = manifest.createElement("intent-filter")
             filter.appendChild(manifest.createElement("action").apply { setAttribute("android:name", "org.ungoogled.waze.WAKE") })
             aidl.appendChild(filter)
+
+            val root = manifest.documentElement
+            val lists = manifest.getElementsByTagName("queries")
+            val queries = (0 until lists.length).map { lists.item(it) as Element }.firstOrNull { it.parentNode == root }
+                ?: manifest.createElement("queries").also { root.insertBefore(it, root.firstChild) }
+            queries.appendChild(manifest.createElement("intent").apply {
+                appendChild(manifest.createElement("action").apply { setAttribute("android:name", "android.intent.action.VIEW") })
+                appendChild(manifest.createElement("data").apply { setAttribute("android:scheme", "geo") })
+            })
         }
     }
 }
@@ -166,7 +179,7 @@ val wazeShareAlertsPatch = bytecodePatch(
             if (ret < 0 || (implementation!!.instructions[ret] as OneRegisterInstruction).registerA != implementation!!.registerCount - 2) {
                 throw PatchException("AIDLService.onBind no longer returns its binder from p0")
             }
-            addInstructions(
+            addInstructionsAtLabel(
                 ret,
                 """
                     invoke-static { p0, p1 }, $BRIDGE->bound(Ljava/lang/Object;Landroid/content/Intent;)Landroid/os/IBinder;
@@ -191,6 +204,9 @@ val wazeShareAlertsPatch = bytecodePatch(
     }
 }
 
+/** The most the Customization screen takes too. */
+private const val MAX_MINUTES = 1440
+
 @Suppress("unused")
 val wazeStayAwakePatch = bytecodePatch(
     name = "Stay awake in the background",
@@ -204,11 +220,12 @@ val wazeStayAwakePatch = bytecodePatch(
         key = "minutes",
         default = 180,
         title = "Minutes in the background",
-        description = "Waze: 10.",
+        description = "0 to $MAX_MINUTES, a day. Waze: 10.",
         required = true,
     )
 
     execute {
-        keepWazeConfig("stayAwake", "CONFIG_VALUE_POWER_BACKGROUND_TIMEOUT_MS", minutes!! * 60_000)
+        // Waze keeps milliseconds in an int: a month's worth came out negative.
+        keepWazeConfig("stayAwake", "CONFIG_VALUE_POWER_BACKGROUND_TIMEOUT_MS", minutes!!.coerceIn(0, MAX_MINUTES) * 60_000)
     }
 }

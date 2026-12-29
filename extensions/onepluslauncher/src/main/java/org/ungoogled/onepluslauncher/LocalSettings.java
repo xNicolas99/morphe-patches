@@ -19,6 +19,8 @@ import android.util.Log;
 public final class LocalSettings {
     private static final String TAG = "UA";
     private static final String PREFS = "oneplus_local_settings";
+    /** ContentResolver.NOTIFY_NO_DELAY (hidden; ContentService accepts it from any app), from Android 11 on. */
+    private static final int NOTIFY_NO_DELAY = 1 << 15;
     private static SharedPreferences prefs;
 
     private LocalSettings() {
@@ -90,7 +92,9 @@ public final class LocalSettings {
         p.edit().putString(key, value).apply();
         if (old == null ? value != null : !old.equals(value)) {
             try {
-                r.notifyChange(uri(table, name), null);
+                // At once, as Android's settings provider does: Android holds a change back 10 s for an app that is
+                // not in the foreground.
+                r.notifyChange(uri(table, name), null, android.os.Build.VERSION.SDK_INT >= 30 ? NOTIFY_NO_DELAY : 0);
             } catch (RuntimeException e) {
                 Log.w(TAG, "local setting " + key + " not announced", e);
             }

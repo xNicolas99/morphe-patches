@@ -10,7 +10,7 @@ permissions: {}
 jobs:
   sync:
     if: github.repository == 'xNicolas99/morphe-patches' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     concurrency:
@@ -22,7 +22,22 @@ jobs:
           persist-credentials: false
       - name: Check release notes for the current bundle
         run: python3 -B .github/scripts/test_project_docs.py
+      - name: Leave an unpublished version to the release workflow
+        id: release
+        run: |
+          pending=$(python3 -B tools/signing/publish.py pending)
+          echo "pending=$pending" >> "$GITHUB_OUTPUT"
+      - name: Verify the pinned public download before updating dev
+        if: steps.release.outputs.pending == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/published.mpp"
+          curl --fail --silent --show-error --proto '=https' --max-time 120 --retry 2 \
+            --max-filesize 67108864 --output "$bundle" "$(jq -er .download_url patches-bundle.json)"
+          /usr/bin/python3 -B tools/signing/bundle.py verify --manifest patches-bundle.json "$bundle"
       - name: Publish the same commit to dev
+        if: steps.release.outputs.pending == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/sync_morphe_dev.sh

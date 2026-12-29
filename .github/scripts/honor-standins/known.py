@@ -79,7 +79,6 @@ METHODS = {
     # The app's own package for the current (only) user: its own context.
     'Lcom/hihonor/android/content/ContextEx;->createPackageContextAsUser(Landroid/content/Context;Ljava/lang/String;ILandroid/os/UserHandle;)Landroid/content/Context;': 'return p0;',
     'Lcom/hihonor/android/os/storage/StorageManagerEx;->getVolumeList(Landroid/os/storage/StorageManager;)[Landroid/os/storage/StorageVolume;': 'return p0.getStorageVolumes().toArray(new android.os.storage.StorageVolume[0]);',
-    'Lcom/hihonor/android/os/storage/StorageVolumeEx;->getPath(Landroid/os/storage/StorageVolume;)Ljava/lang/String;': 'return p0.getDirectory() == null ? "" : p0.getDirectory().getPath();',
     'Lcom/hihonor/android/preference/PreferenceFragmentEx;->getListView(Landroid/preference/PreferenceFragment;)Landroid/widget/ListView;': 'return p0.getView() == null ? null : (android.widget.ListView) p0.getView().findViewById(android.R.id.list);',
     # The phone's own locale data (libcore's LocaleData, which MagicOS exposes; apps ask for the default locale).
     'Lcom/hihonor/android/icu/libcore/LocaleDataEx;->getTimeFormat_Hm()Ljava/lang/String;': 'return android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "Hm");',
@@ -108,7 +107,7 @@ METHODS = {
     'Lcom/hihonor/android/os/storage/StorageManagerEx;->getVolumeList(Landroid/os/storage/StorageManager;)[Landroid/os/storage/StorageVolume;':
         'return p0.getStorageVolumes().toArray(new android.os.storage.StorageVolume[0]);',
     'Lcom/hihonor/android/os/storage/StorageVolumeEx;->getPath(Landroid/os/storage/StorageVolume;)Ljava/lang/String;':
-        'java.io.File dir = p0.getDirectory(); return dir == null ? "" : dir.getPath();',
+        '// Before Android 11 only the primary volume\'s path is known without hidden calls.\n        java.io.File dir = android.os.Build.VERSION.SDK_INT >= 30 ? p0.getDirectory()\n                : p0.isPrimary() ? android.os.Environment.getExternalStorageDirectory() : null;\n        return dir == null ? "" : dir.getPath();',
     'Lcom/hihonor/android/os/FileUtilsEx;->getSIRWXU()I': 'return 0700;',
     'Lcom/hihonor/android/os/FileUtilsEx;->getSIRWXG()I': 'return 070;',
     'Lcom/hihonor/android/os/FileUtilsEx;->getSIXOTH()I': 'return 01;',

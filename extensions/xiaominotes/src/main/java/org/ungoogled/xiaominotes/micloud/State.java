@@ -9,7 +9,11 @@ import android.database.sqlite.SQLiteOpenHelper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Our own record of what came from Xiaomi Cloud (a separate database, not Notes'): cloud note id -> local note id with
@@ -28,6 +32,21 @@ final class State extends SQLiteOpenHelper {
         /** The cloud entry as last seen, without its body: sync sends back the fields it does not change. */
         String entry;
     }
+
+    /** A new or changed note sent to the cloud without a clear answer yet: it may or may not be there. Hashes only. */
+    static final class Unconfirmed {
+        long localId;
+        /** Tells the note from another one that later gets the same local id. */
+        String identity;
+        /** The local title + body when it was sent, as in {@link Note#hash}. */
+        String hash;
+        /** Title + body as the cloud would give them back. */
+        String sent;
+    }
+
+    // Records kept in meta, so an older build can still open this database.
+    private static final String UNCONFIRMED = "upload:", REPLACED = "replaced:", UNREAD = "unread:", FILE = "file:";
+    private static final String[] RECORDS = {UNCONFIRMED, REPLACED, UNREAD, FILE};
 
     private static State instance;
 
@@ -98,11 +117,35 @@ final class State extends SQLiteOpenHelper {
         v.put("hash", n.hash);
         v.put("cloud_folder", n.cloudFolder);
         v.put("entry", n.entry);
-        getWritableDatabase().insertWithOnConflict("notes", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.insertWithOnConflict("notes", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+            confirmed(n.localId);
+            set(REPLACED + n.localId, null);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /** Changes single fields of a recorded note; the upload markers stay. */
+    void change(String cloudId, String field, String value) {
+        ContentValues v = new ContentValues();
+        v.put(field, value);
+        getWritableDatabase().update("notes", v, "cloud_id = ?", new String[] {cloudId});
     }
 
     void removeNote(String cloudId) {
         getWritableDatabase().delete("notes", "cloud_id = ?", new String[] {cloudId});
+    }
+
+    Set<Long> trackedIds() {
+        Set<Long> ids = new HashSet<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT local_id FROM notes", null)) {
+            while (c.moveToNext()) ids.add(c.getLong(0));
+        }
+        return ids;
     }
 
     int noteCount() {
@@ -116,8 +159,103 @@ final class State extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("notes", null, null);
         db.delete("folders", null, null);
+        for (String prefix : RECORDS) db.delete("meta", "k LIKE '" + prefix + "%'", null);
         set("syncTag", null);
         set("format", null);
+    }
+
+    // ---- uploads without a clear answer
+
+    void unconfirmed(Unconfirmed u) {
+        set(UNCONFIRMED + u.localId, u.identity + " " + u.hash + " " + u.sent);
+    }
+
+    void confirmed(long localId) {
+        set(UNCONFIRMED + localId, null);
+    }
+
+    List<Unconfirmed> unconfirmed() {
+        List<Unconfirmed> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT k, v FROM meta WHERE k LIKE '" + UNCONFIRMED + "%'", null)) {
+            while (c.moveToNext()) {
+                String[] v = c.getString(1).split(" ");
+                if (v.length != 3) continue;
+                Unconfirmed u = new Unconfirmed();
+                u.localId = Long.parseLong(c.getString(0).substring(UNCONFIRMED.length()));
+                u.identity = v[0];
+                u.hash = v[1];
+                u.sent = v[2];
+                out.add(u);
+            }
+        }
+        return out;
+    }
+
+    boolean isUnconfirmed(long localId) {
+        return get(UNCONFIRMED + localId) != null;
+    }
+
+    // ---- local text the cloud's version took the place of (hash only), until the note is next recorded
+
+    void replaced(long localId, String hash) {
+        set(REPLACED + localId, hash);
+    }
+
+    String replaced(long localId) {
+        return get(REPLACED + localId);
+    }
+
+    // ---- cloud notes that could not be read or written here yet: cloud id -> the tag they were listed with
+
+    void unread(String cloudId, String tag) {
+        set(UNREAD + cloudId, tag);
+    }
+
+    void read(String cloudId) {
+        set(UNREAD + cloudId, null);
+    }
+
+    Map<String, String> unread() {
+        Map<String, String> out = new LinkedHashMap<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT k, v FROM meta WHERE k LIKE '" + UNREAD + "%'", null)) {
+            while (c.moveToNext()) out.put(c.getString(0).substring(UNREAD.length()), c.getString(1));
+        }
+        return out;
+    }
+
+    // ---- attachments that could not be downloaded: when that was last tried
+
+    long fileTried(String fileId) {
+        String at = get(FILE + fileId);
+        return at == null ? 0 : Long.parseLong(at);
+    }
+
+    void fileTried(String fileId, long at) {
+        set(FILE + fileId, at == 0 ? null : String.valueOf(at));
+    }
+
+    // ---- the account moved to another note format
+
+    /**
+     * The cloud lists every note anew, possibly under new ids: what was recorded under the old ones is only used to
+     * find those notes again (see CloudImporter.moved), never to change something in the cloud.
+     */
+    void changeFormat(String format) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (Note n : notes()) {
+                ContentValues v = new ContentValues();
+                v.put("entry", CloudImporter.with(n.entry, CloudImporter.OLD_FORMAT, true));
+                db.update("notes", v, "cloud_id = ?", new String[] {n.cloudId});
+            }
+            db.delete("meta", "k LIKE '" + UNREAD + "%'", null);
+            set("syncTag", null);
+            set("format", format);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     // ---- folders

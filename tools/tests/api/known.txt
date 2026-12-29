@@ -1,0 +1,55 @@
+# Calls ApiCheck cannot see to be safe, each with its reason. A line that is no longer found fails the check.
+
+# Only called from alarmForeground behind SDK_INT >= 34.
+org/ungoogled/colorosclock/Alerts.systemExempted android/content/pm/ServiceInfo.getForegroundServiceType()I 29
+
+# Stands in for the app's own call of the same method. The app must have checked the version before it.
+org/ungoogled/colorosclock/ColorOS.bindService android/content/Context.bindService(Landroid/content/Intent;ILjava/util/concurrent/Executor;Landroid/content/ServiceConnection;)Z 29
+org/ungoogled/colorosclock/ColorOS.call android/content/ContentResolver.call(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/os/Bundle;)Landroid/os/Bundle; 29
+org/ungoogled/colorosclock/ColorOS.delete android/content/ContentResolver.delete(Landroid/net/Uri;Landroid/os/Bundle;)I 30
+org/ungoogled/colorosclock/ColorOS.insert android/content/ContentResolver.insert(Landroid/net/Uri;Landroid/content/ContentValues;Landroid/os/Bundle;)Landroid/net/Uri; 30
+org/ungoogled/colorosclock/ColorOS.update android/content/ContentResolver.update(Landroid/net/Uri;Landroid/content/ContentValues;Landroid/os/Bundle;)I 30
+org/ungoogled/coloroscompass/ColorOS.delete android/content/ContentResolver.delete(Landroid/net/Uri;Landroid/os/Bundle;)I 30
+org/ungoogled/coloroscompass/ColorOS.insert android/content/ContentResolver.insert(Landroid/net/Uri;Landroid/content/ContentValues;Landroid/os/Bundle;)Landroid/net/Uri; 30
+org/ungoogled/coloroscompass/ColorOS.update android/content/ContentResolver.update(Landroid/net/Uri;Landroid/content/ContentValues;Landroid/os/Bundle;)I 30
+org/ungoogled/colorosmyfiles/ColorOS.delete android/content/ContentResolver.delete(Landroid/net/Uri;Landroid/os/Bundle;)I 30
+org/ungoogled/colorosmyfiles/ColorOS.insert android/content/ContentResolver.insert(Landroid/net/Uri;Landroid/content/ContentValues;Landroid/os/Bundle;)Landroid/net/Uri; 30
+org/ungoogled/colorosmyfiles/ColorOS.update android/content/ContentResolver.update(Landroid/net/Uri;Landroid/content/ContentValues;Landroid/os/Bundle;)I 30
+org/ungoogled/colorosrecorder/ColorOS.delete android/content/ContentResolver.delete(Landroid/net/Uri;Landroid/os/Bundle;)I 30
+org/ungoogled/colorosrecorder/ColorOS.insert android/content/ContentResolver.insert(Landroid/net/Uri;Landroid/content/ContentValues;Landroid/os/Bundle;)Landroid/net/Uri; 30
+org/ungoogled/colorosrecorder/ColorOS.update android/content/ContentResolver.update(Landroid/net/Uri;Landroid/content/ContentValues;Landroid/os/Bundle;)I 30
+org/ungoogled/xiaomicalendar/Calendars.call android/content/ContentResolver.call(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/os/Bundle;)Landroid/os/Bundle; 29
+
+# Below Android 12 the LinkageError is caught and the brightness is computed.
+org/ungoogled/coloroslauncher/Wallpapers.fromColors android/app/WallpaperColors.getColorHints()I 31
+
+# Its only caller returns first below SDK_INT 35.
+org/ungoogled/honorhome/Magic.fitContent android/view/WindowInsets$Type.displayCutout()I 30
+org/ungoogled/honorhome/Magic.fitContent android/view/WindowInsets$Type.ime()I 30
+org/ungoogled/honorhome/Magic.fitContent android/view/WindowInsets$Type.systemBars()I 30
+org/ungoogled/honorhome/Magic.fitContent android/view/WindowInsets.getInsets(I)Landroid/graphics/Insets; 30
+org/ungoogled/honorscreenrecorder/Magic.fitContent android/view/WindowInsets$Type.displayCutout()I 30
+org/ungoogled/honorscreenrecorder/Magic.fitContent android/view/WindowInsets$Type.ime()I 30
+org/ungoogled/honorscreenrecorder/Magic.fitContent android/view/WindowInsets$Type.systemBars()I 30
+org/ungoogled/honorscreenrecorder/Magic.fitContent android/view/WindowInsets.getInsets(I)Landroid/graphics/Insets; 30
+org/ungoogled/honorweather/Magic.fitContent android/view/WindowInsets$Type.displayCutout()I 30
+org/ungoogled/honorweather/Magic.fitContent android/view/WindowInsets$Type.ime()I 30
+org/ungoogled/honorweather/Magic.fitContent android/view/WindowInsets$Type.systemBars()I 30
+org/ungoogled/honorweather/Magic.fitContent android/view/WindowInsets.getInsets(I)Landroid/graphics/Insets; 30
+
+# The listener is only set behind SDK_INT >= 30.
+org/ungoogled/samsungnotes/account/SignInActivity.lambda$onCreate$0 android/view/WindowInsets$Type.displayCutout()I 30
+org/ungoogled/samsungnotes/account/SignInActivity.lambda$onCreate$0 android/view/WindowInsets$Type.ime()I 30
+org/ungoogled/samsungnotes/account/SignInActivity.lambda$onCreate$0 android/view/WindowInsets$Type.systemBars()I 30
+org/ungoogled/samsungnotes/account/SignInActivity.lambda$onCreate$0 android/view/WindowInsets.CONSUMED 30
+org/ungoogled/samsungnotes/account/SignInActivity.lambda$onCreate$0 android/view/WindowInsets.getInsets(I)Landroid/graphics/Insets; 30
+
+# Guarded by the field HAS_HDR (SDK_INT >= 34).
+org/ungoogled/samsungphotoeditor/Android14.getGainmap android/graphics/Bitmap.getGainmap()Landroid/graphics/Gainmap; 34
+org/ungoogled/samsungphotoeditor/Android14.getHdrSdrRatio android/view/Display.getHdrSdrRatio()F 34
+org/ungoogled/samsungphotoeditor/Android14.hasGainmap android/graphics/Bitmap.hasGainmap()Z 34
+org/ungoogled/samsungphotoeditor/Android14.isHdrSdrRatioAvailable android/view/Display.isHdrSdrRatioAvailable()Z 34
+org/ungoogled/samsungphotoeditor/Android14.registerHdrSdrRatioChangedListener android/view/Display.registerHdrSdrRatioChangedListener(Ljava/util/concurrent/Executor;Ljava/util/function/Consumer;)V 34
+org/ungoogled/samsungphotoeditor/Android14.setExtendedRangeBrightness android/view/SurfaceControl$Transaction.setExtendedRangeBrightness(Landroid/view/SurfaceControl;FF)Landroid/view/SurfaceControl$Transaction; 34
+org/ungoogled/samsungphotoeditor/Android14.setGainmap android/graphics/Bitmap.setGainmap(Landroid/graphics/Gainmap;)V 34
+org/ungoogled/samsungphotoeditor/Android14.unregisterHdrSdrRatioChangedListener android/view/Display.unregisterHdrSdrRatioChangedListener(Ljava/util/function/Consumer;)V 34

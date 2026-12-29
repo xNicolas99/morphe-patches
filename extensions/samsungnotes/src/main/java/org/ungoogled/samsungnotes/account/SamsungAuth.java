@@ -147,7 +147,7 @@ final class SamsungAuth {
                 + store.accessAge() / 60_000L + " min ago)");
             Result r = refresh(store, clientId);
             if (r == Result.REFUSED && quietSignIn(context, store, clientId)) r = Result.OK;
-            if (r == Result.NETWORK && !named && !AccountStore.empty(token)) {
+            if (r == Result.NETWORK && !named && !AccountStore.empty(store.accessToken())) {
                 // Not renewed for now; the old token may still be accepted, and Notes asks again when it is not.
                 log("keeping the old token until Samsung can be reached");
                 return Result.OK;
@@ -219,7 +219,10 @@ final class SamsungAuth {
                     // A refresh token belongs to the account it was issued for; the stored ID stays.
                     warn("token server named a different user ID form; keeping the stored one");
                 }
-                store.renewed(t);
+                if (!store.renewed(t, refreshToken)) {
+                    log("signed out or in again meanwhile; the renewed token is not kept");
+                    return store.signedIn() ? Result.OK : Result.NETWORK;
+                }
                 log("access token renewed at " + host + ": " + describe(t));
                 return Result.OK;
             }
@@ -267,7 +270,10 @@ final class SamsungAuth {
             store.quietFailed(System.currentTimeMillis());
             return false;
         }
-        store.signedInAgain(t);
+        if (!store.signedInAgain(t)) {
+            log("signed out meanwhile; the quiet sign-in is not kept");
+            return false;
+        }
         log("signed in again quietly: " + describe(t));
         return true;
     }

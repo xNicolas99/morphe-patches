@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Run from a checkout with the Gradle wrapper unpacked and a portable build.
 set -euo pipefail
+# File names in the language pack tests need UTF-8, also in a shell without a locale.
+export LC_ALL=C.UTF-8
 cd "$(dirname "$0")/.."
 python3 -B .github/scripts/test_project_docs.py
+python3 -B tools/signing/test_publish.py
 python3 -B .github/scripts/generate_patches_readme.py xNicolas99/morphe-patches main --check
 deps=$(realpath "${1:?Pass the directory from tools/fetch_build_inputs.py --linux-tests}")
 out=${2:-build/portable}
-version=$(python3 -B -c 'import json; print(json.load(open("patches-bundle.json"))["version"])')
+version=$(sed -nE 's/^version *= *//p' gradle.properties)
 bundle="$out/patches-$version.mpp"
 if [[ ! -f "$bundle" ]]; then
     echo "Missing configured patch bundle: $bundle" >&2
@@ -49,9 +52,12 @@ bash tools/tests/galaxytransfer/run.sh
 java -cp "${lib[0]}/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-reflect -no-stdlib -jvm-target 17 \
     -classpath "$MORPHE_JAR" -d "$tmp" patches/src/main/kotlin/org/ungoogled/patches/shared/Png.kt tools/tests/png/PngChecks.kt
 java -cp "$tmp:$MORPHE_JAR" org.ungoogled.patches.shared.PngChecksKt
-java -m jdk.compiler/com.sun.tools.javac.Main -cp "$MORPHE_JAR" -d "$tmp" tools/tests/PatchGraph.java
+java -m jdk.compiler/com.sun.tools.javac.Main -cp "$MORPHE_JAR" -d "$tmp" tools/tests/PatchGraph.java tools/tests/api/ApiCheck.java
+java -cp "$tmp:$MORPHE_JAR" ApiCheck "$deps/android-36/api-versions.xml" "$bundle" extensions tools/tests/api/known.txt
 java -cp "$tmp:$MORPHE_JAR" PatchGraph "$bundle"
 python3 -B tools/tests/catalog.py "$out"
+python3 -B tools/tests/coloros_copies.py
+python3 -B tools/tests/renamed_packages.py
 python3 -B tools/tests/kosmic/render.py
 python3 -B tools/tests/completion/candidates.py
 python3 -B tools/tests/completion/fixture.py "$deps" "$bundle"

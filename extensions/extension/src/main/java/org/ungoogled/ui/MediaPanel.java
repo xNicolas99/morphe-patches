@@ -173,7 +173,7 @@ public final class MediaPanel {
             int next = sheet == null ? Integer.MAX_VALUE : nextBelow(sheet, card, cardTop + card.getHeight()) - cardTop;
             int bar = 0;
             android.view.WindowInsets insets = d.getRootWindowInsets();
-            if (insets != null) bar = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+            if (insets != null) bar = navigationBar(insets);
             if (peek + bar > next - 1) peek = Math.max(row.getBottom(), next - 1 - bar);
             if (android.util.Log.isLoggable("UA", android.util.Log.DEBUG)) {
                 android.util.Log.d("UA", "media panel: card " + measured + " -> " + Math.min(peek, measured) + " (Browse " + row.getBottom()
@@ -184,6 +184,12 @@ public final class MediaPanel {
             android.util.Log.w("UA", "media panel peek", t);
         }
         return measured;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int navigationBar(android.view.WindowInsets insets) {
+        return android.os.Build.VERSION.SDK_INT >= 30 ? insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+                : insets.getSystemWindowInsetBottom();
     }
 
     /** The screen top of the highest shown view in {@code v} that starts at or below {@code below}, outside {@code card}. */

@@ -100,7 +100,7 @@ public final class Customization {
         LABELS.put("speedLimitSign", new String[]{"Speed limit sign",
                 "One sign style in every country"});
         LABELS.put("shareAlerts", new String[]{"Share alerts with Maps",
-                "Shows Waze alerts in Ungoogled Maps"});
+                "Shows Waze alerts in Ungoogled Maps, and in no other app"});
         LABELS.put("stayAwake", new String[]{"Stay awake in the background",
                 "Keeps Waze running for Maps"});
         LABELS.put("biggerPins", new String[]{"Bigger alert pins",
@@ -266,7 +266,12 @@ public final class Customization {
         applyPins();
         try {
             a.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-                @Override public void onActivityResumed(Activity x) { resumed = new WeakReference<>(x); }
+                @Override public void onActivityResumed(Activity x) {
+                    resumed = new WeakReference<>(x);
+                    // The location permission may have been given since the start; nothing to do once they listen.
+                    if (patched("flockCameras") && on("flockCameras")) Flock.switched(true);
+                    if (patched("speedCameras") && on("speedCameras")) SpeedCameras.switched(true);
+                }
                 @Override public void onActivityPaused(Activity x) {}
                 @Override public void onActivityCreated(Activity x, Bundle b) {}
                 @Override public void onActivityStarted(Activity x) {}
@@ -400,6 +405,7 @@ public final class Customization {
         if (p != null) p.edit().putBoolean(feature, on).commit();
         if (feature.equals("mapSkin") || feature.equals("blackNightMap") || feature.equals("mapTheme")) applySkin();
         if (feature.equals("biggerPins")) applyPins();
+        if (feature.equals("shareAlerts")) Bridge.switched(on);
         if (feature.equals("zoneBar")) ZoneBar.switched(on);
         if (feature.equals("flockCameras")) Flock.switched(on);
         if (feature.equals("speedCameras")) SpeedCameras.switched(on);
@@ -1018,6 +1024,7 @@ public final class Customization {
             s.setOnCheckedChangeListener((CompoundButton b, boolean isOn) -> set(key, isOn));
             body.addView(row(a, label != null ? label[0] : key, label != null ? label[1] : null, s, text, sub));
             for (Value v : valuesOf(key)) body.addView(valueRow(a, v, night, text, sub));
+            if (key.equals("shareAlerts")) for (String pkg : MapsApps.listed(a)) body.addView(mapsRow(a, pkg, night, text, sub));
         }
         TextView note = new TextView(a);
         note.setText("Tap a value to change it. Some changes show after Shut off and reopening Waze.");
@@ -1082,6 +1089,40 @@ public final class Customization {
         };
         refresh.run();
         r.setOnClickListener(x -> edit(a, v, label, night, refresh));
+        return r;
+    }
+
+    /** An app that asked for the alerts but is signed with another key than Waze: a tap allows it, or takes that back. */
+    private static View mapsRow(Activity a, String pkg, boolean night, int text, int sub) {
+        LinearLayout r = (LinearLayout) row(a, MapsApps.label(a, pkg), "", null, text, sub);
+        r.setPadding(dp(a, 44), dp(a, 4), dp(a, 20), dp(a, 4));
+        TextView now = (TextView) ((LinearLayout) r.getChildAt(0)).getChildAt(1);
+        Runnable refresh = () -> now.setText(MapsApps.trusted(a, pkg)
+                ? "Allowed to get Waze alerts. Tap to stop" : "Asks for Waze alerts and is signed with another key. Tap to allow");
+        refresh.run();
+        r.setOnClickListener(x -> {
+            boolean allowed = MapsApps.trusted(a, pkg);
+            AlertDialog dialog = new AlertDialog.Builder(a, night ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                    : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                    .setTitle(MapsApps.label(a, pkg))
+                    .setMessage(allowed ? "Stop sharing Waze alerts with this app?"
+                            : "Share Waze alerts with this app? They show roughly where you are. Allow it only if this is your Maps.")
+                    .setPositiveButton(allowed ? "Stop" : "Allow", (d, w) -> {
+                        if (allowed) {
+                            Bridge.forget(pkg);
+                        } else {
+                            MapsApps.allow(a, pkg);
+                            Bridge.allowed(pkg);
+                        }
+                        refresh.run();
+                    })
+                    .setNegativeButton("Cancel", null).create();
+            dialog.show();
+            int accent = night ? 0xFF8AB4F8 : 0xFF1A73E8;
+            for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
+                dialog.getButton(which).setTextColor(accent);
+            }
+        });
         return r;
     }
 

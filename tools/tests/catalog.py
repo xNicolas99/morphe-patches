@@ -12,11 +12,12 @@ generated = Path(sys.argv[1])
 catalog = json.loads((generated / "patches-list.json").read_text())
 assert catalog == json.loads((ROOT / "patches-list.json").read_text()), "Regenerate patches-list.json"
 version = catalog["version"]
-assert version == source["version"] == re.search(r"^version\s*=\s*(\S+)", (ROOT / "gradle.properties").read_text(), re.M)[1]
+assert version == re.search(r"^version\s*=\s*(\S+)", (ROOT / "gradle.properties").read_text(), re.M)[1]
 name = f"patches-{version}.mpp"
-# Keep the Manager URL on main and pin the signed download to one Git revision.
+# Keep the Manager URL on main and pin the signed download to one Git revision. The published
+# version stays behind until tools/signing/publish.py has checked the new package.
 assert re.fullmatch(r"https://raw\.githubusercontent\.com/xNicolas99/morphe-patches/[0-9a-f]{40}/" +
-                    re.escape(name), source["download_url"])
+                    re.escape(f"patches-{source['version']}.mpp"), source["download_url"])
 assert source["page_url"] == "https://github.com/xNicolas99/morphe-patches/tree/main"
 assert source["public_key"]
 apps = defaultdict(dict)
@@ -96,6 +97,7 @@ with ZipFile(generated / name) as archive:
                    b"clip_uri", b"android.permission.READ_MEDIA_IMAGES",
                    b"bee_item_layout", b"bee_image_view_frame", b"bee_item_icon"):
         assert marker in dex, f"Native image clipboard missing from the built keyboard: {marker!r}"
+    assert b"Lorg/ungoogled/samsungkeyboard/ClipPrivatePaste;" in dex, "Missing temporary paste action"
     assert b"appliedEnd" not in dex, "Obsolete clipboard side slot in the built keyboard"
     for label in (b"Screenshots zulassen", b"Allow screenshots",
                   b"Bildverlauf und Einstellungen", b"Image history and settings"):

@@ -246,8 +246,19 @@ final class CompletionWords {
                 if (!right.isEmpty()) best.consider(left + c + right.substring(1));
             }
         }
-        if (best.word == null || (auto && (best.ambiguous || best.score >= 3000))) return null;
+        if (best.word == null || (auto && best.ambiguous)) return null;
         String fix = best.word;
+        if (auto) {
+            // Both languages can veto an ambiguous correction. Only a frequent spelling in
+            // the active language may replace the user's text without a tap.
+            int rank = best.first.rank(fix);
+            if (rank < 0 || rank >= 3000) return null;
+            fix = best.first.words[rank];
+            // The dictionaries omit names and regular German verb forms.
+            if (startsUpper && Character.isLowerCase(fix.charAt(0))) return null;
+            if (de && word.endsWith("st") && fix.equalsIgnoreCase(word.substring(0, word.length() - 2) + "t"))
+                return null;
+        }
         return startsUpper ? Character.toUpperCase(fix.charAt(0)) + fix.substring(1) : fix;
     }
 

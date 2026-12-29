@@ -98,6 +98,7 @@ stubs = {
         class LinearLayout extends android.view.ViewGroup {
             public static class LayoutParams extends android.view.ViewGroup.LayoutParams {
                 public LayoutParams(int w,int h) {}
+                public LayoutParams(int w,int h,float weight) {}
             }
             private final Object context;
             public LinearLayout(Object context) {this.context=context;}
@@ -232,7 +233,7 @@ with TemporaryDirectory() as work:
     print("Candidate fallback, visibility, content preservation and teardown passed")
 
 
-def session_test(work, sdk, auto, images_only=False):
+def session_test(work, sdk, auto, images_only=False, mic=False, words=True):
     """Run the actual IME callbacks against a controllable editor with real local dictionaries."""
     app = dict(stubs)
     del app[pkg + ".LocalSuggestions"]
@@ -240,15 +241,13 @@ def session_test(work, sdk, auto, images_only=False):
         "public Runnable posted;", """
             public Runnable posted;
             public final android.view.inputmethod.EditorInfo info = new android.view.inputmethod.EditorInfo();
-            public final android.view.inputmethod.InputConnection editor = new android.view.inputmethod.InputConnection();
+            public android.view.inputmethod.InputConnection editor = new android.view.inputmethod.InputConnection();
             public android.view.inputmethod.EditorInfo getCurrentInputEditorInfo() { return info; }
             public boolean disconnected;
             public android.view.inputmethod.InputConnection getCurrentInputConnection() { return disconnected ? null : editor; }
             public android.content.res.AssetManager getAssets() { return new android.content.res.AssetManager(); }
             public java.io.File getNoBackupFilesDir() { throw new AssertionError(); }
         """)
-    app["android.widget.LinearLayout"] = app["android.widget.LinearLayout"].replace(
-        "public LayoutParams(int w,int h) {}", "public LayoutParams(int w,int h) {} public LayoutParams(int w,int h,float f) {}")
     app.update({
         "android.os.Build": "class Build { public static class VERSION { public static final int SDK_INT=34; } }",
         "android.view.inputmethod.EditorInfo": """class EditorInfo {
@@ -360,6 +359,75 @@ def session_test(work, sdk, auto, images_only=False):
                 System.out.println("Image-only session keeps Samsung insets and never creates a candidate row");
             }
         }"""
+    if mic:
+        app[pkg + ".KeyboardMic"] = """class KeyboardMic {
+            static int stops, created;
+            static void open(Object s, Object v) { throw new AssertionError(); }
+            static void stop(Object s) { stops++; }
+            static android.view.View create(Object s) { created++; return new android.widget.ImageButton(); }
+            static boolean shows(SamsungCandidates row) {
+                int buttons = 0;
+                for (int i = 0; i < row.getChildCount(); i++) {
+                    if (row.getChildAt(i) instanceof android.widget.ImageButton) buttons++;
+                    assert !(row.getChildAt(i) instanceof android.widget.Button) : "a word for marked text";
+                }
+                return buttons == 1;
+            }
+            static void settle() throws Exception {
+                android.os.Handler.drain();
+                var worker = LocalSuggestions.class.getDeclaredField("WORKER");
+                worker.setAccessible(true);
+                ((java.util.concurrent.ExecutorService) worker.get(null)).submit(() -> {}).get(20, java.util.concurrent.TimeUnit.SECONDS);
+                android.os.Handler.drain();
+            }
+            public static void main(String[] args) throws Exception {
+                try { check(args); } catch (Throwable failure) { failure.printStackTrace(); System.exit(1); }
+                System.exit(0);
+            }
+            static void check(String[] args) throws Exception {
+                boolean words = Boolean.parseBoolean(args[1]);
+                var service = new android.inputmethodservice.InputMethodService();
+                var frame = new android.widget.FrameLayout();
+                frame.height = 1000;
+                service.decor.content = frame;
+                LocalSuggestions.start(service);
+                settle();
+                assert frame.getChildCount() == 1;
+                SamsungCandidates row = (SamsungCandidates) frame.getChildAt(0);
+                int removals = frame.removals;
+                service.editor.text = "Tasta";
+                for (int end : new int[]{5, 3, 4}) {
+                    int before = stops, buttons = created;
+                    LocalSuggestions.changed(service, 5, 5, 0, end);
+                    assert shows(row) && row.getParent() == frame;
+                    assert stops == before + 1 : "a changed selection must end a recording";
+                    assert words || created == buttons : "keep the same button while the handles move";
+                    settle();
+                    assert shows(row) && frame.removals == removals;
+                    var out = new android.inputmethodservice.InputMethodService.Insets();
+                    LocalSuggestions.insets(out);
+                    assert out.contentTopInsets == 452 && out.visibleTopInsets == 452;
+                }
+                LocalSuggestions.changed(service, 0, 4, 5, 5);
+                settle();
+                assert row.getParent() == frame;
+                // No button in a password field, after a private paste or once the session has ended.
+                service.info.inputType = 0x81;
+                LocalSuggestions.changed(service, 5, 5, 0, 5);
+                assert words ? frame.getChildCount() == 0 : !LocalSuggestions.current(row) && frame.getChildCount() == 0;
+                service.info.inputType = 1;
+                LocalSuggestions.start(service);
+                settle();
+                LocalSuggestions.beforePrivatePaste(service);
+                LocalSuggestions.changed(service, 5, 5, 0, 5);
+                settle();
+                assert frame.getChildCount() == 0;
+                LocalSuggestions.clear(service);
+                LocalSuggestions.changed(service, 5, 5, 0, 5);
+                assert frame.getChildCount() == 0;
+                System.out.println("Microphone stays available for marked text" + (words ? " beside the words" : " on its own"));
+            }
+        }"""
     files = [extension / (name + ".java") for name in ("SamsungCandidates", "CompletionWords", "PersonalWords", "WordWindow")]
     for name, body in app.items():
         package, _, cls = name.rpartition(".")
@@ -370,13 +438,18 @@ def session_test(work, sdk, auto, images_only=False):
     code = (extension / local.name).read_text()
     if images_only:
         local.write_text(code.replace("useImages() { return false;", "useImages() { return true;"))
+    elif mic:
+        code = code.replace("useMic() { return false;", "useMic() { return true;")
+        if words:
+            code = code.replace("useWords() { return false;", "useWords() { return true;")
+        local.write_text(code)
     else:
         local.write_text(code.replace("useWords() { return false;", "useWords() { return true;")
                          .replace("useAuto() { return false;", "useAuto() { return " + str(auto).lower() + ";"))
         files.append(Path(__file__).with_name("SessionChecks.java"))
     subprocess.run(["javac", "-classpath", sdk, "-d", work, local, *files], check=True)
-    test = "ClipboardImages" if images_only else "SessionChecks"
-    subprocess.run(["java", "-ea", "-cp", os.pathsep.join([work, sdk]), pkg + "." + test, str(auto)], check=True)
+    test = "ClipboardImages" if images_only else "KeyboardMic" if mic else "SessionChecks"
+    subprocess.run(["java", "-ea", "-cp", os.pathsep.join([work, sdk]), pkg + "." + test, str(auto), str(words)], check=True)
 
 
 if "ANDROID_JAR" in os.environ:
@@ -385,3 +458,6 @@ if "ANDROID_JAR" in os.environ:
             session_test(work, os.environ["ANDROID_JAR"], auto)
     with TemporaryDirectory() as work:
         session_test(work, os.environ["ANDROID_JAR"], False, images_only=True)
+    for words in (False, True):
+        with TemporaryDirectory() as work:
+            session_test(work, os.environ["ANDROID_JAR"], False, mic=True, words=words)

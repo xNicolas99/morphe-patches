@@ -20,6 +20,7 @@ import org.ungoogled.patches.coloros.exportDynamicReceivers
 import org.ungoogled.patches.coloros.treatRefusedComponentsAsMissing
 import org.ungoogled.patches.colorosclock.ColorOsClockConstants.COMPATIBILITY_COLOROS_CLOCK
 import org.ungoogled.patches.coloros.privateFrameworkClassesPatch
+import org.ungoogled.patches.shared.addInstructionsAtLabel
 
 internal const val COLOROS_CLOCK_EXTENSION = "extensions/colorosclock.mpe"
 
@@ -375,7 +376,7 @@ val enableNonColorOsPatch = bytecodePatch(
             if (returns.isEmpty()) throw PatchException("sound picker intent: no return")
             returns.reversed().forEach { (index, insn) ->
                 val register = (insn as OneRegisterInstruction).registerA
-                addInstructions(
+                addInstructionsAtLabel(
                     index,
                     "invoke-static {v$register}, $RINGTONES->picker(Landroid/content/Intent;)Landroid/content/Intent;\n" +
                         "move-result-object v$register",

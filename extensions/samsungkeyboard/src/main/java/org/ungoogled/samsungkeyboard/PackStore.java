@@ -30,6 +30,8 @@ public final class PackStore {
     private static final String LEASE = ".owner";
     // Never open a second channel to a local lease: closing it can release POSIX locks.
     private static final Set<File> ACTIVE = new HashSet<>();
+    // Serializes changes of a library here. Its own lease does the same between processes.
+    private static final Object LIBRARY = new Object();
     private final File dir;
     private final Set<String> catalog;
 
@@ -195,12 +197,17 @@ public final class PackStore {
         } finally { tmp.delete(); }
     }
 
-    public synchronized void remove(String id) throws IOException {
-        Snapshot s = current();
-        require(s != null && s.sizes().containsKey(id));
-        s.parts.keySet().removeIf(path -> key(path).equals(id));
-        save(s);
-        collect(s);
+    public void remove(String id) throws IOException {
+        synchronized (LIBRARY) {
+            require(dir.isDirectory());
+            try (FileChannel channel = lease(dir); FileLock ignored = channel.lock()) {
+                Snapshot s = current();
+                require(s != null && s.sizes().containsKey(id));
+                s.parts.keySet().removeIf(path -> key(path).equals(id));
+                save(s);
+                collect(s);
+            }
+        }
     }
 
     private void collect(Snapshot keep) {
@@ -211,9 +218,124 @@ public final class PackStore {
             if (f.getName().matches("[a-f0-9]{64}") && !live.contains(f.getName())) f.delete();
     }
 
+    // A process killed between moving the parts and writing the index leaves parts no
+    // selection names. Without a readable index nothing can tell which parts those are.
+    void collectUnused() {
+        synchronized (LIBRARY) {
+            if (!dir.isDirectory()) return;
+            try (FileChannel channel = lease(dir); FileLock lock = channel.tryLock()) {
+                Snapshot s = lock == null ? null : current();
+                if (s != null) collect(s);
+            } catch (IOException | RuntimeException ignored) {
+                // Cleanup is optional.
+            }
+        }
+    }
+
+    // A failed download may leave an empty directory. Never replace or write into it.
+    static boolean occupied(File file) {
+        if (Files.isSymbolicLink(file.toPath())) return true;
+        if (!file.exists()) return false;
+        String[] entries = file.list();
+        return entries == null || entries.length != 0;
+    }
+
     private static FileChannel lease(File folder) throws IOException {
         return FileChannel.open(new File(folder, LEASE).toPath(), StandardOpenOption.CREATE,
                 StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    // Both the manager's input ZIP and the preload tree can outlive a killed process.
+    // Publish a private inventory only after acquiring the lock. Never infer ownership
+    // from a filename or timestamp in the shared cache or no-backup directory.
+    static final class Scratch implements AutoCloseable {
+        private final File folder;
+        private final FileChannel owner;
+        final File data;
+
+        Scratch(File parent, List<String> models) throws IOException {
+            synchronized (ACTIVE) {
+                folder = Files.createTempDirectory(parent.toPath(), "hb-work-").toFile().getCanonicalFile();
+                data = new File(folder, models == null ? "input.zip" : "models");
+                owner = lease(folder);
+                try {
+                    require(owner.tryLock() != null);
+                    List<String> entries = new ArrayList<>();
+                    entries.add("#hb-work-v1");
+                    if (models == null) entries.add("input.zip");
+                    else for (String line : models) entries.add("models/" + line.substring(65));
+                    Files.write(new File(folder, ".entries").toPath(), entries, StandardCharsets.UTF_8,
+                            StandardOpenOption.CREATE_NEW);
+                    require(models == null ? data.createNewFile() : data.mkdir());
+                    ACTIVE.add(folder);
+                } catch (IOException | RuntimeException e) {
+                    owner.close();
+                    new File(folder, ".entries").delete();
+                    new File(folder, LEASE).delete();
+                    folder.delete();
+                    throw e;
+                }
+            }
+        }
+
+        private static void discard(File folder) throws IOException {
+            Path root = folder.toPath(), inventory = root.resolve(".entries");
+            if (!Files.isRegularFile(inventory, LinkOption.NOFOLLOW_LINKS) || Files.size(inventory) > MAX_INDEX) return;
+            List<String> entries = Files.readAllLines(inventory, StandardCharsets.UTF_8);
+            if (entries.size() < 2 || entries.size() > 2049 || !"#hb-work-v1".equals(entries.get(0))) return;
+            Set<String> files = new HashSet<>(), dirs = new HashSet<>();
+            for (String name : entries.subList(1, entries.size())) {
+                if (name.length() > 320 || (!name.equals("input.zip") && !name.startsWith("models/"))) return;
+                files.add(name);
+                for (int i = name.indexOf('/'); i >= 0; i = name.indexOf('/', i + 1)) dirs.add(name.substring(0, i));
+            }
+            // Validate the entire tree first. Only delete paths actually encountered,
+            // never resolve a string read from the inventory against the filesystem.
+            ArrayList<Path> owned = new ArrayList<>();
+            try (java.util.stream.Stream<Path> walk = Files.walk(root, 4)) {
+                Iterator<Path> it = walk.iterator();
+                while (it.hasNext()) {
+                    Path path = it.next();
+                    String name = root.relativize(path).toString();
+                    if (name.isEmpty() || name.equals(LEASE) || name.equals(".entries")) continue;
+                    if (!(files.contains(name) && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+                            && !(dirs.contains(name) && Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS))) return;
+                    owned.add(path);
+                }
+            }
+            for (int i = owned.size() - 1; i >= 0; i--) Files.delete(owned.get(i));
+            Files.delete(inventory);
+            Files.delete(root.resolve(LEASE));
+            Files.delete(root);
+        }
+
+        static void clean(File parent) {
+            synchronized (ACTIVE) {
+                File[] folders = parent.listFiles(f -> f.getName().matches("hb-work--?[0-9]+"));
+                if (folders == null) return;
+                for (File folder : folders) {
+                    try {
+                        if (!Files.isDirectory(folder.toPath(), LinkOption.NOFOLLOW_LINKS)
+                                || ACTIVE.contains(folder.getCanonicalFile())
+                                || !Files.isRegularFile(folder.toPath().resolve(".entries"), LinkOption.NOFOLLOW_LINKS)
+                                || !Files.isRegularFile(folder.toPath().resolve(LEASE), LinkOption.NOFOLLOW_LINKS)) continue;
+                        try (FileChannel channel = FileChannel.open(folder.toPath().resolve(LEASE),
+                                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS); FileLock lock = channel.tryLock()) {
+                            if (lock != null) discard(folder);
+                        }
+                    } catch (IOException | UncheckedIOException | OverlappingFileLockException | SecurityException ignored) {}
+                }
+            }
+        }
+
+        @Override public void close() {
+            synchronized (ACTIVE) {
+                if (!ACTIVE.remove(folder)) return;
+                try { discard(folder); }
+                catch (IOException | UncheckedIOException | SecurityException ignored) {}
+                finally { try { owner.close(); } catch (IOException ignored) {} }
+            }
+        }
     }
 
     void cleanAbandonedImports() {
@@ -288,19 +410,36 @@ public final class PackStore {
             return existing == null ? new Snapshot() : existing;
         }
         private void commit(boolean restore) throws IOException {
-            synchronized (PackStore.this) {
+            synchronized (LIBRARY) {
                 require(!incoming.isEmpty() && work.isDirectory());
-                Snapshot combined = base(restore);
-                final Set<String> updates = incoming.sizes().keySet();
-                combined.parts.keySet().removeIf(path -> updates.contains(key(path)));
-                combined.parts.putAll(incoming.parts);
-                combined.limits();
+                try (FileChannel channel = lease(dir); FileLock ignored = channel.lock()) {
+                    Snapshot combined = base(restore);
+                    final Set<String> updates = incoming.sizes().keySet();
+                    combined.parts.keySet().removeIf(path -> updates.contains(key(path)));
+                    combined.parts.putAll(incoming.parts);
+                    combined.limits();
+                    move(combined);
+                    collect(combined);
+                }
+            }
+        }
+        // On failure only take back parts that were not there before. A damaged library
+        // keeps everything it had.
+        private void move(Snapshot combined) throws IOException {
+            List<File> added = new ArrayList<>();
+            boolean saved = false;
+            try {
                 for (Part p : incoming.parts.values()) {
-                    Files.move(p.file.toPath(), new File(dir, p.hash).toPath(),
+                    File target = new File(dir, p.hash);
+                    boolean known = Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS);
+                    Files.move(p.file.toPath(), target.toPath(),
                             StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    if (!known) added.add(target);
                 }
                 save(combined);
-                collect(combined);
+                saved = true;
+            } finally {
+                if (!saved) for (File f : added) f.delete();
             }
         }
         @Override public void close() {
@@ -380,7 +519,8 @@ public final class PackStore {
                 groups.put(group, new ArrayList<>());
             }
             groups.get(group).add(leaf(path));
-            if (path.endsWith(".json") || path.endsWith("/.config") || path.endsWith("/config.xml"))
+            // Same limits as in the patch and the exporters. LanguagePackPolicy.declared bounds what it reads of a .config.
+            if (path.endsWith(".json") || path.endsWith("/config.xml"))
                 require(entry.getSize() <= 65536);
         }
         Map<String, LanguagePackPolicy.BinaryCheck> probes = new HashMap<>();

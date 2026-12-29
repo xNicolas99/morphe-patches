@@ -157,11 +157,14 @@ public final class Members {
         }
     }
 
+    /** What the member itself threw, checked ones too: the app catches those (NameNotFoundException) itself. */
     private static RuntimeException rethrow(InvocationTargetException e) {
-        Throwable cause = e.getCause();
-        if (cause instanceof RuntimeException) return (RuntimeException) cause;
-        if (cause instanceof Error) throw (Error) cause;
-        return new RuntimeException(cause);
+        return Members.<RuntimeException>sneaky(e.getCause());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> RuntimeException sneaky(Throwable t) throws T {
+        throw (T) t;
     }
 
     public static Object call(Object receiver, String key, Object[] args) {

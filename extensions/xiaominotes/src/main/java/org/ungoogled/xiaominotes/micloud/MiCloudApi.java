@@ -195,6 +195,16 @@ final class MiCloudApi {
 
     // ---- requests
 
+    /** A failed request or a missing flag is not evidence that the account uses the legacy format. */
+    boolean usesV2() throws IOException {
+        JSONObject data = get("/note/v2/hasData", null);
+        try {
+            return data.getBoolean("hasData");
+        } catch (JSONException e) {
+            throw new IOException("Xiaomi Cloud did not confirm the notes format.", e);
+        }
+    }
+
     /** GET [path] with [params] (+ ts), the site's `data` object. */
     JSONObject get(String path, Map<String, String> params) throws IOException {
         Map<String, String> query = new LinkedHashMap<>();
@@ -220,7 +230,9 @@ final class MiCloudApi {
     private JSONObject call(String method, String path, String url, byte[] body) throws IOException {
         String step = step(method, path);
         IOException last = null;
-        for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        // A failed response does not imply a failed write. Only reads are safe to replay.
+        int limit = "GET".equals(method) ? MAX_RETRIES : 1;
+        for (int attempt = 1; attempt <= limit; attempt++) {
             HttpURLConnection c = open(url, true);
             try {
                 c.setInstanceFollowRedirects(false);
@@ -228,6 +240,8 @@ final class MiCloudApi {
                 c.setRequestProperty("Accept", "application/json, text/plain, */*");
                 if (body != null) {
                     c.setDoOutput(true);
+                    // Do not buffer and implicitly resend the form if the connection drops.
+                    c.setFixedLengthStreamingMode(body.length);
                     c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
                     try (OutputStream out = c.getOutputStream()) {
                         out.write(body);
@@ -258,6 +272,7 @@ final class MiCloudApi {
                 if (status == 429 || status >= 500) {
                     trace(step + " @" + host + " -> HTTP " + status + " (try " + attempt + ")");
                     last = new HttpError(host, step, status, "HTTP " + status);
+                    if (attempt == limit) break;
                     pause(retryDelay(c, attempt));
                     continue;
                 }
@@ -272,7 +287,7 @@ final class MiCloudApi {
             } catch (IOException e) {
                 trace(step + " @" + host + " -> " + e.getClass().getSimpleName() + " (try " + attempt + ")");
                 last = new Unreachable(host, step, e);
-                if (attempt == MAX_RETRIES) break;
+                if (attempt == limit) break;
                 pause(500L * attempt);
             } finally {
                 c.disconnect();

@@ -37,6 +37,19 @@ public final class OfflinePicker {
     static final boolean TRACE = false;
     static void log(String s) { if (TRACE) android.util.Log.i("UA", s); }
 
+    /** The names that split a selection into several maps are not this Maps version's, as far as was seen last. */
+    static boolean splitUnknown;
+    private static boolean splitUnknownLogged;
+
+    private static void splitFailed(Throwable t) {
+        if (!(t instanceof NoSuchFieldException) && !(t instanceof NoSuchMethodException)) return;
+        splitUnknown = true;
+        if (splitUnknownLogged) return;
+        splitUnknownLogged = true;
+        android.util.Log.w("UA", "offline picker: not this Maps version's picker (" + t.getClass().getSimpleName() + " " + t.getMessage()
+                + "), so a selection stays one map");
+    }
+
     // ---- Offline picker: a resizable selection box ------------------------
     //
     // Maps builds that box from the camera and offers no way to change it.
@@ -214,13 +227,14 @@ public final class OfflinePicker {
         @Override public void run() {
             int n = cols * rows;
             if (n <= 1 || presenter == null) { original.run(); return; }
+            int made = 0;
+            Object state = null;
             try {
                 Field fh = model.getClass().getDeclaredField(windowField());
                 fh.setAccessible(true);
-                Object state = fh.get(model);
+                state = fh.get(model);
                 Method j = presenter.getClass().getMethod("j", String.class);
                 j.setAccessible(true);
-                int made = 0;
                 for (int i = 0; i < n; i++) {
                     pickerSet(state, pickerCell(box, cols, rows, i));
                     j.invoke(presenter, "");
@@ -228,17 +242,22 @@ public final class OfflinePicker {
                 }
                 pickerSet(state, new RectF(box));
                 log("picker: queued " + made + " downloads");
-                try {
-                    Field fa = model.getClass().getDeclaredField(activityField());
-                    fa.setAccessible(true);
-                    android.content.Context ctx = (android.content.Context) fa.get(model);
-                    android.widget.Toast.makeText(ctx, "Downloading " + made + " maps",
-                            android.widget.Toast.LENGTH_LONG).show();
-                } catch (Throwable ignored) {}
+                toast("Downloading " + made + " maps");
             } catch (Throwable t) {
-                log("picker: split failed, falling back: " + t);
-                original.run();
+                log("picker: split failed after " + made + ": " + t);
+                pickerSet(state, new RectF(box));       // not the piece it stopped at
+                if (made == 0) { original.run(); return; }
+                // Some are on their way: the whole selection on top of them would download those parts twice.
+                toast("Downloading " + made + " of " + n + " maps. The rest could not be started");
             }
+        }
+
+        private void toast(String text) {
+            try {
+                Field fa = model.getClass().getDeclaredField(activityField());
+                fa.setAccessible(true);
+                android.widget.Toast.makeText((Context) fa.get(model), text, android.widget.Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -295,8 +314,11 @@ public final class OfflinePicker {
             Object conv = converter(presenter(model));
             Field b = conv.getClass().getDeclaredField("b");
             b.setAccessible(true);
-            return b.getLong(conv);
+            long max = b.getLong(conv);
+            splitUnknown = false;
+            return max;
         } catch (Throwable t) {
+            splitFailed(t);
             return -1L;
         }
     }

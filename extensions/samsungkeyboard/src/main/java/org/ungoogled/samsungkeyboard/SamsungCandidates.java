@@ -85,7 +85,8 @@ final class SamsungCandidates extends LinearLayout implements ViewTreeObserver.O
         label.setGravity(Gravity.CENTER);
         label.setTextSize(14);
         label.setText("DE · EN");
-        addView(label, new LayoutParams(LayoutParams.MATCH_PARENT, rowHeight));
+        // The full width alone, the rest of it next to a tool.
+        addView(label, new LayoutParams(0, rowHeight, 1));
         showRow();
     }
 

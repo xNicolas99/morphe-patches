@@ -134,9 +134,10 @@ public final class Members {
         try {
             return ((Method) m).invoke(receiver, args);
         } catch (InvocationTargetException e) {
+            if (!(e.getCause() instanceof SecurityException)) throw rethrow(e);
             // A call only the system may make (a system service's permission check): "not there" as well.
-            if (e.getCause() instanceof SecurityException) return absent(receiver, key);
-            throw rethrow(e);
+            Object answer = Fallbacks.call(receiver, key, args);
+            return answer != Fallbacks.NONE ? answer : absent(receiver, key);
         } catch (IllegalAccessException e) {
             return absent(receiver, key);
         }

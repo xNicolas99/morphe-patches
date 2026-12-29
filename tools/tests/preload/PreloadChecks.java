@@ -6,9 +6,145 @@ import java.nio.file.Path;
 import java.util.Arrays;
 
 public class PreloadChecks {
+    private static void interruptedStage(Path work, Path assets) throws Exception {
+        Path parent = Files.createDirectory(work.resolve("interrupt"));
+        Path foreign = Files.createDirectory(parent.resolve("hb-work-123"));
+        Path external = Files.writeString(work.resolve("outside.txt"), "preserve");
+        Files.createSymbolicLink(foreign.resolve("input.zip"), external);
+        Files.createFile(foreign.resolve(".owner"));
+        Files.writeString(foreign.resolve(".entries"), "#hb-work-v1\ninput.zip\n");
+        Path legacy = Files.writeString(parent.resolve("hb-456.zip"), "unknown");
+        var executable = Path.of(System.getProperty("java.home"), "bin", "java");
+        Process child = new ProcessBuilder(executable.toString(), "-ea", "-cp", System.getProperty("java.class.path"),
+                PreloadChecks.class.getName(), work.toString(), "interrupt").redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        try {
+            if (child.getInputStream().read() != 1) throw new AssertionError("Missing staging process");
+            try (var own = new PackStore.Scratch(parent.toFile(), null)) {
+                var unfinished = parent.toFile().listFiles(f -> f.getName().startsWith("hb-work-")
+                        && !f.equals(foreign.toFile()) && !f.equals(own.data.getParentFile()));
+                assert unfinished.length == 2;
+                PackStore.Scratch.clean(parent.toFile());
+                for (var dir : unfinished) assert dir.exists();
+                child.getOutputStream().close();
+                if (!child.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) || child.exitValue() != 0)
+                    throw new AssertionError("Staging process did not exit");
+                for (var dir : unfinished) assert dir.exists();
+                var installed = GermanPreload.stage(parent.toFile(), name -> Files.newInputStream(assets.resolve(name)));
+                assert installed.isDirectory() && own.data.isFile();
+                for (var dir : unfinished) assert !dir.exists();
+                assert Files.isSymbolicLink(foreign.resolve("input.zip")) && Files.exists(external) && Files.exists(legacy);
+                assert Files.exists(foreign.resolve(".entries"));
+            }
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+        }
+    }
+
+    /** One run of the app: hands out one tree, then waits. Prints the trees present once it holds its own. */
+    private static void run(Path parent, Path assets, boolean accepted) throws Exception {
+        GermanPreload.Assets source = name -> Files.newInputStream(assets.resolve(name));
+        String wanted = null;
+        if (!assets.getFileName().toString().equals("none"))
+            wanted = GermanPreload.stage(Files.createDirectories(parent.resolveSibling("probe")).toFile(), source).getName();
+        GermanPreload.claim(parent.toFile(), wanted);
+        if (wanted != null) register(GermanPreload.supply(GermanPreload.stage(parent.toFile(), source)), accepted);
+        System.out.write(1);
+        System.out.flush();
+        System.in.read();
+    }
+
+    /** Samsung's scanner reports each folder. ManagerUITest goes through the patched calls. */
+    private static void register(String root, boolean accepted) {
+        for (String folder : new java.io.File(root).list()) {
+            if (accepted) GermanPreload.accept(root, folder);
+        }
+    }
+
+    private static Process start(Path work, Path parent, String... assets) throws Exception {
+        var command = new java.util.ArrayList<>(java.util.List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-ea", "-cp",
+                System.getProperty("java.class.path"), PreloadChecks.class.getName(), work.toString(), "run",
+                parent.toString()));
+        command.addAll(Arrays.asList(assets));
+        Process child = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        if (child.getInputStream().read() != 1) throw new AssertionError("Run did not start");
+        return child;
+    }
+
+    private static void stop(Process child) throws Exception {
+        child.getOutputStream().close();
+        if (!child.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) || child.exitValue() != 0)
+            throw new AssertionError("Run did not exit");
+    }
+
+    private static int trees(Path parent) {
+        return parent.toFile().list((d, name) -> name.matches("hb-(preload|retired)-.{64}.*")).length;
+    }
+
+    /** Replaced trees go, but never one a process still has, the last run was given or a language still needs. */
+    private static void retiredTrees(Path work) throws Exception {
+        Path parent = Files.createDirectory(work.resolve("retired"));
+        var old = GermanPreload.stage(parent.toFile(), name -> Files.newInputStream(work.resolve("assets").resolve(name)));
+        var foreign = Files.createDirectory(parent.resolve("hb-preload-" + "a".repeat(64)));
+        Files.writeString(foreign.resolve("notes.txt"), "keep");
+        // After an update it is unknown who has the tree. It also stays while Samsung refuses the new one.
+        stop(start(work, parent, "tf-assets", "refused"));
+        stop(start(work, parent, "tf-assets", "refused"));
+        assert trees(parent) == 3;
+        stop(start(work, parent, "tf-assets"));
+        assert old.exists() && trees(parent) == 3;
+        // Samsung took de from the later tree.
+        Process tf = start(work, parent, "tf-assets");
+        assert !old.exists() && trees(parent) == 2;
+        // Nothing goes while an older run is still alive.
+        Process multi = start(work, parent, "multi-assets");
+        Process trio = start(work, parent, "trio-assets");
+        assert trees(parent) == 4;
+        stop(tf);
+        stop(start(work, parent, "trio-assets"));
+        assert trees(parent) == 4;
+        stop(multi);
+        stop(trio);
+        // The last run's trees stay for one more run, whatever is selected now.
+        stop(start(work, parent, "trio-assets"));
+        assert trees(parent) == 4;
+        // de moved on again. es was only ever in the other tree, which stays.
+        stop(start(work, parent, "trio-assets"));
+        assert trees(parent) == 3;
+        Path list = parent.resolve("hb-preload.lock");
+        Files.writeString(list, "x", java.nio.file.StandardOpenOption.APPEND);
+        stop(start(work, parent, "trio-assets"));
+        assert trees(parent) == 3 : "Deleted without a readable list";
+        for (int i = 0; i < 2; i++) stop(start(work, parent, "none"));
+        assert trees(parent) == 3 : "A removed language lost its model";
+        assert Files.readString(foreign.resolve("notes.txt")).equals("keep");
+        System.out.println("Replaced trees deleted, leased, last used, still needed and unknown ones kept");
+    }
+
     public static void main(String[] args) throws Exception {
         Path work = Path.of(args[0]);
         Path assets = work.resolve("assets");
+        if (args.length > 1 && args[1].equals("run")) {
+            run(Path.of(args[2]), work.resolve(args[3]), args.length == 4);
+            return;
+        }
+        if (args.length > 1) {
+            var parent = work.resolve("interrupt").toFile();
+            var zip = new PackStore.Scratch(parent, null);
+            Files.writeString(zip.data.toPath(), "archive");
+            GermanPreload.stage(parent, name -> {
+                if (name.equals("1.bin")) {
+                    System.out.write(1);
+                    System.out.flush();
+                    System.in.read();
+                    java.lang.ref.Reference.reachabilityFence(zip);
+                    System.exit(0); // Simulate process death before either close() runs.
+                }
+                return Files.newInputStream(assets.resolve(name));
+            });
+            throw new AssertionError("Did not reach second part");
+        }
+        interruptedStage(work, assets);
+        retiredTrees(work);
         var parent = Files.createDirectory(work.resolve("private")).toFile();
         GermanPreload.Assets source = name -> Files.newInputStream(assets.resolve(name));
         for (String bad : new String[]{"1.bin", "index"}) {

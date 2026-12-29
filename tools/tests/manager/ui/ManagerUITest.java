@@ -109,6 +109,273 @@ public class ManagerUITest {
         }
     }
 
+    /** Opens an APK with embedded packs, as the patched keyboard does on the first start. */
+    public static class Embedded extends Manager {
+        static boolean broken, unreadable;
+        @Override protected File findKeyboard() throws IOException {
+            if (unreadable) throw new IOException();
+            File apk = new File(getCacheDir(), "embedded.zip");
+            byte[][] files = {"<Version>1</Version>".getBytes("UTF-8"), new byte[5000]};
+            String[] names = {"de/config.xml", "de/model.lm"};
+            StringBuilder index = new StringBuilder("#packs-v1\n");
+            try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(apk))) {
+                zip.putNextEntry(new ZipEntry("AndroidManifest.xml"));
+                zip.write(1);
+                for (int i = 0; i < files.length; i++) {
+                    zip.putNextEntry(new ZipEntry("assets/honeyboard_de/" + i + ".bin"));
+                    zip.write(files[i]);
+                    byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(files[i]);
+                    if (broken) hash[0]++;
+                    index.append(java.util.HexFormat.of().formatHex(hash)).append(' ').append(names[i]).append('\n');
+                }
+                zip.putNextEntry(new ZipEntry("assets/honeyboard_de/index"));
+                zip.write(index.toString().getBytes("UTF-8"));
+            } catch (java.security.NoSuchAlgorithmException e) { throw new AssertionError(e); }
+            return apk;
+        }
+        boolean has(String label) {
+            try { return item(label) != null; } catch (AssertionError missing) { return false; }
+        }
+    }
+
+    @Test public void failedTakeoverOffersRetryAndImport() throws Exception {
+        PackStore store = new PackStore(RuntimeEnvironment.getApplication().getCacheDir(), Set.of("de","fr"));
+        Embedded.broken = false;
+        Embedded.unreadable = true;
+        var controller = Robolectric.buildActivity(Embedded.class).setup();
+        Embedded a = controller.get();
+        a.settle();
+        a.item("Prüfung fehlgeschlagen");
+        assertFalse(a.has("Pakete importieren"));
+        Embedded.unreadable = false;
+        Embedded.broken = true;
+        a.item("Erneut prüfen").performClick();
+        a.settle();
+        a.item("Die Pakete aus dieser APK wurden noch nicht übernommen");
+        a.item("Pakete importieren");
+        assertNull(store.current());
+        Embedded.broken = false;
+        a.item("Erneut prüfen").performClick();
+        a.settle();
+        a.item("Deutsch");
+        assertFalse(a.has("Die Pakete aus dieser APK") || a.has("Erneut prüfen"));
+        assertEquals(Set.of("de"), store.current().sizes().keySet());
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void importAfterFailedTakeover() throws Exception {
+        PackStore store = new PackStore(RuntimeEnvironment.getApplication().getCacheDir(), Set.of("de","fr"));
+        Embedded.unreadable = false;
+        Embedded.broken = true;
+        var controller = Robolectric.buildActivity(Embedded.class).setup();
+        Embedded a = controller.get();
+        a.settle();
+        Shadows.shadowOf(a.getContentResolver()).registerInputStream(SOURCE, new ByteArrayInputStream(model("fr")));
+        a.item("Pakete importieren").performClick();
+        a.onActivityResult(a.request, Backup.RESULT_OK, new Intent().setData(SOURCE));
+        a.settle();
+        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertEquals("Importieren", dialog.getButton(DialogInterface.BUTTON_POSITIVE).getText().toString());
+        assertNull(store.current());
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        a.settle();
+        a.item("Französisch");
+        assertFalse(a.has("Die Pakete aus dieser APK"));
+        assertEquals(Set.of("fr"), store.current().sizes().keySet());
+        controller.pause().stop().destroy();
+    }
+
+    @Test public void openingRemovesInterruptedImportAndNamesDownloads() throws Exception {
+        var app = RuntimeEnvironment.getApplication();
+        PackStore store = new PackStore(app.getCacheDir(), Set.of("de","fr"));
+        for (String id : new String[]{"de", "fr"}) {
+            File zip = new File(app.getCacheDir(), id + ".zip");
+            Files.write(zip.toPath(), model(id));
+            try (PackStore.Change tx = store.prepare(zip)) { tx.apply(); }
+        }
+        File orphan = new File(app.getCacheDir(), "hb-library-v1/" + "0".repeat(64));
+        Files.write(orphan.toPath(), new byte[9]);
+        File samsung = app.getDir("SwiftKey", android.content.Context.MODE_PRIVATE);
+        assertTrue(new File(samsung, "de").mkdir());
+        assertTrue(new File(samsung, "fr_tf").mkdir());
+        Files.write(new File(samsung, "fr_tf/model").toPath(), new byte[1]);
+        var controller = Robolectric.buildActivity(Embedded.class).setup();
+        Embedded a = controller.get();
+        a.settle();
+        assertFalse(orphan.exists());
+        assertEquals(Set.of("de","fr"), store.current().sizes().keySet());
+        a.item("Samsung-Download vorhanden: Französisch.");
+        controller.pause().stop().destroy();
+    }
+
+    /** A storage provider that reports a size and records deletions. */
+    public static class Documents extends android.content.ContentProvider {
+        static Long size;
+        static int deleted;
+        @Override public boolean onCreate() { return true; }
+        @Override public android.database.Cursor query(Uri u, String[] p, String s, String[] a, String o) {
+            var rows = new android.database.MatrixCursor(new String[]{android.provider.OpenableColumns.SIZE});
+            rows.addRow(new Object[]{size});
+            return rows;
+        }
+        @Override public android.os.Bundle call(String method, String arg, android.os.Bundle extras) {
+            if ("android:deleteDocument".equals(method)) deleted++;
+            return null;
+        }
+        @Override public String getType(Uri u) { return null; }
+        @Override public Uri insert(Uri u, android.content.ContentValues v) { return null; }
+        @Override public int delete(Uri u, String s, String[] a) { return 0; }
+        @Override public int update(Uri u, android.content.ContentValues v, String s, String[] a) { return 0; }
+    }
+
+    @Test public void refusedBackupLeavesNoEmptyFileButKeepsOldOnes() throws Exception {
+        Robolectric.setupContentProvider(Documents.class, "tests");
+        var controller = Robolectric.buildActivity(Backup.class).setup();
+        controller.get().selectOther();
+        int request = controller.get().request;
+        Backup fresh = controller.recreate().get();
+        fresh.settle();
+        Documents.deleted = 0;
+        for (Long size : new Long[]{5000L, null}) {
+            Documents.size = size;
+            fresh.complete(request);
+            fresh.item("Auswahl geändert");
+            assertEquals(0, Documents.deleted);
+        }
+        Documents.size = 0L;
+        fresh.complete(request);
+        fresh.item("Auswahl geändert");
+        assertEquals(1, Documents.deleted);
+        controller.pause().stop().destroy();
+    }
+
+    /** The keyboard's context: the manager's marker asset, and the app's private folders. */
+    private static android.content.Context keyboard() throws Exception {
+        var app = RuntimeEnvironment.getApplication();
+        File apk = new File(app.getCacheDir(), "marker.apk");
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(apk))) {
+            zip.putNextEntry(new ZipEntry("assets/" + PackStore.CATALOG));
+            zip.write("de\nfr".getBytes("UTF-8"));
+        }
+        var assets = android.content.res.AssetManager.class.getDeclaredConstructor().newInstance();
+        assertNotEquals(0, (int) ReflectionHelpers.callInstanceMethod(assets, "addAssetPath",
+                ReflectionHelpers.ClassParameter.from(String.class, apk.getPath())));
+        return new android.content.ContextWrapper(app) {
+            @Override public android.content.res.AssetManager getAssets() { return assets; }
+        };
+    }
+
+    /** What a new process starts with. Releases the lease as the end of the process would. */
+    private static void restartProcess() throws Exception {
+        for (var field : GermanPreload.class.getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isFinal(field.getModifiers())) continue;
+            field.setAccessible(true);
+            if (field.get(null) instanceof java.nio.channels.FileChannel channel) channel.close();
+            field.set(null, null);
+        }
+    }
+
+    /** As Samsung's scanner: the folder is looked up, then the result reported. */
+    private static void register(String root) {
+        for (String folder : new File(root).list()) {
+            GermanPreload.locale(root, folder, folder);
+            GermanPreload.registration(root, true);
+        }
+    }
+
+    private static File[] trees() {
+        return RuntimeEnvironment.getApplication().getNoBackupFilesDir().listFiles(f -> f.getName().startsWith("hb-preload-"));
+    }
+
+    @Test public void selectionChangesDoNotPileUpModelTrees() throws Exception {
+        var context = keyboard();
+        PackStore store = new PackStore(context.getNoBackupFilesDir(), Set.of("de","fr"));
+        restartProcess();
+        assertEquals("stock", GermanPreload.root(context, "stock"));
+        assertEquals(0, context.getNoBackupFilesDir().list().length);
+        String[] roots = new String[4];
+        for (int i = 0; i < 4; i++) {
+            restartProcess();
+            if (i == 2) store.remove("de");
+            else if (i < 2) {
+                File zip = new File(context.getCacheDir(), "in.zip");
+                Files.write(zip.toPath(), model(i == 0 ? "de" : "fr"));
+                try (PackStore.Change tx = store.prepare(zip)) { tx.apply(); }
+            }
+            roots[i] = GermanPreload.root(context, "stock");
+            assertTrue(new File(roots[i], "config.xml").getParentFile().isDirectory());
+            assertEquals(roots[i], GermanPreload.root(context, "stock"));
+            register(roots[i]);
+            assertTrue(trees().length <= 2);
+        }
+        assertEquals(roots[2], roots[3]);
+        // Samsung took de from no later tree, so the one with it stays.
+        assertTrue(new File(roots[1], "de/model.lm").isFile());
+        File zip = new File(context.getCacheDir(), "in.zip");
+        Files.write(zip.toPath(), model("de"));
+        try (PackStore.Change tx = store.prepare(zip)) { tx.apply(); }
+        for (int i = 0; i < 2; i++) {
+            restartProcess();
+            assertEquals(roots[1], GermanPreload.root(context, "stock"));
+            register(roots[1]);
+        }
+        assertEquals(1, trees().length);
+        store.remove("de");
+        store.remove("fr");
+        for (int i = 0; i < 2; i++) {
+            restartProcess();
+            assertEquals("stock", GermanPreload.root(context, "stock"));
+        }
+        assertEquals(1, trees().length);
+        restartProcess();
+    }
+
+    @Test public void changedTreeIsCheckedAgainInTheSameProcess() throws Exception {
+        var context = keyboard();
+        PackStore store = new PackStore(context.getNoBackupFilesDir(), Set.of("de"));
+        File zip = new File(context.getCacheDir(), "in.zip");
+        Files.write(zip.toPath(), model("de"));
+        try (PackStore.Change tx = store.prepare(zip)) { tx.apply(); }
+        restartProcess();
+        File root = new File(GermanPreload.root(context, "stock"));
+        Files.write(new File(root, "de/model.lm").toPath(), new byte[1]);
+        File again = new File(GermanPreload.root(context, "stock"));
+        assertNotEquals(root, again);
+        assertEquals(5000, new File(again, "de/model.lm").length());
+        assertEquals(again, new File(GermanPreload.root(context, "stock")));
+        restartProcess();
+    }
+
+    @Test public void fontIsLookedUpAgainAfterUnlockAndErrors() throws Exception {
+        var context = keyboard();
+        var users = Shadows.shadowOf(context.getSystemService(android.os.UserManager.class));
+        ReflectionHelpers.setStaticField(GalaxyEmoji.class, "settled", false);
+        ReflectionHelpers.setStaticField(GalaxyEmoji.class, "next", 0L);
+        var view = new TextView(context);
+        users.setUserUnlocked(false);
+        GalaxyEmoji.apply(view);
+        assertEquals("stock", GermanPreload.root(context, "stock"));
+        assertFalse(ReflectionHelpers.getStaticField(GalaxyEmoji.class, "settled"));
+        users.setUserUnlocked(true);
+        PackStore store = new PackStore(context.getNoBackupFilesDir(), Set.of("de"));
+        File zip = new File(context.getCacheDir(), "in.zip");
+        Files.write(zip.toPath(), model("de"));
+        try (PackStore.Change tx = store.prepare(zip)) { tx.apply(); }
+        var marker = new File(context.getNoBackupFilesDir(), "hb-library-v1/current").toPath();
+        byte[] good = Files.readAllBytes(marker);
+        Files.write(marker, new byte[]{1});
+        ShadowLooper.idleMainLooper(6, TimeUnit.SECONDS);
+        GalaxyEmoji.apply(view);
+        assertFalse(ReflectionHelpers.getStaticField(GalaxyEmoji.class, "settled"));
+        Files.write(marker, good);
+        GalaxyEmoji.apply(view);
+        assertFalse("Retried for every emoji", ReflectionHelpers.getStaticField(GalaxyEmoji.class, "settled"));
+        ShadowLooper.idleMainLooper(6, TimeUnit.SECONDS);
+        GalaxyEmoji.apply(view);
+        assertTrue(ReflectionHelpers.getStaticField(GalaxyEmoji.class, "settled"));
+    }
+
     @Test public void auditDamagedLibrary() throws Exception {
         File root = RuntimeEnvironment.getApplication().getCacheDir();
         PackStore store = new PackStore(root, Set.of("de","fr"));

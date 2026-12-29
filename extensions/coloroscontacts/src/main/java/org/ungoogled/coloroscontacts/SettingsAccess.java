@@ -7,8 +7,9 @@ import android.util.Log;
 /**
  * Every Settings.Secure / System / Global read and write in OnePlus Contacts comes here. On ColorOS it is a system app
  * that may write settings; elsewhere the writes need permissions it does not hold, and a refused call threw
- * SecurityException, which crashed the app. A refused write now answers false and a refused read (Android's hidden
- * settings) answers "not set".
+ * SecurityException, which crashed the app; with "Modify system settings" allowed, a key Android does not know threw
+ * IllegalArgumentException. A refused write now answers false and a refused read (Android's hidden settings) answers
+ * "not set".
  */
 public final class SettingsAccess {
     private static final String TAG = "UA";
@@ -16,7 +17,7 @@ public final class SettingsAccess {
     private SettingsAccess() {
     }
 
-    private static boolean refused(String table, String name, SecurityException e) {
+    private static boolean refused(String table, String name, RuntimeException e) {
         Log.w(TAG, "Settings." + table + " " + name + " refused: " + e.getMessage());
         return false;
     }
@@ -66,7 +67,7 @@ public final class SettingsAccess {
     public static boolean securePutInt(ContentResolver r, String name, int value) {
         try {
             return Settings.Secure.putInt(r, name, value);
-        } catch (SecurityException e) {
+        } catch (SecurityException | IllegalArgumentException e) {
             return refused("Secure", name, e);
         }
     }
@@ -74,7 +75,7 @@ public final class SettingsAccess {
     public static boolean securePutString(ContentResolver r, String name, String value) {
         try {
             return Settings.Secure.putString(r, name, value);
-        } catch (SecurityException e) {
+        } catch (SecurityException | IllegalArgumentException e) {
             return refused("Secure", name, e);
         }
     }
@@ -124,7 +125,7 @@ public final class SettingsAccess {
     public static boolean systemPutInt(ContentResolver r, String name, int value) {
         try {
             return Settings.System.putInt(r, name, value);
-        } catch (SecurityException e) {
+        } catch (SecurityException | IllegalArgumentException e) {
             return refused("System", name, e);
         }
     }
@@ -132,7 +133,7 @@ public final class SettingsAccess {
     public static boolean systemPutString(ContentResolver r, String name, String value) {
         try {
             return Settings.System.putString(r, name, value);
-        } catch (SecurityException e) {
+        } catch (SecurityException | IllegalArgumentException e) {
             return refused("System", name, e);
         }
     }
@@ -182,7 +183,7 @@ public final class SettingsAccess {
     public static boolean globalPutInt(ContentResolver r, String name, int value) {
         try {
             return Settings.Global.putInt(r, name, value);
-        } catch (SecurityException e) {
+        } catch (SecurityException | IllegalArgumentException e) {
             return refused("Global", name, e);
         }
     }
@@ -190,7 +191,7 @@ public final class SettingsAccess {
     public static boolean globalPutString(ContentResolver r, String name, String value) {
         try {
             return Settings.Global.putString(r, name, value);
-        } catch (SecurityException e) {
+        } catch (SecurityException | IllegalArgumentException e) {
             return refused("Global", name, e);
         }
     }

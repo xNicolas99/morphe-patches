@@ -48,7 +48,7 @@ import java.util.concurrent.Executors;
  * square you are in and, by the Camera download area setting, the ring of squares around it (none, one
  * -- the default, about 75 km across -- two or three). Speed cameras and plate readers are separate
  * requests, kept apart on the phone. Each square is kept for a week, so the server learns little more
- * than which squares you pass through, and the Proxy setting covers these requests too. The location
+ * than which squares you pass through, and the Proxy setting covers these requests too (see Net). The location
  * comes from Android's GPS while Maps is open or navigating; until GPS has a fix (indoors, just
  * opened), a fix another app asked for -- Maps' own, too -- or the phone's network location (only when
  * Maps' Location source is Android's, so no other location service is asked) decides where to
@@ -108,6 +108,8 @@ public final class SpeedCameras {
             "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
             "https://overpass.private.coffee/api/interpreter",
     };
+    /** The servers as the settings name them. */
+    static final String SERVER_NAMES = "overpass-api.de, or when it is busy maps.mail.ru or overpass.private.coffee";
     /** Per server: until when it is passed over, after a failure (System.currentTimeMillis()). */
     private static final long[] SERVER_RESTING = new long[SERVERS.length];
     /** Per server: its last failure was a wait that ran out -- connected, then nothing. */
@@ -557,7 +559,7 @@ public final class SpeedCameras {
      * [latLng] (lat, lng, lat, lng, ...), loading or downloading the squares first -- in blocks of up to
      * 4 x 4 squares, so a long route is never one huge request. Null when Flock cameras are off.
      */
-    static List<Camera> flocksAlong(double[] latLng) throws Exception {
+    static Along flocksAlong(double[] latLng) throws Exception {
         if (!FLOCK) return null;
         java.util.Set<Long> keys = new java.util.HashSet<>();
         for (int i = 0; i + 1 < latLng.length; i += 2) {
@@ -574,17 +576,29 @@ public final class SpeedCameras {
             b.add(key);
         }
         for (List<Long> block : blocks.values()) {
-            FLOCKS.net.submit(() -> {
-                fill(FLOCKS, block);
-                return null;
-            }).get(300, java.util.concurrent.TimeUnit.SECONDS);
+            try {
+                FLOCKS.net.submit(() -> {
+                    fill(FLOCKS, block);
+                    return null;
+                }).get(300, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+                android.util.Log.w("UA", "flock cameras along a route: " + e.getClass().getSimpleName());
+                break;
+            }
         }
-        List<Camera> out = new ArrayList<>();
+        Along out = new Along();
         for (long key : keys) {
             List<Camera> t = FLOCKS.tiles.get(key);
-            if (t != null) out.addAll(t);
+            if (t != null) out.cameras.addAll(t);
+            else out.complete = false;
         }
         return out;
+    }
+
+    /** The cameras along a route, and whether every square on it is known: without one, "none" is not known. */
+    static final class Along {
+        final List<Camera> cameras = new ArrayList<>();
+        boolean complete = true;
     }
 
     /** Each switched-on layer: its squares around [lat],[lng]. */
@@ -632,15 +646,27 @@ public final class SpeedCameras {
         Context c = Shapes.appContext();
         if (c == null || !layer.on()) return;
         List<Long> remaining = new ArrayList<>();
+        boolean loaded = false;
         for (long key : keys) {
             File f = file(c, layer, key);
-            if (f.isFile() && System.currentTimeMillis() - f.lastModified() < WEEK && keep(layer, key, f)) layer.fresh.add(key);
-            else remaining.add(key);
+            if (f.isFile() && System.currentTimeMillis() - f.lastModified() < WEEK && keep(layer, key, f)) {
+                layer.fresh.add(key);
+                loaded = true;
+            } else {
+                remaining.add(key);
+            }
         }
         if (remaining.isEmpty() || System.currentTimeMillis() < layer.retryAt) {
-            // An old copy is still better than none, until the server answers.
-            for (long key : remaining) if (!layer.tiles.containsKey(key) && file(c, layer, key).isFile()) keep(layer, key, file(c, layer, key));
-            changed();
+            // An old copy is still better than none, until the server answers. This runs at every fix while
+            // waiting: the pins are drawn again only when there is something new.
+            if (keepOld(c, layer, remaining) | loaded) changed();
+            return;
+        }
+        String blocked = Net.blocked();
+        if (blocked != null) {      // no server's fault: none of them is passed over for it
+            android.util.Log.w("UA", layer.name + ": not downloaded, " + blocked);
+            waitLonger(layer);
+            if (keepOld(c, layer, remaining) | loaded) changed();
             return;
         }
         long y0 = Long.MAX_VALUE, y1 = Long.MIN_VALUE, x0 = Long.MAX_VALUE, x1 = Long.MIN_VALUE;
@@ -703,14 +729,28 @@ public final class SpeedCameras {
             }
         }
         layer.asking = null;
+        waitLonger(layer);
+        if (keepOld(c, layer, remaining) | loaded) changed();
+    }
+
+    /** Loads the copies over a week old of the squares [keys] that have none in memory; true if there was one. */
+    private static boolean keepOld(Context c, Layer layer, List<Long> keys) {
+        boolean loaded = false;
+        for (long key : keys) {
+            File f = file(c, layer, key);
+            if (!layer.tiles.containsKey(key) && f.isFile()) loaded |= keep(layer, key, f);
+        }
+        return loaded;
+    }
+
+    /** After a failed download of [layer]: when the next is tried. */
+    private static void waitLonger(Layer layer) {
         layer.failures = Math.min(layer.failures + 1, 7);
         // 30 s, 1, 2, 4, 8, 16, then 30 minutes; tried by itself then, not only at the next fix.
         long wait = Math.min(30 * 60 * 1000L, 30_000L << (layer.failures - 1));
         layer.retryAt = System.currentTimeMillis() + wait;
         MAIN.removeCallbacks(layer.retry);
         MAIN.postDelayed(layer.retry, wait + 1000L);
-        for (long key : remaining) if (!layer.tiles.containsKey(key) && file(c, layer, key).isFile()) keep(layer, key, file(c, layer, key));
-        changed();
     }
 
     /**
@@ -758,6 +798,8 @@ public final class SpeedCameras {
         String asking = layer.asking;
         if (asking != null) return count + " so far, downloading from " + asking;
         if (missing == 0) return count + " around you";
+        String blocked = Net.blocked();
+        if (blocked != null) return count + " so far. Nothing is downloaded: " + blocked;
         long wait = layer.retryAt - System.currentTimeMillis();
         if (wait > 0) {
             long s = (wait + 999) / 1000;
@@ -902,7 +944,7 @@ public final class SpeedCameras {
     }
 
     private static String post(String server, String query, int readTimeoutMs) throws Exception {
-        HttpURLConnection http = (HttpURLConnection) new URL(server).openConnection();
+        HttpURLConnection http = Net.open(server);
         try {
             http.setConnectTimeout(15000);
             http.setReadTimeout(readTimeoutMs);

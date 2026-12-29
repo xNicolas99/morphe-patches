@@ -47,6 +47,8 @@ public final class BetterTracking {
     private static final int MAX_REJECTIONS_IN_A_ROW = 3;
     private static final double MIN_POINT_SPACING_M = 3;
     private static final double MOVING_SPEED_MPS = 0.12;
+    /** Fixes farther apart than this are a gap in the GPS. */
+    private static final double MAX_GAP_S = 30;
     private static final int ALTITUDE_WINDOW = 10;
     private static final double ELEVATION_STEP_M = 2;
 
@@ -67,6 +69,8 @@ public final class BetterTracking {
     private static double distanceM, movingS, gainM, lossM;
     private static double minAltitude = Double.NaN, maxAltitude = Double.NaN;
     private static Object segmentStats;
+    /** A segment started in this process. One resumed after a restart keeps AllTrails' stats: its first half isn't known here. */
+    private static boolean started;
     /** An AltitudeConverter once created; typed Object so the class loads on Android versions before 14. */
     private static Object altitudeConverter;
 
@@ -124,6 +128,7 @@ public final class BetterTracking {
         distanceM = movingS = gainM = lossM = 0;
         minAltitude = maxAltitude = Double.NaN;
         segmentStats = null;
+        started = true;
     }
 
     /**
@@ -176,7 +181,8 @@ public final class BetterTracking {
         rejectionsInARow = 0;
 
         double moving = fix.hasSpeed() ? fix.getSpeed() : speed;
-        if (moving > MOVING_SPEED_MPS) movingS += dt;
+        // Over a gap only the time the way takes at this speed: the rest was a break without GPS, not a walk.
+        if (moving > MOVING_SPEED_MPS) movingS += dt <= MAX_GAP_S ? dt : Math.min(dt, distance / moving);
         lastImpliedSpeed = speed;
         if (distance >= 1) lastTravelBearing = bearing;
         lastFix = fix;
@@ -257,7 +263,7 @@ public final class BetterTracking {
      */
     public static synchronized void applyStats(Object segment, Object track) {
         if (!active || !(segment instanceof Stats)) return;
-        if (segmentStats == null) segmentStats = segment;
+        if (segmentStats == null && started) segmentStats = segment;
         if (segmentStats != segment) return; // a segment this run did not see start
 
         Stats s = (Stats) segment;

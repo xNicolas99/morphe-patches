@@ -20,9 +20,15 @@ import java.nio.file.Files;
 public final class Consent {
     private static final String FILE = "openmeteo_consent";
     private static volatile Boolean allowed;
-    private static boolean asking;
+    /** The screen the question is open on. A screen can go away without an answer, and the question with it. */
+    private static java.lang.ref.WeakReference<Activity> asking;
 
     private Consent() {
+    }
+
+    private static boolean asking() {
+        Activity on = asking == null ? null : asking.get();
+        return on != null && !on.isDestroyed() && !on.isFinishing();
     }
 
     private static File file() {
@@ -78,8 +84,8 @@ public final class Consent {
     public static void ask(Activity activity) {
         if (activity == null || activity.isFinishing() || decided() || !noticeDone(activity)) return;
         synchronized (Consent.class) {
-            if (asking) return;
-            asking = true;
+            if (asking()) return;
+            asking = new java.lang.ref.WeakReference<>(activity);
         }
         new AlertDialog.Builder(activity)
                 .setMessage(Weather.noticeText(activity))
@@ -99,7 +105,7 @@ public final class Consent {
     private static void decide(Activity activity, boolean allow) {
         record(allow);
         synchronized (Consent.class) {
-            asking = false;
+            asking = null;
         }
         if (allow && !activity.isFinishing()) activity.recreate();
     }

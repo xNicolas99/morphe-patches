@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
@@ -80,9 +81,14 @@ public final class MediaRequests {
                 : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
     }
 
+    /** Whether the user made this app a media management app (Android 12 and newer; older ones have no such setting). */
+    static boolean managesMedia(Context context) {
+        return Build.VERSION.SDK_INT >= 31 && MediaStore.canManageMedia(context);
+    }
+
     /** Whether Android asks the user to confirm trash, restore and delete for this app. */
     static boolean confirms(Context context) {
-        return !MediaStore.canManageMedia(context);
+        return !managesMedia(context);
     }
 
     /**
@@ -125,11 +131,11 @@ public final class MediaRequests {
                 default: intent = MediaStore.createFavoriteRequest(resolver, uris, kind == FAVORITE);
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "media request refused: " + e);
+            Logs.w("media request refused", e);
             return false;
         }
         // Favourites never ask; the others ask unless the user allowed media management, which is explained once.
-        boolean explain = kind != FAVORITE && kind != UNFAVORITE && confirms(context) && !explained(context);
+        boolean explain = Build.VERSION.SDK_INT >= 31 && kind != FAVORITE && kind != UNFAVORITE && confirms(context) && !explained(context);
         boolean applied = show(context, new Request(intent, explain));
         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "media request " + kind + " x" + uris.size() + ": " + applied);
         return applied;
@@ -164,7 +170,7 @@ public final class MediaRequests {
                     app.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 }
             } catch (RuntimeException e) {
-                Log.w(TAG, "media request not shown: " + e);
+                Logs.w("media request not shown", e);
                 request.finish(false);
             }
         };
@@ -217,7 +223,7 @@ public final class MediaRequests {
                     new String[]{MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_TRASHED}, args, null)) {
                 while (c != null && c.moveToNext()) states.put(c.getLong(0), c.getInt(1));
             } catch (RuntimeException e) {
-                Log.w(TAG, "media state query failed: " + e);
+                Logs.w("media state query failed", e);
             }
         }
         return states;

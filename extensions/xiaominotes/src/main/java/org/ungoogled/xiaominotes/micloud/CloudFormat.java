@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
  * Markdown (only the picture names change back to the cloud's file ids). The original format is MIUI rich text: the
  * subset Notes' own converter reads (`<new-format/>`, `<text>`, `<size>`, `<b>`, checklists, bullets, numbered items,
  * quotes, pictures and recordings by file id); anything else goes up as plain text. Pictures and recordings that came
- * from the cloud go back as their file ids; ones added on this phone cannot be uploaded and are left out of the
- * cloud copy (they stay on the phone).
+ * from the cloud go back as their file ids; sync skips notes with media that cannot be
+ * uploaded so an incomplete cloud copy cannot replace the original.
  */
 final class CloudFormat {
     private CloudFormat() {
@@ -43,6 +43,15 @@ final class CloudFormat {
             if (cloudFiles.contains(id)) return id;
         }
         return null;
+    }
+
+    /** Check inline links too. The old uploader could omit attachments but still record a full local hash. */
+    static boolean hasLocalMedia(String markdown, Set<String> files) {
+        if (markdown == null) return false;
+        Matcher image = IMAGE.matcher(markdown), audio = AUDIO.matcher(markdown);
+        while (image.find()) if (cloudFile(image.group(2), files) == null) return true;
+        while (audio.find()) if (cloudFile(audio.group(2), files) == null) return true;
+        return false;
     }
 
     /** New-format accounts: Markdown, with the picture and recording links pointing at cloud file ids again. */
@@ -124,9 +133,9 @@ final class CloudFormat {
         t = t.replaceAll("\\*\\*(.+?)\\*\\*", "<b>$1</b>");
         t = t.replaceAll("(?<![\\\\*])\\*(?!\\s)(.+?)(?<![\\\\\\s])\\*", "<i>$1</i>");
         t = t.replaceAll("~~(.+?)~~", "<delete>$1</delete>");
-        t = t.replaceAll("&lt;u&gt;(.+?)&lt;/u&gt;", "<u>$1</u>");
+        t = t.replaceAll("(?<!\\\\)&lt;u&gt;(.+?)(?<!\\\\)&lt;/u&gt;", "<u>$1</u>");
         t = t.replaceAll("==(.+?)==", "$1");
-        return t.replaceAll("\\\\([\\\\`*\\[\\]~_<=])", "$1");
+        return t.replaceAll("\\\\([\\\\`*\\[\\]~_=]|&lt;)", "$1");
     }
 
     static String escape(String s) {

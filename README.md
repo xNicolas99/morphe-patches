@@ -3,7 +3,7 @@
 **Nicolas Patches** ist eine Sammlung für den [Morphe Manager](https://morphe.software). Damit kannst du unter anderem die Samsung-Tastatur auf Geräten ohne One UI nutzen, Google Maps anpassen und Funktionen in Waze, Gmail und Google Fotos ändern. Das Projekt ist ein unabhängiger Fork von [bearinmind patches](https://github.com/bearinmindcat/morphe-patches).
 
 <!-- APP_SUMMARY_START -->
-**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.29** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
+**281 Patches für 89 Android-Pakete** · Testversion **2.11.0-dev.30** · [App-Übersicht](#unterstützte-apps) · [Patches und Versionen](#patches)
 <!-- APP_SUMMARY_END -->
 
 ## Patch-Quelle einrichten
@@ -20,7 +20,7 @@ https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.
 
 Aktualisiere die Quelle. Morphe kann **Neue Patches** anzeigen, wenn die geladene Version neuer ist als die beim Patchen verwendete und das Änderungsprotokoll die App nennt. Ist die App bereits mit dieser Version gepatcht, entfällt der Hinweis. Für ein Update die Original-APK mit dem bisherigen Profil erneut patchen.
 
-Für einen lokalen Import die [signierte MPP-Datei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c758bb0229a3104b969f8df9e9ebe3a69de71dc/patches-2.11.0-dev.29.mpp) herunterladen und die [SHA-256-Prüfsumme](https://raw.githubusercontent.com/xNicolas99/morphe-patches/2c758bb0229a3104b969f8df9e9ebe3a69de71dc/SHA256SUMS) vergleichen. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
+Für einen lokalen Import die Adresse aus dem Feld `download_url` der [Quellendatei](https://raw.githubusercontent.com/xNicolas99/morphe-patches/main/patches-bundle.json) öffnen und die signierte MPP-Datei herunterladen. Die Prüfsumme steht unter derselben Adresse in der Datei `SHA256SUMS`. Der öffentliche Ed25519-Fingerabdruck bleibt `9bf7 936e 9d74 9f05`. Bei einem unerwarteten Schlüsselwechsel zuerst die Herkunft prüfen.
 
 ## Unterstützte Apps
 
@@ -128,7 +128,7 @@ Neben **Samsung Keyboard**, **Samsung Notes**, **Samsung Gallery** und **Good Lo
 
 ## Samsung Keyboard auf Geräten ohne One UI
 
-**Neu in dev.29** · **Paste clipboard images** prüft bei Rückkehr ins Eingabefeld auch nach längeren Unterbrechungen erneut. Die mittige Vorschau bleibt beim Neustart desselben Felds erhalten. Ein Tipp öffnet den Verlauf. Erst die Auswahl einer Kachel fügt ein Bild ein.
+**Seit dev.29** · **Paste clipboard images** prüft bei Rückkehr ins Eingabefeld auch nach längeren Unterbrechungen erneut. Die mittige Vorschau bleibt beim Neustart desselben Felds erhalten. Ein Tipp öffnet den Verlauf. Erst die Auswahl einer Kachel fügt ein Bild ein.
 
 1. Behalte eine funktionierende zweite Tastatur und verwende zuerst nur Testdaten. Der Test auf HyperOS steht aus.
 2. Eine rechtmäßig bezogene, unveränderte APK von `com.samsung.android.honeyboard` (5.9.40.75, Build 594075400) auswählen. Die Versionsnummer allein garantiert keine passenden Fingerprints. Vorbelegte und gespeicherte Patches für den ersten Test abwählen. Nur **Enable non-One UI ROM support** einschalten. Bei bestehender Samsung-Installation mit anderer Signatur zusätzlich **Change package name** und **Change app name** verwenden. Für SBoard stattdessen **Build SBoard** mit dem Kompatibilitätspatch kombinieren.
@@ -232,6 +232,8 @@ Die Bytecode-Prüfung beider Optionen gilt für 594075400. Wenn eine andere APK 
 | On-device keyboard microphone | Mikrofon in der Zusatzleiste antippen, ggf. in den App-Einstellungen freigeben, Sprache auswählen und die Vorschau bestätigen. Lokaler Android-Erkennungsdienst mit Offline-Sprachpaket erforderlich. |
 | Paste clipboard images | Kopierte Bilder und aktuelle Screenshots im Samsung-Verlauf. Die mittige Vorschau öffnet den Verlauf. Zum Einfügen dort ein Bild auswählen. |
 
+**Vertraulichen Text einfügen.** Mit **Paste clipboard images** erscheint bei frisch kopiertem, als vertraulich markiertem Klartext ein eigener Knopf **Einfügen**. Öffne das gewünschte Eingabefeld und tippe darauf. Bei genügend Platz findest du ihn auch im geöffneten Verlauf neben der Überschrift. Der Knopf zeigt den Inhalt nie an und verschwindet nach einmaligem Einfügen, bei einer neuen oder gelöschten Kopie oder nach spätestens 60 Sekunden. Das mittige Symbol öffnet weiterhin nur den Verlauf. Der Patch legt dort keine markierten Passwörter oder Einmalcodes ab. Bei fehlendem Platz kannst du im Zielfeld Androids **Einfügen** verwenden.
+
 **Bilder auf der Tastatur.** Kopiere ein Bild oder mache einen Screenshot. Liegt der Zwischenablageknopf mittig, kann dort die neueste Vorschau erscheinen. Ein Tipp auf das Symbol oder die Miniatur öffnet den Samsung-Verlauf. Tippe dort auf das gewünschte Bild, um es in ein kompatibles Eingabefeld einzufügen. Zeigt Samsung bereits Vorschläge oder liegt der Knopf seitlich, bleibt die Leiste unverändert. Im Verlauf lassen sich lesbare Bilder zusammen mit den Texten verwalten. Samsung speichert eine eigene Kopie. Lösche diese bei Bedarf im normalen Zwischenablageverlauf.
 
 **Screenshots.** Bei sichtbarer Tastatur und erlaubtem Fotozugriff wird der neueste Screenshot aus den üblichen Screenshot-Ordnern angeboten, zum Beispiel `DCIM/Screenshots` auf Xiaomi. Hast du einen Ordner gewählt, bleibt die Suche darauf beschränkt. Beim erneuten Einschalten nach Freigabeentzug wählst du den Ordner wieder aus. Nach einer Pause des Samsung-Bildverlaufs werden Bilder aus der Pause übersprungen. Wenn du nur einzelne Fotos freigibst, kann die Tastatur neue Screenshots übersehen. Die Schnellvorschau gilt für fünf Minuten. Im Samsung-Verlauf kann das Bild länger bleiben. Auch private Screenshots können erfasst werden. Ein Tipp auf den Zwischenablageknopf allein fügt kein Bild ein.
@@ -249,7 +251,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 ## Patches
 
 <!-- PATCHES_START -->
-> **v2.11.0-dev.29**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
+> **v2.11.0-dev.30**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;281 patches total
 <details>
 <summary><img src="docs/icons/pin-google.png" width="20" height="20" align="top"> Google Maps&nbsp;&nbsp;-&gt;&nbsp;&nbsp;<img src="docs/icons/pin-ungoogled.png" width="20" height="20" align="top"> Ungoogled Maps&nbsp;&nbsp;•&nbsp;&nbsp;34 patches</summary>
 <br>
@@ -279,7 +281,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | Change app name | Sets the launcher and in-app app name. | • App name |
 | Change package name | Installs alongside stock Google Maps under its own package name. On by default, because stock Maps comes built into most phones and cannot be replaced by a patched copy. | • Package name |
 | Customization screen | Adds a Customization row under Settings on the account sheet and at the top of Settings, with switches for the patches here that can be turned back off inside the app. |  |
-| Flock cameras | Puts Flock and other license plate reader cameras on the map, from OpenStreetMap -- the cameras DeFlock's volunteers map -- and chimes and shows a note when one is coming up ahead. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the ones near you from an OpenStreetMap server, over the same area as the speed cameras. |  |
+| Flock cameras | Puts Flock and other license plate reader cameras on the map, from OpenStreetMap -- the cameras DeFlock's volunteers map -- and chimes and shows a note when one is coming up ahead. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the ones near you, over the same area and from the same OpenStreetMap servers as the speed cameras. |  |
 | Follow playing media | Navigation's media controls show what any app is playing (needs notification access). |  |
 | Hide ads and clutter | Hides promoted map pins (on the map, in search results and along a route) and "Sponsored" search results, Gemini's AI summaries ("Know before you go" and the review summary), the row of businesses under an address on its place sheet, the home tab's Explore feed, the Explore / Contribute / You tabs and the share sheet Maps opens on a screenshot. Each can be switched back on on the Customization screen. |  |
 | Legacy icon | Uses the flat multicolour pin Maps had before the 2025 gradient icon as the launcher icon and on the screen Maps opens with. With Add microG-RE support, microG's C sits in the pin's circle. |  |
@@ -295,7 +297,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | Remove sign-in prompts | Removes Google's sign-in prompts: the first-launch "Make it your map" page, the search screen's "Tired of typing?" card and the account sheet's "Sign in" pill. Tapping "Your profile" (or the pill, where it still shows) answers with a "Can't sign in" toast instead of nothing. With Add microG-RE support, which signs in, only the first-launch page and the card go. |  |
 | Remove telemetry | Points the Firebase Installations and Play services compliance check-ins at an unresolvable host, turns Firebase Analytics off, stops every ad impression and click ping from being sent, and deregisters Google's logging, performance-monitoring, survey and Location History libraries and the on-device federated-learning services. With Add microG-RE support, Firebase Installations and Location History are left alone, so Timeline, account sync and push messages keep working. |  |
 | Review counts in navigation search | Places found while navigating show their review count next to the rating. |  |
-| Speed cameras | Chimes and shows a note when a speed or red light camera is coming up ahead, and puts the cameras on the map, from OpenStreetMap. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the cameras near you from an OpenStreetMap server -- an area you choose there, about 25 to 175 km across. |  |
+| Speed cameras | Chimes and shows a note when a speed or red light camera is coming up ahead, and puts the cameras on the map, from OpenStreetMap. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the cameras near you -- an area you choose there, about 25 to 175 km across -- from an OpenStreetMap server: overpass-api.de, or when it is busy maps.mail.ru or overpass.private.coffee. |  |
 | Speeding chime | Plays a chime when your speed passes the speed limit during navigation, as Waze does. Maps itself only turns its speedometer red. When it chimes is chosen in Waze & external data source, a row on the account sheet. |  |
 | Trim account menu | Removes Your Timeline, Location sharing, Your data in Maps and Help & feedback from the account sheet. Left out with Add microG-RE support, whose account features need them. |  |
 | Waze alerts | Shows the alerts a Waze on the same phone is tracking -- police to begin with, and any of crashes, hazards, traffic jams, closures and speed cameras -- as pins on the map, with a chime and a note as one comes up ahead. Off until turned on in Waze & external data source. Waze has to be patched with Share alerts with Maps, signed in and open; in the background is enough. |  |
@@ -776,7 +778,7 @@ Die Zusatzoptionen sind standardmäßig aus. Für einen reinen Offline-Test zus�
 | Local word completion | Keeps a steady row for German and English suggestions from the first letter. Offers punctuation when no suggestion fits. Works offline. | • Prefer Samsung suggestion bar |
 | No GIF tracking | Stops GIPHY and Tenor view and share pings. |  |
 | On-device keyboard microphone | Adds a keyboard microphone for offline German or US English dictation with confirmation. Requires a local speech service and microphone access. | • Use Samsung navigation microphone |
-| Paste clipboard images | Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history and select an image there to paste. Hold the clipboard title for settings. |  |
+| Paste clipboard images | Save copied images and recent screenshots in Samsung’s clipboard. Tap the central preview to open history. Paste sensitive plain text once within 60 seconds without saving it to history. Hold the clipboard title for settings. |  |
 | Personal local dictionary | Tap + to save individual words on this device or − to remove them. Includes Local word completion. Incompatible with Always incognito. |  |
 | Remove internet permission | Keeps the keyboard offline. GIFs, stickers, translation, AI tools and language downloads stop working. |  |
 | Show GIFs in every region | Shows the GIF board where the phone's region turns it off. |  |

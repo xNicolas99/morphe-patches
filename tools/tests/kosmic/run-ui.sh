@@ -16,7 +16,7 @@ cp extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{Kosmi
 sed -i 's/boolean useImages() { return false; }/boolean useImages() { return true; }/' "$tmp/LocalSuggestions.java"
 sed -i 's/int configuration() { return 0; }/int configuration() { return 0x2a8c; }/' "$tmp/Kosmic.java"
 javac --release 17 -cp "$sdk:$deps/*" -d "$tmp" "$tmp"/*.java \
-  extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,HoneyboardManager,Clip*,CompletionWords,KeyboardMic,SamsungCandidates,WordWindow,PersonalWords}.java tools/tests/clipboard/ClipUiTest.java \
+  extensions/samsungkeyboard/src/main/java/org/ungoogled/samsungkeyboard/{PackStore,GermanPreload,GalaxyEmoji,HoneyboardManager,Clip*,CompletionWords,KeyboardMic,SamsungCandidates,WordWindow,PersonalWords}.java tools/tests/clipboard/ClipUiTest.java \
   patches/src/main/java/org/ungoogled/honeyboardexport/{KosmicPalette,EmojiFontFile,LanguagePackPolicy}.java \
   tools/galaxy-export/{ExportActivity,Factory}.java \
   tools/tests/kosmic/UITest.java tools/tests/manager/ui/ManagerUITest.java

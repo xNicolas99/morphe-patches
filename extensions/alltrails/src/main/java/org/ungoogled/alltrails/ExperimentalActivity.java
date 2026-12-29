@@ -197,7 +197,7 @@ public final class ExperimentalActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(0, dp(8), 0, dp(24));
         if (BetterFilters.patched()) {
-            body.addView(toggleRow("Better filters", "adds finer adjustments to sliders",
+            body.addView(toggleRow("Better filters", "adds finer adjustments to sliders; length, elevation and distance change once AllTrails is restarted",
                     BetterFilters.enabled(this), on -> BetterFilters.setEnabled(this, on), text, secondary));
         }
         if (RememberFilters.patched()) {
@@ -205,7 +205,7 @@ public final class ExperimentalActivity extends Activity {
                     RememberFilters.enabled(this), on -> RememberFilters.setEnabled(this, on), text, secondary));
         }
         if (BetterTracking.patched()) {
-            body.addView(toggleRow("Better tracking", "Changes alltrails shitty tracking to a better universal system used by other apps",
+            body.addView(toggleRow("Better tracking", "records the way Gaia GPS does: every GPS fix, without AllTrails' smoothing",
                     BetterTracking.enabled(this), on -> BetterTracking.setEnabled(this, on), text, secondary));
         }
         if (Compass.patched()) {

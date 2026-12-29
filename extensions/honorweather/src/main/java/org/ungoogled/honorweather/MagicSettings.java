@@ -3,32 +3,82 @@ package org.ungoogled.honorweather;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.provider.Settings;
+import android.util.Log;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.channels.FileLock;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Map;
 
 /**
  * Every Settings.Secure / System / Global read and write in Weather comes here. On MagicOS Weather is a system app that
  * keeps some of its own state in the phone's settings (its card style, the date the privacy statement was agreed, the
  * location type, ...); elsewhere those writes need permissions it does not hold and threw SecurityException at start-up.
- * Its writes now go to its own preferences instead (the phone's settings are never touched), and a read answers what it
- * wrote there, else the phone's own value. Honor's "Service improvement" (analytics) and personalised ads switches read
+ * Its writes now go to files of its own instead (the phone's settings are never touched), and a read answers what it
+ * wrote there, else the phone's own value. Each value has its own file, replaced as a whole: Weather runs in several
+ * processes, and each kept its own copy of shared preferences, missing the others' changes and undoing them. Honor's "Service improvement" (analytics) and personalised ads switches read
  * off: off MagicOS neither service exists (see HonorSdksPatch), so the screens no longer show them on.
  */
 public final class MagicSettings {
     private static final java.util.Set<String> OFF = new java.util.HashSet<>(java.util.Arrays.asList(
             "weather_statistics_service_state", "state_of_ads_switch"));
 
-    private static SharedPreferences preferences;
+    /** The directory of the values, and the preferences they were in before. */
+    private static final String STORE = "magic_settings";
+
+    private static File directory;
+    /** The former preferences, only while their values could not be moved. */
+    private static SharedPreferences former;
 
     private MagicSettings() {
     }
 
-    private static synchronized SharedPreferences store() {
-        if (preferences == null) {
+    private static synchronized File store() {
+        if (directory == null) {
             Context context = application();
             if (context == null) return null;
-            preferences = context.createDeviceProtectedStorageContext().getSharedPreferences("magic_settings", Context.MODE_PRIVATE);
+            context = context.createDeviceProtectedStorageContext();
+            File dir = new File(context.getFilesDir(), STORE);
+            if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) return null;
+            if (!move(context, dir)) former = context.getSharedPreferences(STORE, Context.MODE_PRIVATE);
+            directory = dir;
         }
-        return preferences;
+        return directory;
+    }
+
+    /** Takes over the former preferences once, whichever process comes first. They stay for an older version. */
+    private static boolean move(Context context, File dir) {
+        File done = new File(dir, "moved");
+        if (done.exists()) return true;
+        try (RandomAccessFile lock = new RandomAccessFile(new File(dir, "lock"), "rw"); FileLock held = lock.getChannel().lock()) {
+            if (done.exists()) return true;
+            for (Map.Entry<String, ?> e : context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getAll().entrySet()) {
+                if (e.getValue() instanceof String) write(dir, e.getKey(), (String) e.getValue());
+            }
+            return done.createNewFile() || done.exists();
+        } catch (IOException | RuntimeException e) {
+            Log.w("MagicSettings", "settings not moved: " + e);
+            return false;
+        }
+    }
+
+    private static File file(File dir, String key) {
+        return new File(dir, "v_" + Uri.encode(key));
+    }
+
+    private static void write(File dir, String key, String value) throws IOException {
+        File next = File.createTempFile("new", null, dir);
+        try {
+            Files.write(next.toPath(), value.getBytes(StandardCharsets.UTF_8));
+            if (!next.renameTo(file(dir, key))) throw new IOException("not replaced");
+        } finally {
+            next.delete();
+        }
     }
 
     /** The app's Application (any settings call comes after it exists). */
@@ -41,17 +91,36 @@ public final class MagicSettings {
     }
 
     private static String local(String table, String name) {
-        SharedPreferences p = store();
-        return p == null || name == null ? null : p.getString(table + "/" + name, null);
+        File dir = store();
+        if (dir == null || name == null) return null;
+        String key = table + "/" + name;
+        try {
+            return new String(Files.readAllBytes(file(dir, key).toPath()), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            SharedPreferences p = former;
+            return p == null ? null : p.getString(key, null);
+        }
     }
 
     private static boolean put(String table, String name, String value) {
-        SharedPreferences p = store();
-        if (p == null || name == null) return false;
-        SharedPreferences.Editor e = p.edit();
-        if (value == null) e.remove(table + "/" + name); else e.putString(table + "/" + name, value);
-        e.apply();
-        return true;
+        File dir = store();
+        if (dir == null || name == null) return false;
+        String key = table + "/" + name;
+        SharedPreferences p = former;
+        if (p != null) {
+            // Not moved yet: both, so that a later move brings the current value.
+            SharedPreferences.Editor e = p.edit();
+            if (value == null) e.remove(key); else e.putString(key, value);
+            e.apply();
+        }
+        try {
+            if (value == null) Files.deleteIfExists(file(dir, key).toPath());
+            else write(dir, key, value);
+            return true;
+        } catch (IOException e) {
+            Log.w("MagicSettings", "setting not kept: " + e);
+            return p != null;
+        }
     }
 
     private static String read(String table, ContentResolver r, String name) {

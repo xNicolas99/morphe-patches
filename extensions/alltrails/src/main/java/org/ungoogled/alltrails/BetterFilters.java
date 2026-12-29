@@ -41,6 +41,11 @@ public final class BetterFilters {
      * any view exists), so AllTrailsApplication.onCreate loads it here first.
      */
     private static volatile Boolean enabled;
+    /**
+     * The switch as it was when the app started, for the range and distance sliders: their filters hold slider
+     * positions, and one set before a switch would mean another length after it.
+     */
+    private static volatile boolean ranges;
 
     private BetterFilters() {}
 
@@ -56,6 +61,7 @@ public final class BetterFilters {
     /** From Experimental.init, as the app starts. */
     static void init(Context context) {
         enabled = read(context);
+        ranges = enabled;
     }
 
     public static boolean enabled(Context context) {
@@ -71,8 +77,7 @@ public final class BetterFilters {
 
     /** Without a Context: off until init() ran, which leaves every filter stock. */
     private static boolean precise() {
-        Boolean on = enabled;
-        return patched() && on != null && on;
+        return patched() && ranges;
     }
 
     private static boolean precise(Slider slider) {

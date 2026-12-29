@@ -23,10 +23,15 @@ import java.util.regex.Pattern;
 /** Serial, app-private storage. No source URI, label, editor or clipboard text is recorded. */
 final class ClipStore {
     static final class Full extends IOException {}
+    /** The content itself breaks a fixed limit. Reading it again cannot help. */
+    static final class Refused extends IOException {}
     static final String SAMSUNG_SHOTS = "SETTINGS_SAVE_SCREENSHOTS_TO_CLIPBOARD";
     private static final long HANDOFF_MS = 15000;
     private static final long FILE_LIMIT = 12L << 20;
     private static final long TOTAL_LIMIT = 48L << 20;
+    private static final int PIXEL_LIMIT = 32000000;
+    private static final long CLOCK_STEP = 5000;
+    private static final int SKIP_LIMIT = 32;
     private static final Pattern NAME = Pattern.compile("s?[0-9]{13}-[a-f0-9-]{36}\\.(png|jpeg|webp|gif|heif|heic|avif|bmp)");
     private static final ThreadPoolExecutor IO = new ThreadPoolExecutor(0, 1, 15, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(24));
@@ -60,6 +65,62 @@ final class ClipStore {
     }
 
     long since() { return prefs.getLong("since", 0); }
+
+    // A mark later than now was written before the clock was set back. It says nothing about newer items.
+    long handled(String key) {
+        long time = prefs.getLong(key, 0);
+        return time > System.currentTimeMillis() ? 0 : time;
+    }
+
+    /** After a clear step back continue like after a pause. Wait for new captures, never add earlier ones. */
+    boolean followClock() {
+        long now = System.currentTimeMillis(), limit = now + CLOCK_STEP;
+        boolean shots = prefs.getLong("lastShot", 0) > limit;
+        java.util.Set<String> skip = shots ? handledShots() : null;
+        SharedPreferences.Editor edit = shots ? clearRecentShot().putLong("resumeAfter", now) : null;
+        // The former captures keep their future time. Do not offer them again once the clock gets there.
+        if (shots && !skip.isEmpty()) edit.putStringSet("skipped", skip);
+        for (String key : new String[]{"since", "nativeSince", "shotSince", "mediaSince", "resumeAfter"}) {
+            if (prefs.getLong(key, 0) <= limit) continue;
+            if (edit == null) edit = prefs.edit();
+            edit.putLong(key, now);
+        }
+        if (edit == null) return false;
+        edit.apply();
+        return true;
+    }
+
+    // Time and row or document fingerprint only, never a name.
+    static String shotKey(long time, String id) { return time + ":" + id; }
+
+    private java.util.Set<String> handledShots() {
+        java.util.Set<String> keys = new java.util.HashSet<>(skippedShots());
+        long time = prefs.getLong("docTime", 0);
+        if (time > 0) for (String id : prefs.getStringSet("docSeen", java.util.Collections.emptySet())) keys.add(shotKey(time, id));
+        time = prefs.getLong("lastMediaTime", 0);
+        if (time > 0) keys.add(shotKey(time, Long.toString(prefs.getLong("lastMediaId", 0))));
+        return keys;
+    }
+
+    java.util.Set<String> skippedShots() {
+        return prefs.getStringSet("skipped", java.util.Collections.emptySet());
+    }
+
+    /** Remember a refused capture for as long as it could be offered again. */
+    void skipShot(String shot) {
+        long earliest = System.currentTimeMillis() - ClipScreens.RECENT;
+        List<String> keys = new ArrayList<>(skippedShots());
+        keys.removeIf(key -> skipTime(key) < earliest);
+        keys.sort((a, b) -> Long.compare(skipTime(a), skipTime(b)));
+        while (keys.size() >= SKIP_LIMIT) keys.remove(0);
+        keys.add(shot);
+        prefs.edit().putStringSet("skipped", new java.util.HashSet<>(keys)).apply();
+    }
+
+    private static long skipTime(String key) {
+        try { return Long.parseLong(key.substring(0, key.indexOf(':'))); }
+        catch (RuntimeException malformed) { return 0; }
+    }
 
     void setNativeHistory(boolean enabled) {
         SharedPreferences.Editor edit = prefs.edit().putBoolean("nativeHistory", enabled).remove("pendingGridShot");
@@ -122,7 +183,8 @@ final class ClipStore {
     private SharedPreferences.Editor clearRecentShot() {
         return prefs.edit().remove("latest").remove("lastShot").remove("shotSourceTime").remove("pendingGridShot")
                 .remove("previousShot").remove("previousUntil")
-                .remove("lastMediaId").remove("lastMediaTime").remove("docTime").remove("docSeen");
+                .remove("lastMediaId").remove("lastMediaTime").remove("docTime").remove("docSeen")
+                .remove("skipped");
     }
 
     // Called on the main thread even when Samsung settings are open without an input view.
@@ -171,6 +233,7 @@ final class ClipStore {
         if (folder == null && folderOnly()) return false;
         if (screenshotSettingLocked() || (folder == null ? !canReadPhotos() : !hasFolderGrant(folder)))
             return false;
+        java.util.Map<String, ?> before = prefs.getAll();
         // Keep the old source paused while the two Samsung stores notify their listeners.
         prefs.edit().putBoolean("shotsOff", true).apply();
         setSamsungScreenshots(true);
@@ -180,7 +243,19 @@ final class ClipStore {
         if (folder == null) edit.remove("tree").remove("shotSince").putLong("mediaSince", now);
         else edit.remove("mediaSince").remove("folderOnly").putString("tree", folder.toString()).putLong("shotSince", now);
         edit.apply();
-        return shotSince() == now;
+        if (shotSince() == now) return true;
+        // Something switched detection off again. Keep the former source and opt-out, never half of each.
+        edit = prefs.edit();
+        for (String key : new String[]{"tree", "shotSince", "mediaSince", "folderOnly", "shotsOff"}) {
+            Object value = before.get(key);
+            if (value instanceof String) edit.putString(key, (String) value);
+            else if (value instanceof Long) edit.putLong(key, (Long) value);
+            else if (value instanceof Boolean) edit.putBoolean(key, (Boolean) value);
+            else edit.remove(key);
+        }
+        if (samsungOff()) edit.putBoolean("samsungPaused", true);
+        edit.apply();
+        return false;
     }
 
     void disableScreenshots() {
@@ -360,7 +435,7 @@ final class ClipStore {
         long consent = shot ? shotSince() : since();
         boolean preview = shot && (since() == 0 || sourceTime < since());
         String key = shot ? "lastShot" : "last";
-        if (consent == 0 || sourceTime < consent || time <= prefs.getLong(key, 0) || !valid.getAsBoolean()) return false;
+        if (consent == 0 || sourceTime < consent || time <= handled(key) || !valid.getAsBoolean()) return false;
         File root = directory();
         if (!root.isDirectory() && !root.mkdirs()) throw new IOException();
         File file = new File(root, (preview ? "s" : "") + time + "-" + UUID.randomUUID() + "." + type.substring(6));
@@ -375,12 +450,16 @@ final class ClipStore {
                 long total = 0;
                 for (int n; (n = input.read(buffer)) != -1;) {
                     if (!valid.getAsBoolean()) return false;
-                    if (n == 0 || (total += n) > FILE_LIMIT) throw new IOException();
+                    if (n == 0) throw new IOException();
+                    if ((total += n) > FILE_LIMIT) throw new Refused();
                     out.write(buffer, 0, n);
                 }
             }
             Bitmap verified = thumbnail(stage, type);
-            if (verified == null) throw new IOException();
+            if (verified == null) {
+                if (unsuitable(stage, type)) throw new Refused();
+                throw new IOException();
+            }
             if (!valid.getAsBoolean() || (shot ? shotSince() : since()) != consent
                     || !preview && (since() == 0 || sourceTime < since())) return false;
             long reserved = shot ? 0 : temporaryBytes("latest") + temporaryBytes("previousShot");
@@ -415,17 +494,32 @@ final class ClipStore {
         }
     }
 
-    static Bitmap thumbnail(File file, String type) {
+    private static BitmapFactory.Options bounds(File file) {
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getPath(), opts);
-        if (!type.equals(opts.outMimeType) && !("image/heic".equals(type) && "image/heif".equals(opts.outMimeType)))
-            return null;
+        return opts;
+    }
+
+    private static boolean matches(BitmapFactory.Options opts, String type) {
+        return type.equals(opts.outMimeType) || "image/heic".equals(type) && "image/heif".equals(opts.outMimeType);
+    }
+
+    // Only a header that was read completely can rule a file out. Anything else may still be written.
+    private static boolean unsuitable(File file, String type) {
+        BitmapFactory.Options opts = bounds(file);
+        return opts.outMimeType != null && opts.outWidth > 0 && opts.outHeight > 0
+                && (!matches(opts, type) || (long) opts.outWidth * opts.outHeight > PIXEL_LIMIT);
+    }
+
+    static Bitmap thumbnail(File file, String type) {
+        BitmapFactory.Options opts = bounds(file);
+        if (!matches(opts, type)) return null;
         return sample(opts) ? BitmapFactory.decodeFile(file.getPath(), opts) : null;
     }
 
     static boolean sample(BitmapFactory.Options opts) {
-        if (opts.outWidth <= 0 || opts.outHeight <= 0 || (long) opts.outWidth * opts.outHeight > 32000000)
+        if (opts.outWidth <= 0 || opts.outHeight <= 0 || (long) opts.outWidth * opts.outHeight > PIXEL_LIMIT)
             return false;
         opts.inSampleSize = 1;
         while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 192) opts.inSampleSize *= 2;

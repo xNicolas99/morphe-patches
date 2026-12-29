@@ -272,6 +272,7 @@ final class KosmicScene extends Drawable implements View.OnAttachStateChangeList
     private void press(View key) {
         if (!active) sync();
         if (!active) return;
+        if (meter != null && meter.testing()) meter.keyActivity();
         long now = SystemClock.uptimeMillis();
         wake(now);
         if (!reduced()) front.hit(key,now);

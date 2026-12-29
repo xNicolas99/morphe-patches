@@ -9,6 +9,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -50,13 +51,23 @@ final class NotesExport {
         return new int[]{notes, locked};
     }
 
+    /** "wt": a longer file the user replaces would keep its old end, and a zip is read from its end. */
+    static OutputStream open(Context context, Uri target) throws IOException {
+        try {
+            return context.getContentResolver().openOutputStream(target, "wt");
+        } catch (FileNotFoundException | IllegalArgumentException | UnsupportedOperationException e) {
+            // A storage app that knows only "w" (which empties the file there).
+            return context.getContentResolver().openOutputStream(target, "w");
+        }
+    }
+
     static Result run(Context context, Uri target, boolean pdf, boolean text, NotesImport.Progress progress) {
         Result r = new Result();
         File dir = new File(context.getCacheDir(), "ungoogled_notes_export");
         NotesImport.delete(dir);
         dir.mkdirs();
         Object exporter = null;
-        try (OutputStream raw = context.getContentResolver().openOutputStream(target, "w")) {
+        try (OutputStream raw = open(context, target)) {
             if (raw == null) throw new IOException("no output stream");
             NotesBridge.initSdk(context);
             List<NotesData.Note> notes = NotesData.notes(context);
@@ -183,12 +194,22 @@ final class NotesExport {
             if (c < 0x20 || "\\/:*?\"<>|\u200b\ufffc".indexOf(c) >= 0) {
                 if (c == '\u200b' || c == '\ufffc') continue;
                 c = '_';
+            } else if (Character.isHighSurrogate(c) && i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1))) {
+                out.append(c);
+                c = s.charAt(++i);
+            } else if (Character.isSurrogate(c)) {
+                // Half a character: a zip entry's name cannot be written with it.
+                c = '_';
             }
             out.append(c);
         }
         String result = out.toString().replaceAll("\\s+", " ").trim();
         while (result.startsWith(".")) result = result.substring(1).trim();
-        if (result.length() > max) result = result.substring(0, max).trim();
+        if (result.length() > max) {
+            // Never through the middle of an emoji (two chars).
+            int end = Character.isHighSurrogate(result.charAt(max - 1)) ? max - 1 : max;
+            result = result.substring(0, end).trim();
+        }
         while (result.endsWith(".")) result = result.substring(0, result.length() - 1).trim();
         return result;
     }

@@ -2,6 +2,7 @@ package org.ungoogled.honorscreenrecorder;
 
 import android.content.Context;
 import android.media.AudioManager;
+import android.os.Build;
 import android.telephony.PhoneStateListener;
 import android.telephony.TelephonyManager;
 import java.util.Map;
@@ -57,6 +58,15 @@ public final class Phone {
             return;
         } catch (SecurityException e) {
             // no READ_PHONE_STATE: follow the audio mode instead
+        }
+        if (Build.VERSION.SDK_INT < 31) {
+            // Audio mode changes are announced since Android 12 only; before, the call state alone needs no permission.
+            try {
+                telephony.listen(listener, events & PhoneStateListener.LISTEN_CALL_STATE);
+            } catch (SecurityException e) {
+                // the recording goes on without call changes
+            }
+            return;
         }
         Context c = application();
         AudioManager audio = c == null ? null : c.getSystemService(AudioManager.class);

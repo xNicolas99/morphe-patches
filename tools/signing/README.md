@@ -13,16 +13,40 @@ python3 -B tools/signing/bundle.py keygen "$key"
 
 Der Befehl erzeugt das letzte Verzeichnis mit Modus 0700 und die Schlüsseldatei mit Modus 0600. Vorhandene Schlüssel werden nicht überschrieben. Zum Vergleich erscheint der kurze öffentliche Fingerabdruck.
 
+## Automatisch über GitHub Actions
+
+`release.yml` signiert und veröffentlicht nach einem Merge auf `main`, sobald `gradle.properties` eine neuere Version nennt als `patches-bundle.json`. Ohne neue Version passiert nichts. Der Schlüssel liegt als Secret `MORPHE_SIGNING_KEY` in der Umgebung `morphe-signing`. Andere Branches und Pull Requests erhalten ihn nicht, solange die Umgebung nur `main` zulässt.
+
+Einmalig in den Repository-Einstellungen unter **Environments** einrichten:
+
+1. Umgebung `morphe-signing` anlegen.
+2. Unter **Deployment branches and tags** die Option **Selected branches and tags** wählen und nur `main` eintragen.
+3. Unter **Environment secrets** `MORPHE_SIGNING_KEY` mit der einen Zeile aus der Schlüsseldatei anlegen. Kein normales Repository-Secret verwenden, denn darauf haben Workflows aller Branches Zugriff.
+4. Empfohlen: **Required reviewers** mit dem eigenen Konto aktivieren. Dann wartet jede Signierung auf eine Bestätigung.
+
+Der Ablauf im Einzelnen:
+
+1. `verify` und `android` bauen und testen. Erst danach startet `sign` und prüft vor der Ausgabe, ob der Schlüssel zum bisherigen `public_key` passt.
+2. `publish` kennt den Schlüssel nicht. `publish.py` legt die MPP auf `honeyboard-preview` ab, lädt sie über die öffentliche, an den Commit gebundene Adresse und prüft Signatur und Version. Erst dann stellt es `patches-bundle.json` auf `main` um. Danach folgen die ältere Quelle und `dev`.
+3. Bei einem Fehler vor der Umstellung bleibt die bisherige Version aktiv. Den Workflow auf `main` erneut starten. Ist `main` schon umgestellt, `dev` aber nicht, **Sync Morphe dev channel** starten.
+
+Ein Push auf `main` löst nach dem Einrichten eine Veröffentlichung aus, wenn die Version steigt. Wer auf `main` schreiben darf, kann damit signieren lassen. Bei Verdacht auf Missbrauch das Secret löschen.
+
+```bash
+python3 -B tools/signing/test_publish.py
+```
+
 ## Manuell nach Build und Review
 
-Die [Buildanleitung](../../TESTING.md) erzeugt eine unsignierte MPP. Die Quellvorlage muss dieselbe Version und eine HTTPS-Adresse mit passendem Dateinamen enthalten. Zum Signieren einen leeren Ausgabeordner wählen. Für Folgeversionen bei beiden Aufrufen zusätzlich `--pin PFAD_ZUR_VERTRAUTEN_VORVERSION.json` verwenden. Dafür eine zuvor gesicherte Quellenkonfiguration mit bekanntem `public_key` heranziehen.
+Die [Buildanleitung](../../TESTING.md) erzeugt eine unsignierte MPP. Die Quellvorlage muss dieselbe Version und eine HTTPS-Adresse mit passendem Dateinamen enthalten. `python3 -B tools/signing/publish.py manifest DATEI` erzeugt sie für die aktuelle Version. Zum Signieren einen leeren Ausgabeordner wählen. Für Folgeversionen bei beiden Aufrufen zusätzlich `--pin PFAD_ZUR_VERTRAUTEN_VORVERSION.json` verwenden. Dafür eine zuvor gesicherte Quellenkonfiguration mit bekanntem `public_key` heranziehen.
 
 ```bash
 key="$HOME/.config/nicolas-keyboard/morphe-signing.key"
-version=$(python3 -c 'import json; print(json.load(open("patches-bundle.json"))["version"])')
+version=$(sed -nE 's/^version *= *//p' gradle.properties)
+python3 -B tools/signing/publish.py manifest build/source.json
 mpp="patches-$version.mpp"
 out="build/signed-$version"
-python3 -B tools/signing/bundle.py sign --key "$key" --manifest patches-bundle.json \
+python3 -B tools/signing/bundle.py sign --key "$key" --manifest build/source.json \
   --out "$out" "build/portable/$mpp"
 python3 -B tools/signing/bundle.py verify --manifest "$out/patches-bundle.json" "$out/$mpp"
 (cd "$out" && sha256sum --check SHA256SUMS)

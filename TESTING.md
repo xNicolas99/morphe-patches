@@ -1,6 +1,65 @@
-# Tests der Vorschau 2.11.0-dev.29
+# Tests der Vorschau 2.11.0-dev.30
 
-Stand 22. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+Stand 29. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+
+## Korrekturen in dev.30
+
+Grundlage ist eine Durchsicht aller Patches und Erweiterungen. Für die Korrekturen mit neuen Tests wurde der Fehler zuerst nachgestellt. Einzelne Korrekturen an Dialogen, Manifesten und Bytecode sind nur kompiliert, weil dafür die jeweilige APK fehlt.
+
+Die folgenden Bereiche laufen mit Robolectric auf Android 13 und 15 oder der im Test genannten Version, ohne APK und ohne Konto. `bash tools/check-android.sh build/deps build/robolectric` startet sie gemeinsam. Die Eingaben lädt `python3 -B tools/fetch_test_inputs.py build/robolectric`. In der CI übernimmt das der Job `android`.
+
+| Bereich | Umfang | Ergebnis |
+| --- | --- | --- |
+| `alltrails` | fortgesetzte Aufzeichnung, GPS-Pausen | 6 von 6 |
+| `calendarweather` | Xiaomi Calendar, Honor Calendar, Honor Weather | 16 von 16 |
+| `coloroscontacts` | OnePlus Contacts, Clock, Notes, Documents | 14 von 14 |
+| `maps` | Orte, Import, Proxy, Waze-Freigabe | 48 von 48 |
+| `samsungdata` | Kontakte, Kalender, Galerie, Video, Notizen, Nachrichten | 115 von 115 |
+| `samsungsystem` | Good Lock, Routinen, Capture, Finder, Launcher | 50 von 50 |
+| `waze` | Freigabe an Maps, Fahrtende, Kamerahinweise | 36 von 36 |
+| `xiaominotes` | Abgleich, Import und Sicherung gegen den Testserver | 132 von 132 |
+
+Zusätzlich vergleicht `tools/check.sh` jetzt drei weitere Punkte. `api/ApiCheck.java` sucht Aufrufe, die neuer als die älteste unterstützte Android-Version sind. Begründete Ausnahmen stehen in `api/known.txt`. `coloros_copies.py` vergleicht die gemeinsamen ColorOS-Klassen mit ihrer Vorlage. `renamed_packages.py` prüft Paketnamen in Zusammenhang mit **Change package name**.
+
+Die Tastatur-Tests liefen mit dem synthetischen Ressourcenpaket. `ClipUiTest` bestand 159 von 159, `ManagerUITest` 26 von 26 Durchläufen. Bei `UITest` scheiterte wie bisher nur `realResources` auf beiden API-Stufen, weil der Test die Designs der gepatchten APK lädt.
+
+Auf einem Gerät und mit den Original-APKs wurde nichts davon geprüft. Zuerst die Tastatur, Xiaomi Notes, Google Maps und Waze mit erfundenen Daten testen. Maps und Waze gemeinsam aktualisieren, weil Hinweise zwischen altem und neuem Stand nicht ankommen.
+
+Für die Rückkehr zur vorherigen Version die Original-APK mit dev.29 und demselben Profil erneut patchen und mit demselben App-Schlüssel installieren. Daten bleiben erhalten. Samsung Modes and Routines kann dabei alte Überwachungen behalten, siehe [Grenzen](KNOWN_LIMITATIONS.md).
+
+## Wiederhergestellter Arbeitsstand vom 27. Dezember 2026
+
+Die unveröffentlichten Änderungen wurden aus zwei Diffs auf `888a1c36` wiederhergestellt. Der erste Commit fasst 19 Audit-Commits zusammen, der zweite die zwei Commits zum vertraulichen Einfügen. Die Git-Bäume `725035187b18` und `12e6b5818ba0` entsprechen den Originalen. Mit `SOURCE_DATE_EPOCH=1798011823` entsteht dieselbe MPP wie im ursprünglichen Testbuild, SHA-256 `73a4bdf2c12ada057df7d45890571e3e0804fc0357a7c88bb3153450906f4b38`. Das Paket ist unsigniert und trägt weiterhin die Versionsangabe `2.11.0-dev.29`.
+
+| Prüfung | Öffentliche Basis | Wiederhergestellter Stand |
+| --- | --- | --- |
+| `tools/check.sh` mit neun synthetischen APK-Profilen | bestanden | bestanden |
+| UI-Suite auf API 33 und 35 | 137 von 139 | 165 von 167 |
+| `tools/tests/xiaominotes/run.sh` | nicht vorhanden | 28 von 28 |
+
+Für die UI-Suite stand keine gepatchte Samsung-APK bereit. Ein synthetisches Ressourcenpaket lieferte die benötigten Ansichts-IDs und die Beschriftung der Zwischenablage. In beiden Ständen scheitert damit nur `UITest.realResources` auf beiden API-Stufen, weil dieser Test die Designs der gepatchten APK lädt. Die Anwendung auf die echte APK und das Verhalten auf HyperOS wurden in diesem Durchlauf nicht geprüft.
+
+Ohne UTF-8-Locale bricht `tools/check.sh` in `FactoryChecks` am Dateinamen mit `İ` ab. In solchen Umgebungen vorher `export LC_ALL=C.UTF-8` setzen.
+
+Zwei absichtliche Codefehler dienten als Gegenprobe. Ohne die Prüfung vor dem Lesen in `LocalClipboard` scheitert `test_localclipboard.py`. Ohne die Sperrprüfung beim Anzeigen in `ClipPrivatePaste` scheitert `privatePasteRequiresUnlockedDeviceAndOnePlainItem`. Der erneute Abgleich des Clipzeitstempels beim Tippen ist nicht abgedeckt. Er greift, wenn der Clip wechselt, bevor die Benachrichtigung eintrifft. Dafür fehlt ein eigener Test.
+
+## Xiaomi Notes ohne Antwort der Cloud und mit fehlenden Notizen
+
+Zwei Fehler wurden zuerst mit dem lokalen Testserver nachgestellt. Eine Notiz erschien doppelt, wenn die Cloud sie gespeichert hatte und nur die Antwort fehlte. Eine lokal und in der Cloud fehlende Notiz stoppte jeden weiteren Abgleich, auch nach einem Import. Von den elf zuerst ergänzten Testfällen scheiterten sechs mit dem vorherigen Code auf API 33 und 35. Fünf davon zeigen die beiden Fehler, der sechste prüft die neue Vormerkung. Mit der Korrektur und einem weiteren Testfall bestanden alle 52 Durchläufe von `tools/tests/xiaominotes/run.sh`.
+
+Danach folgte derselbe Ablauf für geänderte Notizen. Neun Testfälle kamen zuerst hinzu, sieben davon scheiterten auf API 33 und 35. Der vorherige Code legte nach einer verlorenen Antwort eine Kopie mit „(conflict)“ an, überschrieb eine zurückgenommene Änderung mit der Cloud-Fassung und holte eine gelöschte Notiz zurück. Die beiden übrigen sichern das erneute Senden und einen echten Konflikt ab. Mit der Korrektur und einem weiteren Test für gleiche Texte in zwei Notizen bestehen 72 von 72 Durchläufen. Bilder werden für den Vergleich nicht geladen.
+
+Geprüft werden auch Bearbeiten und Löschen nach dem Abbruch, eine Anfrage, die nie ankam, unvollständig gelesene Cloud-Änderungen, eine fremde Notiz mit anderem Text, eine wiederverwendete lokale Kennung, Ablehnung durch die Cloud und Kontowechsel. Ohne den Vergleich von Kennung, Inhalt oder fehlender Zeile scheitert jeweils der zugehörige Test.
+
+Der Testserver bildet Xiaomis Dienst nur nach. Ob die Cloud Titel und Text unverändert zurückgibt, muss mit einem Testkonto geprüft werden. Dazu eine erfundene Notiz anlegen, während des Abgleichs die Verbindung trennen und nach dem nächsten Abgleich beide Seiten vergleichen. Für die Rückkehr zur vorherigen Version sind keine Datenänderungen nötig. Sie ignoriert die Vormerkungen.
+
+## Vertraulicher Text
+
+Die Tests in `tools/tests/clipboard` und `tools/tests/completion/SessionChecks.java` prüfen die Filterung des Android-Clips, das Einfügen und die Pause der lokalen Wortvorschläge. Die Fälle `privatePaste*` in `ClipUiTest` verwenden den unten beschriebenen UI-Testlauf mit einer lokal gepatchten APK.
+
+Auf dem Gerät nur erfundene Daten verwenden. In einem Testeintrag des Passwortmanagers einen markierten Testtext kopieren und in der gepatchten Tastatur ein leeres Passwortfeld öffnen. In der Leiste darf ausschließlich die Beschriftung „Einfügen“ erscheinen. Das mittige Symbol muss den Verlauf öffnen, ohne Text einzufügen. Bei genügend Platz erscheint die Aktion dort neben der Überschrift. Den Knopf einmal antippen und prüfen, dass genau der Testtext ankommt. Mit einer Zahl mit führender Null wiederholen. Keine sensible Kopie darf im Raster oder als Wortvorschlag erscheinen. Vor dem Tipp die Systemkopie löschen, ersetzen oder 60 Sekunden warten und prüfen, dass der Knopf verschwindet. Anschließend eine gewöhnliche Kopie und einen unkritischen Screenshot testen.
+
+Für die Rückkehr zur vorherigen Version die Original-APK mit dem vorherigen Patchpaket und demselben Profil erneut patchen. Den bisherigen App-Signierschlüssel für das Update verwenden.
 
 ## Regressionstests für dev.29
 
@@ -354,11 +413,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797942876
+export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.29.mpp build/check2/patches-2.11.0-dev.29.mpp
+cmp build/portable/patches-2.11.0-dev.30.mpp build/check2/patches-2.11.0-dev.30.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check

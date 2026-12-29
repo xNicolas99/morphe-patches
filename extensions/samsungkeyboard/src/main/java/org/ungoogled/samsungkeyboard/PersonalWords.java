@@ -37,6 +37,22 @@ final class PersonalWords {
         updated.removeIf(value::equalsIgnoreCase);
         if (add) updated.add(0, value);
         if (updated.size() > CAPACITY) updated.remove(CAPACITY);
+        store(updated);
+    }
+
+    /** Move a used entry to the front. The suggestion follows the typed case, the saved spelling stays. */
+    void used(String value) throws IOException {
+        for (String saved : entries) {
+            if (!saved.equalsIgnoreCase(value)) continue;
+            ArrayList<String> updated = new ArrayList<>(entries);
+            updated.remove(saved);
+            updated.add(0, saved);
+            store(updated);
+            return;
+        }
+    }
+
+    private void store(ArrayList<String> updated) throws IOException {
         if (updated.equals(entries)) return;
         File tmp = File.createTempFile("local-words-", ".tmp", path.getParentFile());
         try {

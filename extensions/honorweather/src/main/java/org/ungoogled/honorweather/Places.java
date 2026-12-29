@@ -18,6 +18,8 @@ import java.util.Map;
 final class Places {
     private static final String PREFS = "openmeteo_places";
     private static final int KEEP = 300;
+    /** When a search found a place; removed once the app asks for that place. */
+    private static final String UNUSED = "unused";
 
     private Places() {
     }
@@ -49,8 +51,30 @@ final class Places {
         if (store == null) return;
         Map<String, ?> all = store.getAll();
         SharedPreferences.Editor editor = store.edit();
-        if (all.size() > KEEP) editor.clear();
+        long now = System.currentTimeMillis();
+        try {
+            if (all.size() > KEEP) {
+                // Older search results nobody opened go. Places the app shows (and those from before this was noted) keep
+                // their names: without one a saved city would be called "Current location".
+                for (Map.Entry<String, ?> entry : all.entrySet()) {
+                    long found = unused(entry.getValue());
+                    if (found != 0 && Math.abs(now - found) > 60 * 60_000L) editor.remove(entry.getKey());
+                }
+            }
+            if (!all.containsKey(key) || unused(all.get(key)) != 0) place.put(UNUSED, now);
+        } catch (JSONException impossible) {
+            return;
+        }
         editor.putString(key, place.toString()).apply();
+    }
+
+    /** When a search found this place, or 0 once the app asked for its weather. */
+    private static long unused(Object place) {
+        try {
+            return new JSONObject(String.valueOf(place)).optLong(UNUSED, 0);
+        } catch (JSONException e) {
+            return 0;
+        }
     }
 
     /** What a search said about this place or one within about a kilometre, else null. */
@@ -59,7 +83,11 @@ final class Places {
         if (store == null) return null;
         String exact = store.getString(key(lat, lon), null);
         try {
-            if (exact != null) return new JSONObject(exact);
+            if (exact != null) {
+                JSONObject place = new JSONObject(exact);
+                if (place.remove(UNUSED) != null) store.edit().putString(key(lat, lon), place.toString()).apply();
+                return place;
+            }
             for (Map.Entry<String, ?> entry : store.getAll().entrySet()) {
                 if (!(entry.getValue() instanceof String)) continue;
                 JSONObject place = new JSONObject((String) entry.getValue());

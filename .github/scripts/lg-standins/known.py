@@ -75,9 +75,10 @@ METHODS = {
             ((android.view.WindowManager.LayoutParams) p1).token = now.token;
         }
         ((android.view.WindowManager) p0.getContext().getSystemService(android.content.Context.WINDOW_SERVICE)).updateViewLayout(p0, p1);""",
-    # LG's feature table: no blur effects (level "0"; apps read it with get()), no special display shape.
+    # LG's feature table: no blur effects (level "0"; apps read it with get()), no special display shape or type.
     'Lcom/lge/config/Features2;->blur_level()Ljava/util/Optional;': 'return java.util.Optional.of("0");',
     'Lcom/lge/config/Features2;->lge_display_shape()Ljava/util/Optional;': 'return java.util.Optional.empty();',
+    'Lcom/lge/config/Features2;->lge_display_type()Ljava/util/Optional;': 'return java.util.Optional.empty();',
     # LG's icon theming: the icon as it is.
     'Lcom/lge/content/pm/PackageManagerEx;->getIconDrawableAsTheme(Landroid/content/Context;Landroid/graphics/drawable/Drawable;Ljava/lang/String;)Landroid/graphics/drawable/Drawable;': 'return p1;',
     'Lcom/lge/content/pm/PackageManagerEx;->getIconDrawableAsIconFrameTheme(Landroid/content/Context;Landroid/graphics/drawable/Drawable;Ljava/lang/String;I)Landroid/graphics/drawable/Drawable;': 'return p1;',

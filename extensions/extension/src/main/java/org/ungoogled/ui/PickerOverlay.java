@@ -457,6 +457,7 @@ public final class PickerOverlay extends View implements Runnable {
     }
 
     private void drawPill(Canvas canvas) {
+        if (OfflinePicker.splitUnknown) { pill.setEmpty(); return; }     // a tap on it could change nothing
         String label = pillLabel();
         float pad = 10f * d, h = 30f * d;
         float w = pillText.measureText(label) + pad * 2f;

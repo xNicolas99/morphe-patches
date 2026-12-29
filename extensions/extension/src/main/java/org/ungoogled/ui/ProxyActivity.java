@@ -37,7 +37,7 @@ public final class ProxyActivity extends Activity {
 
     private Switch enable;
     private String initial;          // the effective setting when the screen opened
-    private TextView hostSub, portSub;
+    private TextView hostSub, portSub, problem;
 
     @Override protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(Shapes.wrap(base));
@@ -105,6 +105,12 @@ public final class ProxyActivity extends Activity {
         });
         body.addView(portRow);
 
+        problem = new TextView(this);
+        problem.setTextColor(summary());
+        problem.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        problem.setPadding(dp(20), dp(16), dp(20), 0);
+        body.addView(problem);
+
         if (!CronetProxy.supported) {
             // An engine in this process could not take the proxy (see CronetProxy): say so where it is set.
             TextView note = new TextView(this);
@@ -137,6 +143,12 @@ public final class ProxyActivity extends Activity {
         int p = Shapes.proxyPort(this);
         hostSub.setText(h.isEmpty() ? "None" : h);
         portSub.setText(p > 0 ? String.valueOf(p) : "None");
+        String why = Shapes.proxyProblem(this);
+        problem.setVisibility(why == null ? View.GONE : View.VISIBLE);
+        if (why != null) {
+            problem.setText(why + ", so there is no proxy to use. Until then Maps itself connects directly; cameras, "
+                    + "ways around Flock cameras and the You screen's photos are not downloaded.");
+        }
     }
 
     private void save() {

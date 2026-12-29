@@ -57,6 +57,48 @@ public final class ColorOS {
         }
     }
 
+    private static Method getDirectory, getPathHidden, getPathFileHidden;
+
+    /**
+     * The volume's real mount path, for the ColorOS StorageVolumeWrapper stand-in's getPath() (issue #284): the
+     * generator's default answer, "", left every volume but Internal Storage invisible to the app (an SD card's
+     * listing depends entirely on this call). API 30+: the public android.os.storage.StorageVolume.getDirectory().
+     * Below that, StorageVolume has no public path accessor; try its two older hidden methods by reflection (best
+     * effort -- a high targetSdk app may have them hidden-API-blocked on some Android 10 builds, in which case this
+     * falls back to "", same as before).
+     */
+    public static String storageVolumePath(android.os.storage.StorageVolume volume) {
+        if (volume == null) return "";
+        try {
+            if (getDirectory == null) {
+                getDirectory = android.os.storage.StorageVolume.class.getMethod("getDirectory");
+            }
+            Object dir = getDirectory.invoke(volume);
+            if (dir instanceof java.io.File) return ((java.io.File) dir).getPath();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            // API < 30, or getDirectory() unavailable: fall through to the older accessors below.
+        }
+        try {
+            if (getPathFileHidden == null) {
+                getPathFileHidden = android.os.storage.StorageVolume.class.getMethod("getPathFile");
+            }
+            Object file = getPathFileHidden.invoke(volume);
+            if (file instanceof java.io.File) return ((java.io.File) file).getPath();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            // Not present, or hidden-API blocked: try the plain getPath() next.
+        }
+        try {
+            if (getPathHidden == null) {
+                getPathHidden = android.os.storage.StorageVolume.class.getMethod("getPath");
+            }
+            Object path = getPathHidden.invoke(volume);
+            if (path != null) return path.toString();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            // Hidden-API blocked on this build: no accessor left, answer as the generator did.
+        }
+        return "";
+    }
+
     /** Remembers the Android object a ColorOS wrapper stand-in was constructed around. */
     public static void wrap(Object wrapper, Object wrapped) {
         if (wrapper != null && wrapped != null) WRAPPED.put(wrapper, wrapped);
@@ -184,11 +226,24 @@ public final class ColorOS {
         statistics(target, STATISTICS_SERVICES);
     }
 
+    /**
+     * What to bind for [service]: itself, or for a dropped statistics service a component nobody has. Android starts
+     * nothing for that and answers false, but keeps the connection, as for any missing service: an app that unbinds
+     * after a failed bind would otherwise get "Service not registered".
+     */
+    private static android.content.Intent bindable(android.content.Context context, android.content.Intent service) {
+        try {
+            statistics(service);
+            return service;
+        } catch (SecurityException e) {
+            return new android.content.Intent().setClassName(context.getPackageName(), "org.ungoogled.NoStatisticsService");
+        }
+    }
+
     public static boolean bindService(android.content.Context context, android.content.Intent service,
             android.content.ServiceConnection connection, int flags) {
         try {
-            statistics(service);
-            return context.bindService(service, connection, flags);
+            return context.bindService(bindable(context, service), connection, flags);
         } catch (SecurityException e) {
             if (foreign(context, service, e)) return false;
             throw e;
@@ -198,8 +253,7 @@ public final class ColorOS {
     public static boolean bindService(android.content.Context context, android.content.Intent service, int flags,
             java.util.concurrent.Executor executor, android.content.ServiceConnection connection) {
         try {
-            statistics(service);
-            return context.bindService(service, flags, executor, connection);
+            return context.bindService(bindable(context, service), flags, executor, connection);
         } catch (SecurityException e) {
             if (foreign(context, service, e)) return false;
             throw e;

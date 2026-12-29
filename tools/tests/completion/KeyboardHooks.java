@@ -23,8 +23,11 @@ public class KeyboardHooks {
         boolean forceEmoji = enabled.remove("emoji-renamed");
         boolean hasSelector = enabled.remove("emoji-ambiguous") || forceEmoji;
         enabled.remove("emoji-missing");
+        // Without a provider check that accepts the keyboard, the image diagnostics must say so.
+        boolean refused = !enabled.remove("trusted") && enabled.contains("useImages");
         int getters = 0;
         int matched = 0;
+        int bridges = 0;
         var hooks = new HashMap<String, Integer>();
         var flags = new HashMap<String, Boolean>();
         for (String file : container.getDexEntryNames()) {
@@ -58,6 +61,15 @@ public class KeyboardHooks {
                         }
                     }
                 }
+                if (c.getType().equals("Lorg/ungoogled/samsungkeyboard/ClipBridge;")) {
+                    for (var m : c.getMethods()) {
+                        if (!m.getName().equals("refusesOwnCalls")) continue;
+                        var first = m.getImplementation().getInstructions().iterator().next();
+                        if (!(first instanceof NarrowLiteralInstruction value) || (value.getNarrowLiteral() == 1) != refused)
+                            throw new AssertionError("Wrong provider trust, expected refused " + refused);
+                        bridges++;
+                    }
+                }
                 boolean bar = c.getType().equals("Lorg/ungoogled/samsungkeyboard/SamsungCandidates;");
                 if (!bar && !IME.equals(c.getType()) && !LOCAL.equals(c.getType())) continue;
                 for (var m : c.getMethods()) {
@@ -85,6 +97,7 @@ public class KeyboardHooks {
                 }
             }
         }
+        if (bridges != 1) throw new AssertionError("Clipboard bridges: " + bridges);
         if (matched != (layout ? 1 : 0)) throw new AssertionError("Layout hooks: " + matched);
         if (getters != (hasSelector ? 2 : 0)) throw new AssertionError("Emoji getters: " + getters);
         var expected = Map.of("onStartInput/begin", 1, "onStartInputView/start", 1, "onFinishInput/clear", 1,

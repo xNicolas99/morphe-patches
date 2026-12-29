@@ -41,7 +41,7 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk = {33, 35}, manifest = Config.NONE)
 public final class ClipUiTest {
     public static class Ime extends InputMethodService {
-        final EditorInfo editor = new EditorInfo();
+        EditorInfo editor = new EditorInfo();
         InputConnection connection;
         boolean shown = true;
         @Override public boolean isInputViewShown() { return shown; }
@@ -251,6 +251,236 @@ public final class ClipUiTest {
             ClipboardImages.stop(ime);
             ime.window.dismiss();
             host.finish();
+        }
+    }
+
+    private final class PasteToolbar implements AutoCloseable {
+        final android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        final WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        final ClipboardManager clipboard = ime.getApplicationContext().getSystemService(ClipboardManager.class);
+        final FrameLayout root = new FrameLayout(host), header = new FrameLayout(host), slot;
+        final LinearLayout tools = new LinearLayout(host);
+        final java.util.List<String> commits = new java.util.ArrayList<>();
+        final String paste = host.getString(android.R.string.paste);
+        int opens;
+
+        PasteToolbar(int type) throws Exception {
+            ime.window = new android.app.Dialog(host, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+            ime.apk = resources(host);
+            ime.editor.inputType = type;
+            ime.editor.packageName = "synthetic.login";
+            ime.editor.fieldId = 12;
+            ime.connection = new BaseInputConnection(root, false) {
+                @Override public boolean commitText(CharSequence text, int cursor) {
+                    assertEquals(String.class, text.getClass());
+                    commits.add(text.toString());
+                    return true;
+                }
+            };
+            header.setId(id("layout_header"));
+            tools.setId(id("layout_toolbar"));
+            slot = clipboardSlot(tools, ime.apk);
+            tools.getChildAt(0).setOnClickListener(v -> opens++);
+            header.addView(tools, -1, -1);
+            root.addView(header, -1, 48);
+            ime.window.setContentView(root);
+            ime.window.show();
+            idle(100);
+        }
+
+        int id(String name) { return ime.apk.getIdentifier(name, "id", ime.getPackageName()); }
+
+        void copy(ClipData clip, long age) {
+            android.os.PersistableBundle extras = new android.os.PersistableBundle();
+            extras.putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(extras);
+            clipboard.setPrimaryClip(clip);
+            // Robolectric stamps clips with uptime. Android uses wall time.
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(clip.getDescription(), "setTimestamp",
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class, System.currentTimeMillis() - age));
+        }
+
+        View start(String secret, long age) {
+            copy(ClipData.newPlainText("", secret), age);
+            LocalSuggestions.start(ime);
+            idle(150);
+            View action = find(header, paste);
+            assertTrue("Expected a separate Paste action", action instanceof android.widget.Button && action.isShown());
+            assertEquals(paste, ((android.widget.Button) action).getText().toString());
+            assertFalse(String.valueOf(action.getContentDescription()).contains(secret));
+            assertNull(find(root, secret));
+            return action;
+        }
+
+        @Override public void close() {
+            LocalSuggestions.clear(ime);
+            ime.window.dismiss();
+            host.finish();
+        }
+    }
+
+    @Test public void privatePasteUsesOnlyItsOwnActionInPasswordEditor() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)) {
+            View action = ui.start("synthetic #p4ss!", 0);
+            assertNull(activeShelf());
+            assertEquals(1, ui.root.getChildCount());
+            assertEquals(48, ui.header.getHeight());
+            android.graphics.Rect button = new android.graphics.Rect(), history = new android.graphics.Rect();
+            assertTrue(action.getGlobalVisibleRect(button));
+            assertTrue(ui.slot.getGlobalVisibleRect(history));
+            assertFalse(android.graphics.Rect.intersects(button, history));
+            tapClipboard(ui.slot);
+            assertEquals(1, ui.opens);
+            assertTrue(ui.commits.isEmpty());
+            action.performClick();
+            idle(100);
+            assertNull(find(ui.root, ui.paste));
+            assertEquals(1, ui.header.getChildCount());
+            assertEquals(0, ((FrameLayout.LayoutParams) ui.tools.getLayoutParams()).getMarginStart());
+            assertEquals(0, ui.tools.getPaddingStart());
+            action.performClick();
+            assertEquals(java.util.List.of("synthetic #p4ss!"), ui.commits);
+            assertTrue(ui.clipboard.hasPrimaryClip());
+        }
+    }
+
+    @Test public void privatePasteMovesToClipboardTitleWithoutDuplicatingOrShowingCode() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_NUMBER)) {
+            ui.ime.editor.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+            ui.start("012345", 0);
+            assertNull(activeShelf());
+            FrameLayout panel = new FrameLayout(ui.host), title = new FrameLayout(ui.host);
+            panel.setId(ui.id("clipboardPanel"));
+            LinearLayout main = new LinearLayout(ui.host);
+            main.setId(ui.id("header_main_view"));
+            android.widget.TextView label = new android.widget.TextView(ui.host);
+            label.setId(ui.id("label"));
+            label.setText("Clipboard");
+            title.addView(label, 96, 48);
+            main.addView(title, -1, 48);
+            panel.addView(main, -1, 48);
+            ui.root.addView(panel, -1, -1);
+            idle(150);
+            assertNull(find(ui.header, ui.paste));
+            assertEquals(2, title.getChildCount());
+            assertNull(find(ui.root, "012345"));
+            View action = find(title, ui.paste);
+            assertNotNull(action);
+            assertTrue(ui.commits.isEmpty());
+            action.performClick();
+            idle(100);
+            assertEquals(java.util.List.of("012345"), ui.commits);
+            assertEquals(1, title.getChildCount());
+            assertSame(label, title.getChildAt(0));
+        }
+    }
+
+    @Test public void privatePasteRequiresUnlockedDeviceAndOnePlainItem() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_NUMBER)) {
+            View button = ui.start("000001", 0);
+            android.app.KeyguardManager lock = ui.ime.getSystemService(android.app.KeyguardManager.class);
+            shadowOf(lock).setIsDeviceLocked(true);
+            button.performClick();
+            assertTrue(ui.commits.isEmpty());
+            LocalSuggestions.clear(ui.ime);
+            shadowOf(lock).setIsDeviceLocked(false);
+            shadowOf(lock).setKeyguardLocked(true);
+            LocalSuggestions.start(ui.ime);
+            idle(100);
+            assertNull(find(ui.root, ui.paste));
+            LocalSuggestions.clear(ui.ime);
+            shadowOf(lock).setKeyguardLocked(false);
+            ClipData mixed = ClipData.newPlainText("", "first");
+            mixed.addItem(new ClipData.Item("second"));
+            ui.copy(mixed, 0);
+            LocalSuggestions.start(ui.ime);
+            idle(100);
+            View mixedAction = find(ui.root, ui.paste);
+            if (mixedAction != null) mixedAction.performClick();
+            assertTrue(ui.commits.isEmpty());
+        }
+    }
+
+    @Test public void privatePasteYieldsToSuggestionsAndStaysConsumedOnRestart() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_TEXT)) {
+            View first = ui.start("synthetic-word", 0);
+            android.widget.TextView suggestion = new android.widget.TextView(ui.host);
+            suggestion.setId(ui.id("layout_smart_candidate"));
+            suggestion.setText("Suggestion");
+            ui.header.addView(suggestion, -1, 48);
+            idle(100);
+            assertNull(find(ui.header, ui.paste));
+            assertEquals(0, ((FrameLayout.LayoutParams) ui.tools.getLayoutParams()).getMarginStart());
+            first.performClick();
+            assertTrue(ui.commits.isEmpty());
+            suggestion.setVisibility(View.GONE);
+            idle(100);
+            View replacement = find(ui.header, ui.paste);
+            assertNotNull(replacement);
+            replacement.performClick();
+            assertEquals(java.util.List.of("synthetic-word"), ui.commits);
+            LocalSuggestions.clear(ui.ime);
+            LocalSuggestions.start(ui.ime);
+            idle(150);
+            assertNull(find(ui.header, ui.paste));
+            assertEquals(1, ui.commits.size());
+        }
+    }
+
+    @Test public void privatePasteRejectsStaleEditorConnectionAndSession() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_NUMBER)) {
+            View action = ui.start("123456", 0);
+            ui.ime.editor.fieldId++;
+            action.performClick();
+            LocalSuggestions.clear(ui.ime);
+            action = ui.start("123456", 0);
+            ui.ime.shown = false;
+            action.performClick();
+            LocalSuggestions.clear(ui.ime);
+            ui.ime.shown = true;
+            action = ui.start("123456", 0);
+            ui.ime.connection = new BaseInputConnection(ui.root, false) {
+                @Override public boolean commitText(CharSequence text, int cursor) {
+                    throw new AssertionError("A stale action reached a replacement input connection");
+                }
+            };
+            action.performClick();
+            LocalSuggestions.clear(ui.ime);
+            action = ui.start("123456", 0);
+            LocalSuggestions.clear(ui.ime);
+            action.performClick();
+            assertTrue(ui.commits.isEmpty());
+            assertNull(find(ui.root, ui.paste));
+        }
+    }
+
+    @Test public void privatePasteExpiresFromCopyTimeAndDropsClearedOrReplacedClips() throws Exception {
+        try (PasteToolbar ui = new PasteToolbar(InputType.TYPE_CLASS_TEXT)) {
+            idle(61000);
+            View action = ui.start("012345", 59000);
+            idle(1200);
+            assertNull(find(ui.root, ui.paste));
+            action.performClick();
+            LocalSuggestions.clear(ui.ime);
+            action = ui.start("654321", 0);
+            ui.clipboard.clearPrimaryClip();
+            action.performClick();
+            idle(100);
+            assertNull(find(ui.root, ui.paste));
+            LocalSuggestions.clear(ui.ime);
+            action = ui.start("246810", 0);
+            ui.clipboard.setPrimaryClip(ClipData.newPlainText("", "plain"));
+            action.performClick();
+            idle(100);
+            assertNull(find(ui.root, ui.paste));
+            LocalSuggestions.clear(ui.ime);
+            ui.copy(new ClipData("", new String[]{"image/png"},
+                    new ClipData.Item(Uri.parse("content://synthetic.images/protected"))), 0);
+            LocalSuggestions.start(ui.ime);
+            idle(150);
+            assertNull(find(ui.root, ui.paste));
+            assertEquals(1, ui.slot.getChildCount());
+            assertTrue(ui.commits.isEmpty());
         }
     }
 
@@ -2411,12 +2641,87 @@ public final class ClipUiTest {
     }
 
     @Test public void auditSameEditorRestart() throws Exception {
+        checkEditorRestart(false);
+    }
+
+    @Test public void equivalentParceledEditorKeepsOnlyTheAttachedScreenshot() throws Exception {
+        checkEditorRestart(true);
+    }
+
+    @Test public void copiedPreviewSurvivesOnlyAnUnchangedVerifiedClipAtRestart() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.window = new android.app.Dialog(host, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        ime.apk = resources(host);
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.editor.packageName = "synthetic.chat";
+        ime.editor.fieldId = 1234;
+        ime.connection = new BaseInputConnection(new View(host), false);
+        FrameLayout root = new FrameLayout(host);
+        FrameLayout header = new FrameLayout(host);
+        header.setId(ime.apk.getIdentifier("layout_header", "id", ime.getPackageName()));
+        LinearLayout tools = new LinearLayout(host);
+        tools.setId(ime.apk.getIdentifier("layout_toolbar", "id", ime.getPackageName()));
+        FrameLayout slot = clipboardSlot(tools, ime.apk);
+        header.addView(tools, -1, -1);
+        root.addView(header, -1, 48);
+        ime.window.setContentView(root);
+        ime.window.show();
+        ClipStore store = new ClipStore(ime);
+        Shots source = Robolectric.setupContentProvider(Shots.class, "synthetic.images");
+        source.png = new File(sample(store).getPath());
+        Grid grid = grid(store);
+        try {
+            putCopy(store);
+            LocalSuggestions.start(ime);
+            idle(100);
+            ImageView tile = preview(slot);
+            waitFor(() -> grid.entries.size() == 1);
+            ime.editor = parcel(ime.editor);
+            LocalSuggestions.begin(ime, ime.editor, true);
+            LocalSuggestions.start(ime);
+            idle(64);
+            assertSame(tile, preview(slot));
+            // Simulate a missed listener callback, then replace the image before restart.
+            ClipboardManager clipboard = store.app.getSystemService(ClipboardManager.class);
+            ClipboardImages session = org.robolectric.util.ReflectionHelpers.getStaticField(ClipboardImages.class, "active");
+            clipboard.removePrimaryClipChangedListener(session);
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", "new text"));
+            ime.editor = parcel(ime.editor);
+            LocalSuggestions.begin(ime, ime.editor, true);
+            assertNull(tile.getParent());
+            LocalSuggestions.start(ime);
+            idle(64);
+            drainClipboardWorker();
+            assertEquals(1, slot.getChildCount());
+            assertEquals(1, grid.entries.size());
+        } finally {
+            LocalSuggestions.clear(ime);
+            ime.window.dismiss();
+            host.finish();
+        }
+    }
+
+    private EditorInfo parcel(EditorInfo editor) {
+        android.os.Parcel data = android.os.Parcel.obtain();
+        try {
+            editor.writeToParcel(data, 0);
+            data.setDataPosition(0);
+            return EditorInfo.CREATOR.createFromParcel(data);
+        } finally { data.recycle(); }
+    }
+
+    private void checkEditorRestart(boolean recreate) throws Exception {
         android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
         WindowIme ime = Robolectric.buildService(WindowIme.class).get();
         ime.window = new android.app.Dialog(host, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
         ime.apk = resources(host);
         PublishingShots media = prepareShots(ime);
         media.row = 39;
+        if (recreate) {
+            ime.editor.packageName = "synthetic.chat";
+            ime.editor.fieldId = 1234;
+        }
         Grid grid = grid(new ClipStore(ime));
         FrameLayout root = new FrameLayout(host);
         FrameLayout header = new FrameLayout(host);
@@ -2440,6 +2745,32 @@ public final class ClipUiTest {
                 try {release.await(5, java.util.concurrent.TimeUnit.SECONDS);} catch(InterruptedException e) {throw new AssertionError();}
             }));
             assertTrue(blocked.await(2, java.util.concurrent.TimeUnit.SECONDS));
+            ClipShelf old = activeShelf();
+            EditorInfo original = ime.editor;
+            ime.editor = parcel(original);
+            assertNotSame(original, ime.editor);
+            if (recreate) {
+                ime.editor.packageName = "synthetic.different";
+                assertFalse(old.canRestart(ime.editor));
+                ime.editor = parcel(original);
+                ime.editor.fieldId++;
+                assertFalse(old.canRestart(ime.editor));
+                ime.editor = parcel(original);
+                ime.editor.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
+                assertFalse(old.canRestart(ime.editor));
+                ime.editor = parcel(original);
+                ime.editor.imeOptions |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+                assertFalse(old.canRestart(ime.editor));
+                ime.editor = parcel(original);
+                ime.shown = false;
+                assertFalse(old.canRestart(ime.editor));
+                ime.shown = true;
+                assertTrue(old.canRestart(ime.editor));
+            } else {
+                assertFalse("a replacement without field identity is ambiguous", old.canRestart(ime.editor));
+                ime.editor = original;
+            }
+            Object image = tile.getDrawable();
             LocalSuggestions.begin(ime, ime.editor, true);
             LocalSuggestions.start(ime);
             idle(64);
@@ -2447,6 +2778,13 @@ public final class ClipUiTest {
             release.countDown();
             ImageView after = preview(slot);
             assertSame(tile, after);
+            assertSame(image, after.getDrawable());
+            assertEquals(View.INVISIBLE, glyph.getVisibility());
+            if (recreate) {
+                assertNotSame(old, activeShelf());
+                assertTrue(org.robolectric.util.ReflectionHelpers.<Boolean>getField(old, "closed"));
+                assertSame(ime.editor, activeShelf().editor);
+            }
             assertEquals(1, grid.entries.size());
             assertFalse("Same-field restart shows glyph instead of cached preview", gap);
             ime.connection = new BaseInputConnection(new View(ime), false);
@@ -2527,5 +2865,520 @@ public final class ClipUiTest {
             shelf.store.disableScreenshots();
             assertNull(shelf.store.latest());
         } finally { shelf.close(); }
+    }
+
+    @Test public void resumeAfterSilentOverlayWithoutDueScan() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        Grid grid = grid(new ClipStore(ime));
+        ClipboardImages.watch(ime, ClipboardImages::update);
+        try {
+            ClipboardImages.update(ime);
+            ClipShelf session = activeShelf();
+            for (int delay : new int[]{350, 800, 1700}) {
+                idle(delay);
+                waitFor(() -> !scanning(session));
+            }
+            for (int gap : new int[]{3100, 100}) {
+                int before = media.queries;
+                ime.shown = false;
+                media.row++;
+                media.taken += 100;
+                if (gap == 100) ClipboardImages.resumeIfNeeded(ime);
+                idle(gap);
+                assertEquals(before, media.queries);
+                ime.shown = true;
+                for (int i = 0; i < 10; i++) ClipboardImages.resumeIfNeeded(ime);
+                idle(1);
+                waitFor(() -> !scanning(session) && grid.entries.size() == media.row);
+                assertSame(session, activeShelf());
+                assertEquals(before + 1, media.queries);
+                idle(800);
+                waitFor(() -> !scanning(session));
+            }
+        } finally { ClipboardImages.stop(ime); }
+    }
+
+    public static class BurstDocs extends TwinShots {
+        volatile long[] offsets = {0};
+        volatile int queries;
+        @Override public android.database.Cursor query(Uri uri, String[] columns, String selection,
+                                                       String[] args, String sort) {
+            queries++;
+            android.database.MatrixCursor result = new android.database.MatrixCursor(columns);
+            long[] times = offsets;
+            for (int i = times.length - 1; i >= 0; i--)
+                result.addRow(new Object[]{"primary:DCIM/Screenshots/" + i + ".png", "image/png", taken + times[i], 20});
+            return result;
+        }
+    }
+
+    private BurstDocs prepareDocs(Ime ime) throws Exception {
+        ime.editor.inputType = InputType.TYPE_CLASS_TEXT;
+        ime.connection = new BaseInputConnection(new View(ime), false);
+        ClipStore store = new ClipStore(ime);
+        Uri tree = grantFolder(store, System.currentTimeMillis() - 15000);
+        BurstDocs source = Robolectric.setupContentProvider(BurstDocs.class, tree.getAuthority());
+        source.png = new File(sample(store).getPath());
+        return source;
+    }
+
+    @Test public void folderCatchesSilentPublicationAndMediaWakeupWithoutReadingMedia() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        PublishingShots media = prepareShots(ime);
+        BurstDocs docs = prepareDocs(ime);
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(1);
+            waitFor(() -> grid.entries.size() == 1 && !scanning(shelf));
+            docs.offsets = new long[]{0, 100};
+            idle(800);
+            waitFor(() -> grid.entries.size() == 2 && !scanning(shelf));
+            assertEquals(2, docs.queries);
+            docs.offsets = new long[]{0, 100, 200};
+            shelf.store.app.getContentResolver().notifyChange(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, null);
+            idle(1);
+            waitFor(() -> grid.entries.size() == 3 && !scanning(shelf));
+            assertEquals(3, docs.queries);
+            assertEquals(0, media.queries);
+            shelf.close();
+            idle(31000);
+            assertEquals(3, docs.queries);
+        } finally { shelf.close(); }
+    }
+
+    public static class BurstMedia extends PublishingShots {
+        volatile int count;
+        @Override public android.database.Cursor query(Uri uri, String[] columns, android.os.Bundle args,
+                                                        android.os.CancellationSignal cancellation) {
+            queries++;
+            android.database.MatrixCursor result = new android.database.MatrixCursor(columns);
+            for (int i = count; i >= 1; i--) {
+                long time = taken + i * 75;
+                result.addRow(new Object[]{i, "DCIM/Screenshots/", "image/png", time / 1000, time, 12, 0, 0});
+            }
+            return result;
+        }
+    }
+
+    private BurstMedia prepareBurst(Ime ime, int count) throws Exception {
+        PublishingShots sample = prepareShots(ime);
+        BurstMedia media = Robolectric.setupContentProvider(BurstMedia.class, "media");
+        media.png = sample.png;
+        media.count = count;
+        return media;
+    }
+
+    private void awaitShot(ClipShelf shelf, Grid grid, int count) throws Exception {
+        idle(count == 1 ? 1 : 350);
+        waitFor(() -> !scanning(shelf) && grid.entries.size() == count);
+    }
+
+    @Test public void burstMediaUsesOneQueryAndOnlyTheNewestFiveInOrder() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        BurstMedia media = prepareBurst(ime, 7);
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            for (int n = 1; n <= 5; n++) {
+                awaitShot(shelf, grid, n);
+                assertEquals(1, media.queries);
+                assertEquals(media.taken + (n + 2) * 75, (long) grid.entries.get(n - 1).getAsLong("time_stamp"));
+                assertTrue(shelf.store.list().isEmpty());
+                for (int i = 0; i < n; i++) {
+                    Uri uri = Uri.parse(grid.entries.get(i).getAsString("clip_uri"));
+                    assertEquals(i >= n - 2, shelf.store.find(uri) != null);
+                }
+            }
+            waitFor(() -> shelf.quick() != null);
+            assertEquals(shelf.store.uri(shelf.store.latest()).toString(), grid.entries.get(4).getAsString("clip_uri"));
+            idle(800);
+            waitFor(() -> !scanning(shelf));
+            assertEquals(2, media.queries);
+            assertEquals(5, grid.entries.size());
+        } finally { shelf.close(); }
+    }
+
+    @Test public void burstDocumentsMixTiesAndNewerTimesWithoutReplay() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        BurstDocs docs = prepareDocs(ime);
+        docs.offsets = new long[]{100, 0, 0};
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            for (int n = 1; n <= 3; n++) awaitShot(shelf, grid, n);
+            assertEquals(1, docs.queries);
+            assertEquals(docs.taken, (long) grid.entries.get(0).getAsLong("time_stamp"));
+            assertEquals(docs.taken + 1, (long) grid.entries.get(1).getAsLong("time_stamp"));
+            assertEquals(docs.taken + 100, (long) grid.entries.get(2).getAsLong("time_stamp"));
+            assertEquals(docs.taken + 100, shelf.store.prefs.getLong("docTime", 0));
+            idle(800);
+            waitFor(() -> !scanning(shelf));
+            assertEquals(2, docs.queries);
+            assertEquals(3, grid.entries.size());
+        } finally { shelf.close(); }
+    }
+
+    @Test public void burstRetainsPendingHandoffThenCancelsOnFieldChange() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        BurstMedia media = prepareBurst(ime, 3);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        RestartingGrid grid = Robolectric.setupContentProvider(RestartingGrid.class,
+                shelf.store.app.getPackageName() + ".provider.RichcontentProvider");
+        try {
+            idle(1);
+            waitFor(() -> grid.attempts == 1 && !scanning(shelf));
+            assertEquals(media.taken + 75, shelf.store.prefs.getLong("pendingGridShot", 0));
+            grid.available = true;
+            idle(800);
+            waitFor(() -> grid.entries.size() == 1 && !scanning(shelf));
+            assertEquals(media.taken + 75, (long) grid.entries.get(0).getAsLong("time_stamp"));
+            awaitShot(shelf, grid, 2);
+            assertEquals(media.taken + 150, (long) grid.entries.get(1).getAsLong("time_stamp"));
+            ime.connection = new BaseInputConnection(new View(ime), false);
+            idle(6000);
+            drainClipboardWorker();
+            assertEquals(2, grid.entries.size());
+            assertEquals(1, media.queries);
+        } finally { shelf.close(); }
+    }
+
+    @Test public void burstDoesNotReadMoreDocumentsAfterPermissionLoss() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        BurstDocs docs = prepareDocs(ime);
+        docs.offsets = new long[]{0, 100, 200};
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            awaitShot(shelf, grid, 1);
+            ClipPicker.disable(shelf.store);
+            idle(6000);
+            drainClipboardWorker();
+            assertEquals(1, grid.entries.size());
+            assertEquals(1, docs.queries);
+            assertNull(shelf.store.latest());
+        } finally { shelf.close(); }
+    }
+
+    // One readable file per document, counted. Sizes in the listing stay harmless like on some providers.
+    public static class CountedDocs extends BurstDocs {
+        final java.util.concurrent.atomic.AtomicInteger[] opens = new java.util.concurrent.atomic.AtomicInteger[8];
+        final File[] files = new File[8];
+        { for (int i = 0; i < opens.length; i++) opens[i] = new java.util.concurrent.atomic.AtomicInteger(); }
+        @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            String id = android.provider.DocumentsContract.getDocumentId(uri);
+            int i = Integer.parseInt(id.substring(id.lastIndexOf('/') + 1, id.length() - 4));
+            opens[i].incrementAndGet();
+            return ParcelFileDescriptor.open(files[i] == null ? png : files[i], ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+    }
+
+    private CountedDocs countedDocs(Ime ime, long since) throws Exception {
+        BurstDocs plain = prepareDocs(ime);
+        ClipStore store = new ClipStore(ime);
+        store.prefs.edit().putLong("shotSince", System.currentTimeMillis() - since).apply();
+        ime.editor.contentMimeTypes = new String[]{"image/png"};
+        CountedDocs docs = Robolectric.setupContentProvider(CountedDocs.class, screenshotFolder().getAuthority());
+        docs.png = plain.png;
+        return docs;
+    }
+
+    private File oversized() throws IOException {
+        File file = new File(RuntimeEnvironment.getApplication().getCacheDir(), "large.png");
+        try (java.io.RandomAccessFile out = new java.io.RandomAccessFile(file, "rw")) { out.setLength((12L << 20) + 1); }
+        return file;
+    }
+
+    // A valid header is enough. The dimensions are refused before any pixel is decoded.
+    private File tooManyPixels() throws IOException {
+        File file = new File(RuntimeEnvironment.getApplication().getCacheDir(), "pixels.png");
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(new FileOutputStream(file))) {
+            out.write(new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+            java.nio.ByteBuffer header = java.nio.ByteBuffer.allocate(17).put("IHDR".getBytes("US-ASCII"))
+                    .putInt(8000).putInt(5000).put(new byte[]{8, 2, 0, 0, 0});
+            for (byte[] chunk : new byte[][]{header.array(), "IDAT".getBytes("US-ASCII"), "IEND".getBytes("US-ASCII")}) {
+                java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+                crc.update(chunk);
+                out.writeInt(chunk.length - 4);
+                out.write(chunk);
+                out.writeInt((int) crc.getValue());
+            }
+        }
+        return file;
+    }
+
+    private void polls(ClipShelf shelf, int count) throws Exception {
+        for (int i = 0; i < count; i++) {
+            idle(5000);
+            waitFor(() -> !scanning(shelf));
+        }
+    }
+
+    @Test public void refusedScreenshotIsReadOnceAndNamedUntilTheNextOne() throws Exception {
+        for (boolean pixels : new boolean[]{false, true}) {
+            Ime ime = Robolectric.buildService(Ime.class).get();
+            CountedDocs docs = countedDocs(ime, 15000);
+            docs.files[0] = pixels ? tooManyPixels() : oversized();
+            ClipStore store = new ClipStore(ime);
+            store.prefs.edit().remove("lastShot").remove("docTime").remove("docSeen").remove("skipped").apply();
+            Grid grid = grid(store);
+            ClipShelf shelf = new ClipShelf(ime, () -> {});
+            try {
+                idle(1);
+                waitFor(() -> docs.queries > 0 && !scanning(shelf));
+                polls(shelf, 8);
+                assertEquals(1, docs.opens[0].get());
+                assertTrue(docs.queries > 3);
+                assertEquals(313, shelf.screenshotStatus().code);
+                assertTrue(grid.entries.isEmpty());
+                assertEquals(0, store.prefs.getLong("lastShot", 0));
+                assertTrue(store.skippedShots().iterator().next().matches("[0-9]{13}:[A-Za-z0-9+/=]{44}"));
+            } finally { shelf.close(); }
+            // A new field starts a new search, not a new copy of the refused capture.
+            ClipShelf next = new ClipShelf(ime, () -> {});
+            try {
+                idle(1);
+                polls(next, 3);
+                assertEquals(1, docs.opens[0].get());
+                assertEquals(313, next.screenshotStatus().code);
+                docs.offsets = new long[]{0, 500};
+                polls(next, 2);
+                waitFor(() -> grid.entries.size() == 1 && next.quick() != null);
+                assertEquals(ClipStatus.SUBMITTED, next.screenshotStatus());
+                polls(next, 3);
+                assertEquals(1, docs.opens[0].get());
+                assertEquals(1, docs.opens[1].get());
+                assertEquals(1, grid.entries.size());
+            } finally { next.close(); }
+        }
+    }
+
+    @Test public void refusedMediaRowsDoNotAlternate() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        BurstMedia media = prepareBurst(ime, 2);
+        media.png = oversized();
+        java.util.concurrent.atomic.AtomicInteger opens = new java.util.concurrent.atomic.AtomicInteger();
+        CountedMedia counted = Robolectric.setupContentProvider(CountedMedia.class, "media");
+        counted.png = media.png;
+        counted.count = 2;
+        counted.opens = opens;
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        Grid grid = grid(shelf.store);
+        try {
+            idle(1);
+            waitFor(() -> counted.queries > 0 && !scanning(shelf));
+            polls(shelf, 12);
+            assertEquals(2, opens.get());
+            assertEquals(313, shelf.screenshotStatus().code);
+            counted.png = new File(sample(shelf.store).getPath());
+            counted.count = 3;
+            shelf.clipboardOpened();
+            idle(1);
+            waitFor(() -> grid.entries.size() == 1 && !scanning(shelf));
+            assertEquals(counted.taken + 225, (long) grid.entries.get(0).getAsLong("time_stamp"));
+            polls(shelf, 8);
+            assertEquals(3, opens.get());
+            assertEquals(1, grid.entries.size());
+        } finally { shelf.close(); }
+    }
+
+    public static class CountedMedia extends BurstMedia {
+        java.util.concurrent.atomic.AtomicInteger opens;
+        @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            opens.incrementAndGet();
+            return super.openFile(uri, mode);
+        }
+    }
+
+    @Test public void refusedScreenshotKeepsItsSeriesButNoOlderImages() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        CountedDocs docs = countedDocs(ime, 200000);
+        docs.offsets = new long[]{-100000, -100, 0};
+        docs.files[2] = oversized();
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(1);
+            polls(shelf, 4);
+            assertEquals(1, grid.entries.size());
+            assertEquals(docs.taken - 100, (long) grid.entries.get(0).getAsLong("time_stamp"));
+            assertEquals(0, docs.opens[0].get());
+            assertEquals(1, docs.opens[1].get());
+            assertEquals(1, docs.opens[2].get());
+            assertEquals(313, shelf.screenshotStatus().code);
+        } finally { shelf.close(); }
+    }
+
+    @Test public void refusedFirstScreenshotDoesNotPullInUnrelatedOlderOnes() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        CountedDocs docs = countedDocs(ime, 200000);
+        docs.offsets = new long[]{-100000, 0};
+        docs.files[1] = oversized();
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(1);
+            polls(shelf, 5);
+            assertTrue(grid.entries.isEmpty());
+            assertEquals(0, docs.opens[0].get());
+            assertEquals(1, docs.opens[1].get());
+        } finally { shelf.close(); }
+    }
+
+    @Test public void unfinishedScreenshotIsStillRetried() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        CountedDocs docs = countedDocs(ime, 15000);
+        File partial = new File(ime.getCacheDir(), "partial.png");
+        try (FileOutputStream out = new FileOutputStream(partial)) { out.write(new byte[]{(byte) 0x89, 'P', 'N'}); }
+        docs.files[0] = partial;
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(1);
+            waitFor(() -> docs.opens[0].get() == 1 && !scanning(shelf));
+            assertEquals(ClipStatus.SCAN, shelf.screenshotStatus());
+            assertTrue(grid.entries.isEmpty());
+            docs.files[0] = null;
+            polls(shelf, 1);
+            waitFor(() -> grid.entries.size() == 1);
+        } finally { shelf.close(); }
+    }
+
+    @Test public void copiedImagesSurviveAClockSetBack() throws Exception {
+        ClipStore store = new ClipStore(RuntimeEnvironment.getApplication());
+        Grid grid = grid(store);
+        Uri source = sample(store);
+        Uri image = Uri.parse("content://synthetic.images/new");
+        long now = System.currentTimeMillis(), future = now + 3600000;
+        store.prefs.edit().putLong("gridCopy", future).putLong("last", future).putLong("since", now - 10000).apply();
+        ClipBridge.send(store, image, "image/png", now - 1000, false);
+        ClipBridge.send(store, image, "image/png", now - 1000, false);
+        ClipBridge.send(store, image, "image/png", now - 2000, false);
+        assertEquals(1, grid.entries.size());
+        assertTrue(store.save(source, "image/png", now - 1000, () -> true));
+        assertFalse(store.save(source, "image/png", now - 1000, () -> true));
+        assertEquals(1, store.list().size());
+    }
+
+    @Test public void screenshotsContinueAfterAClockSetBackWithoutBackfill() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        CountedDocs docs = countedDocs(ime, 200000);
+        ClipStore store = new ClipStore(ime);
+        Grid grid = grid(store);
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(1);
+            waitFor(() -> grid.entries.size() == 1 && !scanning(shelf));
+            // The clock returns by one hour. Everything recorded so far now lies in the future.
+            long hour = 3600000;
+            android.content.SharedPreferences.Editor edit = store.prefs.edit();
+            for (String key : new String[]{"lastShot", "gridShot", "docTime", "shotSourceTime"})
+                edit.putLong(key, store.prefs.getLong(key, 0) + hour);
+            edit.apply();
+            docs.offsets = new long[]{hour, -60000};
+            polls(shelf, 2);
+            assertEquals("an earlier capture must not be added later", 1, grid.entries.size());
+            assertNull(store.latest());
+            docs.offsets = new long[]{hour, -60000, System.currentTimeMillis() - docs.taken};
+            Thread.sleep(5);
+            polls(shelf, 2);
+            assertEquals(2, grid.entries.size());
+            assertEquals(docs.taken + docs.offsets[2], (long) grid.entries.get(1).getAsLong("time_stamp"));
+            // The clock reaches the original capture again. It has already been handed over.
+            java.util.Set<String> skipped = store.prefs.getStringSet("skipped", java.util.Collections.emptySet());
+            assertEquals(1, skipped.size());
+            assertTrue(skipped.iterator().next().startsWith((docs.taken + hour) + ":"));
+        } finally { shelf.close(); }
+    }
+
+    private java.util.Set<Uri> grants() {
+        java.util.Set<Uri> uris = new java.util.HashSet<>();
+        for (android.content.UriPermission grant : RuntimeEnvironment.getApplication().getContentResolver().getPersistedUriPermissions())
+            if (grant.isReadPermission()) uris.add(grant.getUri());
+        return uris;
+    }
+
+    @Test public void changingTheFolderReturnsOnlyThePreviousGrant() throws Exception {
+        ClipStore store = new ClipStore(RuntimeEnvironment.getApplication());
+        int read = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        Uri old = grantFolder(store, System.currentTimeMillis() - 1000);
+        Uri other = Uri.parse("content://synthetic.backup/tree/exports");
+        store.app.getContentResolver().takePersistableUriPermission(other, read);
+        Uri next = android.provider.DocumentsContract.buildTreeDocumentUri(old.getAuthority(), "primary:Pictures/Screenshots");
+        ClipPicker picker = Robolectric.buildActivity(ClipPicker.class).create().get();
+        picker.onActivityResult(1, android.app.Activity.RESULT_OK, folderResult(next));
+        assertEquals(next.toString(), store.prefs.getString("tree", null));
+        assertTrue(store.shotSince() > 0);
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList(next, other)), grants());
+        // Selecting the same folder again must keep it readable.
+        picker = Robolectric.buildActivity(ClipPicker.class).create().get();
+        picker.onActivityResult(1, android.app.Activity.RESULT_OK, folderResult(next));
+        assertTrue(store.shotSince() > 0);
+        assertTrue(grants().contains(next));
+    }
+
+    @Test public void failedFolderChangeReturnsTheNewGrantAndKeepsTheOldOne() throws Exception {
+        ClipStore store = new ClipStore(RuntimeEnvironment.getApplication());
+        Uri old = grantFolder(store, System.currentTimeMillis() - 1000);
+        // Another component switches Samsung's setting off again while the folder is being enabled.
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener veto = (prefs, key) -> {
+            if (prefs.getBoolean(ClipStore.SAMSUNG_SHOTS, false))
+                prefs.edit().putBoolean(ClipStore.SAMSUNG_SHOTS, false).apply();
+        };
+        store.settings[0].registerOnSharedPreferenceChangeListener(veto);
+        try {
+            Uri next = android.provider.DocumentsContract.buildTreeDocumentUri(old.getAuthority(), "primary:Pictures/Screenshots");
+            ClipPicker picker = Robolectric.buildActivity(ClipPicker.class).create().get();
+            picker.onActivityResult(1, android.app.Activity.RESULT_OK, folderResult(next));
+            assertEquals(0, store.shotSince());
+            assertEquals(java.util.Collections.singleton(old), grants());
+            assertEquals(old.toString(), store.prefs.getString("tree", null));
+        } finally { store.settings[0].unregisterOnSharedPreferenceChangeListener(veto); }
+    }
+
+    @Test public void revokedGrantRemovesTheVisiblePreviewShortlyAfter() throws Exception {
+        Ime ime = Robolectric.buildService(Ime.class).get();
+        countedDocs(ime, 15000);
+        Grid grid = grid(new ClipStore(ime));
+        ClipShelf shelf = new ClipShelf(ime, () -> {});
+        try {
+            idle(1);
+            waitFor(() -> grid.entries.size() == 1 && shelf.quick() != null);
+            File shown = shelf.store.latest();
+            assertTrue(shelf.previewable(shown));
+            ime.getContentResolver().releasePersistableUriPermission(screenshotFolder(),
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            assertNull("no file may be served without the grant", shelf.store.find(shelf.store.uri(shown)));
+            idle(1100);
+            assertFalse(shelf.previewable(shown));
+        } finally { shelf.close(); }
+    }
+
+    @Test public void idleRowLeavesRoomForTheMicrophone() throws Exception {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        WindowIme ime = Robolectric.buildService(WindowIme.class).get();
+        ime.window = new android.app.Dialog(host);
+        ime.window.setContentView(new FrameLayout(host));
+        ime.window.show();
+        SamsungCandidates row = new SamsungCandidates(ime);
+        try {
+            row.showIdle();
+            row.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY));
+            row.layout(0, 0, 400, 48);
+            assertEquals(400, row.getChildAt(0).getWidth());
+            row.addTool(new android.widget.ImageButton(ime));
+            row.showRow();
+            row.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY));
+            row.layout(0, 0, 400, 48);
+            assertEquals(48, row.getChildAt(1).getWidth());
+            assertEquals(400, row.getChildAt(1).getRight());
+        } finally {
+            row.hideRow();
+            ime.window.dismiss();
+            host.finish();
+        }
     }
 }

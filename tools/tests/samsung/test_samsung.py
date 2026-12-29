@@ -95,7 +95,7 @@ class SamsungTest(unittest.TestCase):
         self.assertIsNotNone(lib, "Run ./gradlew --version to fetch the wrapper distribution")
         patches = ROOT / "patches/src/main/kotlin/org/ungoogled/patches"
         sources = [patches / "samsung" / src for src in ("OneUiMembers.kt", "FieldSetter.kt", "StringLiterals.kt")]
-        sources += [patches / "coloroslauncher/misc/HiddenApis.kt", HERE / "FieldChecks.kt"]
+        sources += [patches / "shared/Instructions.kt", patches / "coloroslauncher/misc/HiddenApis.kt", HERE / "FieldChecks.kt"]
         with TemporaryDirectory() as temp:
             subprocess.run([
                 "java", "-cp", str(lib / "*"), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",

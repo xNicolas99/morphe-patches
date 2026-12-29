@@ -18,10 +18,20 @@ public final class PendingIntents {
     private PendingIntents() {
     }
 
+    /** Flags of the call, not of the PendingIntent it answers. */
+    private static final int CALL_FLAGS =
+            PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_UPDATE_CURRENT;
+
     private static PendingIntent remember(PendingIntent pi, String type, int requestCode, Intent intent, int flags) {
         if (pi != null && intent != null) {
             synchronized (RECIPES) {
-                RECIPES.put(pi, type + "|" + requestCode + "|" + flags + "|" + intent.toUri(Intent.URI_INTENT_SCHEME));
+                // Android answers with the one that is there, extras included, unless the call replaces it.
+                String made = RECIPES.remove(pi);
+                if (made == null || (flags & (PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_UPDATE_CURRENT)) != 0) {
+                    made = type + "|" + requestCode + "|" + flags + "|" + intent.toUri(Intent.URI_INTENT_SCHEME);
+                }
+                // Put anew, so the entry lives as long as this object rather than an equal earlier one.
+                RECIPES.put(pi, made);
             }
         }
         return pi;
@@ -46,12 +56,32 @@ public final class PendingIntents {
         }
     }
 
+    /**
+     * What Android tells PendingIntents apart by, of a recipe: type, request code, lasting flags and the intent without
+     * its extras and flags (Intent.filterEquals). The app may ask for the same one with other extras or call flags.
+     */
+    static String identity(String recipe) {
+        try {
+            String[] parts = recipe.split("\\|", 4);
+            Intent intent = Intent.parseUri(parts[3], Intent.URI_INTENT_SCHEME);
+            intent.replaceExtras((android.os.Bundle) null);
+            intent.setFlags(0);
+            intent.setSourceBounds(null);
+            intent.setSelector(null);
+            return parts[0] + "|" + parts[1] + "|" + (Integer.parseInt(parts[2]) & ~CALL_FLAGS) + "|"
+                    + intent.toUri(Intent.URI_INTENT_SCHEME);
+        } catch (Exception e) {
+            return recipe;
+        }
+    }
+
     /** Makes the PendingIntent a recipe describes again. */
     static PendingIntent make(Context c, String recipe) {
         try {
             String[] parts = recipe.split("\\|", 4);
             int requestCode = Integer.parseInt(parts[1]);
-            int flags = Integer.parseInt(parts[2]);
+            // One that is there gets the recipe's extras; it is not cancelled, other watches may use it.
+            int flags = Integer.parseInt(parts[2]) & ~CALL_FLAGS | PendingIntent.FLAG_UPDATE_CURRENT;
             Intent intent = Intent.parseUri(parts[3], Intent.URI_INTENT_SCHEME);
             switch (parts[0]) {
                 case "service":

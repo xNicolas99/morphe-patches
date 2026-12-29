@@ -105,7 +105,7 @@ public final class MediaRequestActivity extends Activity {
             close(Environment.isExternalStorageManager());
         } else if (requestCode == SETTINGS) {
             if (Log.isLoggable(MediaRequests.TAG, Log.DEBUG)) {
-                Log.d(MediaRequests.TAG, "media management now " + MediaStore.canManageMedia(this));
+                Log.d(MediaRequests.TAG, "media management now " + MediaRequests.managesMedia(this));
             }
             ask();
         } else if (requestCode == ASK) {

@@ -23,9 +23,14 @@ STUBS = {
     "android.content.ClipboardManager": """
         public interface OnPrimaryClipChangedListener { void onPrimaryClipChanged(); }
         public OnPrimaryClipChangedListener listener;
-        public int registrations;
+        public int registrations, reads;
         public ClipData clip;
-        public ClipData getPrimaryClip() { return clip; }
+        public ClipDescription announced;
+        public ClipDescription getPrimaryClipDescription() {
+            if (announced != null) return announced;
+            return clip == null ? null : clip.getDescription();
+        }
+        public ClipData getPrimaryClip() { reads++; return clip; }
         public void addPrimaryClipChangedListener(OnPrimaryClipChangedListener next) {
             if (++registrations == 1) throw new SecurityException();
             listener = next;

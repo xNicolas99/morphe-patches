@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.util.Log;
 import android.widget.Toast;
 
 /**
@@ -16,7 +15,6 @@ import android.widget.Toast;
  * editors (Android's "Edit" with the video), or a message says none is installed.
  */
 public final class VideoEdits {
-    private static final String TAG = "UA";
     private static final ComponentName EDITOR_LITE =
             new ComponentName("com.samsung.app.newtrim", "com.samsung.app.newtrim.trimactivity.TrimActivity");
 
@@ -45,7 +43,7 @@ public final class VideoEdits {
         try {
             activity.startActivity(edit);
         } catch (ActivityNotFoundException | SecurityException e) {
-            Log.w(TAG, "no video editor: " + e);
+            Logs.w("no video editor", e);
             Toast.makeText(activity, noEditorMessage(activity), Toast.LENGTH_SHORT).show();
         }
         return true;

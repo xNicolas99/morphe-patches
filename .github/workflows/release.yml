@@ -1,7 +1,9 @@
 name: Build and verify Morphe bundle
 
+# Work branches are checked through their pull request. Without one, start the workflow by hand.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -15,23 +17,21 @@ permissions:
 
 jobs:
   verify:
-    runs-on: >-
-      ${{ github.repository == 'xNicolas99/morphe-patches' && github.ref == 'refs/heads/main' &&
-          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-          fromJSON('["self-hosted", "Linux", "X64", "morphe-patches"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      pending: ${{ steps.release.outputs.pending }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Provide Python on the Debian runner
-        if: runner.environment == 'self-hosted'
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: latest-known
-          python-version: '3.13'
-          activate-environment: true
-          venv-path: ${{ runner.temp }}/morphe-python
-          enable-cache: false
+      - name: Look for an unpublished version
+        id: release
+        run: |
+          pending=$(python3 -B tools/signing/publish.py pending)
+          echo "pending=$pending" >> "$GITHUB_OUTPUT"
+      - name: Test signing with throwaway keys
+        # Same interpreter as the sign and publish jobs. It has the cryptography package.
+        run: /usr/bin/python3 -B tools/signing/test_bundle.py
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -56,12 +56,30 @@ jobs:
           path: build/portable/
           if-no-files-found: error
 
+  android:
+    # Offline Robolectric suites on Android 13 and 15. No APK and no account involved.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch pinned tools
+        run: |
+          python3 -B tools/fetch_build_inputs.py "$RUNNER_TEMP/deps" --linux-tests
+          python3 -B tools/fetch_test_inputs.py "$RUNNER_TEMP/robolectric"
+      - name: Test on Android 13 and 15
+        run: tools/check-android.sh "$RUNNER_TEMP/deps" "$RUNNER_TEMP/robolectric"
+
   draft:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.draft_version != '' && github.repository == 'xNicolas99/morphe-patches'
-    needs: verify
+    needs: [verify, android]
     permissions:
       contents: write
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -77,3 +95,69 @@ jobs:
           gh release create "v$VERSION" "patches-$VERSION.mpp" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
             --title "Nicolas Patches $VERSION" --notes "$(jq -r .description patches-bundle.json)"
+
+  # A merge to main with a new version in gradle.properties signs and publishes it.
+  # The environment holds the key and only admits main, see tools/signing/README.md.
+  sign:
+    if: >-
+      needs.verify.outputs.pending == 'true' && github.event_name != 'pull_request'
+      && github.ref == 'refs/heads/main' && github.repository == 'xNicolas99/morphe-patches'
+    needs: [verify, android]
+    environment: morphe-signing
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: morphe-bundle
+          path: ${{ runner.temp }}/bundle
+      - name: Sign with the source key
+        env:
+          MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
+        run: |
+          if [[ -z "$MORPHE_SIGNING_KEY" ]]; then
+            echo "::error::Add MORPHE_SIGNING_KEY to the morphe-signing environment, then run this job again."
+            exit 1
+          fi
+          private=$(mktemp -d)
+          trap 'rm -rf "$private"' EXIT
+          (umask 077; printf '%s\n' "$MORPHE_SIGNING_KEY" > "$private/key")
+          unset MORPHE_SIGNING_KEY
+          version=$(sed -nE 's/^version *= *//p' gradle.properties)
+          (cd "$RUNNER_TEMP/bundle" && sha256sum --check SHA256SUMS)
+          python3 -B tools/signing/publish.py manifest "$RUNNER_TEMP/source.json"
+          /usr/bin/python3 -B tools/signing/bundle.py sign --key "$private/key" --manifest "$RUNNER_TEMP/source.json" \
+            --pin patches-bundle.json --out "$RUNNER_TEMP/signed" "$RUNNER_TEMP/bundle/patches-$version.mpp"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: morphe-signed
+          path: ${{ runner.temp }}/signed/
+          if-no-files-found: error
+
+  publish:
+    needs: sign
+    permissions:
+      contents: write
+    concurrency:
+      group: morphe-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: morphe-signed
+          path: ${{ runner.temp }}/signed
+      - name: Publish the package, then the source on main
+        run: /usr/bin/python3 -B tools/signing/publish.py publish "$RUNNER_TEMP/signed"
+      - name: Bring dev to the released commit
+        # A push with the workflow token starts no other workflow.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B .github/scripts/test_project_docs.py
+          GITHUB_SHA=$(git rev-parse HEAD) bash .github/scripts/sync_morphe_dev.sh

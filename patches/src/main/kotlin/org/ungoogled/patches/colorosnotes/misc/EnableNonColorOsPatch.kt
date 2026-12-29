@@ -44,6 +44,8 @@ private val lockActivityPatch = resourcePatch(
                     setAttribute("android:exported", "false")
                     setAttribute("android:excludeFromRecents", "true")
                     setAttribute("android:theme", "@android:style/Theme.Translucent.NoTitleBar")
+                    // The prompt stays up while the phone is turned.
+                    setAttribute("android:configChanges", "orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode")
                 },
             )
         }

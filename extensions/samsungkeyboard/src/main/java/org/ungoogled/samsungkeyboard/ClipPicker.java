@@ -1,7 +1,6 @@
 package org.ungoogled.samsungkeyboard;
 
 import android.app.Activity;
-import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -28,11 +27,14 @@ public final class ClipPicker extends Activity {
         String previous = store.prefs.getString("tree", null);
         store.disableScreenshots();
         ClipStore.run(store::list);
-        if (previous != null) {
-            try {
-                store.app.getContentResolver().releasePersistableUriPermission(Uri.parse(previous), READ);
-            } catch (RuntimeException ignored) {}
-        }
+        if (previous != null) release(store, Uri.parse(previous));
+    }
+
+    // Only for the folder kept in "tree". Other grants of the keyboard are not ours to return.
+    private static void release(ClipStore store, Uri folder) {
+        try {
+            store.app.getContentResolver().releasePersistableUriPermission(folder, READ);
+        } catch (RuntimeException ignored) {}
     }
 
     static Intent folderIntent(String brand, String manufacturer) {
@@ -72,12 +74,20 @@ public final class ClipPicker extends Activity {
                 Toast.makeText(this, ClipStatus.LOCKED.toString(), Toast.LENGTH_LONG).show();
                 return;
             }
-            ContentResolver resolver = getContentResolver();
-            resolver.takePersistableUriPermission(uri, READ);
-            if (!store.enableScreenshots(uri)) {
+            String tree = store.prefs.getString("tree", null);
+            Uri previous = tree == null ? null : Uri.parse(tree);
+            boolean held = store.hasFolderGrant(uri), enabled = false;
+            getContentResolver().takePersistableUriPermission(uri, READ);
+            try {
+                enabled = store.enableScreenshots(uri);
+            } finally {
+                if (!enabled && !held) release(store, uri);
+            }
+            if (!enabled) {
                 error();
                 return;
             }
+            if (previous != null && !previous.equals(uri)) release(store, previous);
             Toast.makeText(this, ClipShelf.text("Neue Screenshots werden erkannt.", "New screenshots enabled."),
                     Toast.LENGTH_SHORT).show();
         } catch (RuntimeException unavailable) {

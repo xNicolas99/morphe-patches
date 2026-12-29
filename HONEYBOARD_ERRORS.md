@@ -11,7 +11,7 @@ Beim Patchen erscheint der Code im Morphe-Protokoll. Ab dev.22 in der Tastatur d
 | Code | Was wurde erkannt? | Was hilft? |
 |---|---|---|
 | HB-CL-001 | Der Eintrag für die Anwendung fehlt im Manifest. | Original-APK prüfen. |
-| HB-CL-101 / 102 | Kein Bild vorhanden oder als sensibel gekennzeichnet. | Ein unkritisches Bild über „Bild kopieren“ testen. |
+| HB-CL-101 / 102 | Kein Bild vorhanden oder als sensibel gekennzeichnet. Die Bilddiagnose erfasst den temporären Knopf für vertraulichen Text nicht. | Ein unkritisches Bild über „Bild kopieren“ testen. |
 | HB-CL-103 | Leserecht für das kopierte Bild fehlt. | Bild erneut kopieren und direkt das Chatfeld öffnen. |
 | HB-CL-104 / 105 | Format ungeeignet oder Bildquelle nicht erreichbar. | Einzelnes PNG oder JPEG aus einer anderen App testen. |
 | HB-CL-106 / 108 | Eingabefeld unterstützt das Format nicht oder die App hat das Bild abgelehnt. | In einem bildfähigen Chatfeld testen. |
@@ -30,6 +30,8 @@ Beim Patchen erscheint der Code im Morphe-Protokoll. Ab dev.22 in der Tastatur d
 | HB-CL-310 | Android gewährt nur Zugriff auf ausgewählte Fotos. | Bei „Screenshots automatisch erkennen“ auf „Aus“ tippen und nur den lokalen Screenshot-Ordner freigeben. |
 | HB-CL-311 | Eine gültige Startzeit für die Erkennung fehlt. | Zum Neustart auf „Aus“ tippen. Außerhalb des Dialogs eine neue Aufnahme machen. |
 | HB-CL-312 | Android hat eine Medienabfrage trotz gemeldeter Fotoberechtigung abgelehnt. | Den Zugriff für die aktive Tastatur prüfen und die Zwischenablage erneut öffnen. |
+| HB-CL-313 | Der neueste Screenshot ist größer als 12 MiB, hat mehr als 32 Megapixel oder ein unpassendes Format. Die Tastatur überspringt ihn. | Einen kleineren Ausschnitt aufnehmen oder das Bild aus der Galerie teilen. |
+| HB-CL-314 | Screenshot übergeben, aber keine Anbieterprüfung in der APK lässt eigene Aufrufe der Tastatur zu. Samsung lehnt das Bild vermutlich ab. | Beim Patchen zusätzlich „Enable non-One UI ROM support“ auswählen. |
 | HB-CL-401 | Tastaturfenster nicht verfügbar. | Tastatur erneut öffnen. |
 
 ## Kosmic Shimmer

@@ -48,8 +48,72 @@ public final class ManagerChecks {
         }
     }
 
+    private static Set<String> parts(File library) {
+        return new TreeSet<>(Arrays.asList(library.list((d, name) -> name.matches("[a-f0-9]{64}"))));
+    }
+
+    /** A commit that fails or is killed halfway leaves no unnamed model files behind. */
+    private static void auditInterruptedCommit(File root, Set<String> catalog, File input, String catalogPath) throws Exception {
+        File parent = Files.createDirectory(root.toPath().resolve("interrupted")).toFile();
+        File library = new File(parent, "hb-library-v1");
+        PackStore store = new PackStore(parent, catalog);
+        // An index that cannot be replaced: the parts are moved, then writing it fails.
+        assert new File(library, "current/keep").mkdirs();
+        try (PackStore.Change tx = store.prepare(input)) {
+            try { tx.restoreDamaged(); throw new AssertionError("Index written over a directory"); }
+            catch (IOException expected) {}
+        }
+        assert parts(library).isEmpty() : parts(library);
+        assert new File(library, "current/keep").isDirectory();
+        Files.delete(library.toPath().resolve("current/keep"));
+        Files.delete(library.toPath().resolve("current"));
+
+        // Without a selection nothing says whose parts these are.
+        var orphan = library.toPath().resolve("0".repeat(64));
+        Files.write(orphan, new byte[9]);
+        store.collectUnused();
+        assert Files.exists(orphan);
+        try (PackStore.Change tx = store.prepare(input)) { tx.apply(); }
+        assert !Files.exists(orphan);
+        Set<String> selected = parts(library);
+        byte[] index = Files.readAllBytes(library.toPath().resolve("current"));
+
+        Files.write(orphan, new byte[9]);
+        File executable = new File(System.getProperty("java.home"), "bin/java");
+        Process child = new ProcessBuilder(executable.getPath(), "-ea", "-cp", System.getProperty("java.class.path"),
+                ManagerChecks.class.getName(), library.getPath(), catalogPath, input.getPath(), "--hold")
+                .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        try {
+            if (child.getInputStream().read() != 1) throw new AssertionError("Library not held");
+            store.collectUnused();
+            assert Files.exists(orphan) : "Deleted during another process's change";
+            child.getOutputStream().close();
+            if (!child.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Holder did not exit");
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+        }
+        store.collectUnused();
+        assert !Files.exists(orphan) && parts(library).equals(selected);
+        assert Arrays.equals(index, Files.readAllBytes(library.toPath().resolve("current")));
+        Files.write(library.toPath().resolve("current"), new byte[]{1, 2, 3});
+        store.collectUnused();
+        assert parts(library).equals(selected) : "Parts of an unreadable selection deleted";
+        System.out.println("Interrupted commits cleaned up, busy and unreadable libraries kept");
+    }
+
     public static void main(String[] args) throws Exception {
         File root = new File(args[0]);
+        if (args.length > 3 && "--hold".equals(args[3])) {
+            try (var channel = java.nio.channels.FileChannel.open(root.toPath().resolve(".owner"),
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE);
+                 var lock = channel.lock()) {
+                System.out.write(1);
+                System.out.flush();
+                System.in.read();
+                assert lock.isValid();
+            }
+            return;
+        }
         Set<String> catalog;
         try (FileInputStream in = new FileInputStream(args[1])) { catalog = LanguagePackPolicy.catalog(in); }
         PackStore store = new PackStore(root, catalog);
@@ -72,7 +136,14 @@ public final class ManagerChecks {
             tx.apply();
         }
         PackStore.Snapshot original = store.current();
-        if (!device) auditAbandonedTransaction(root, catalog, saved, args[1]);
+        if (!device) {
+            auditAbandonedTransaction(root, catalog, saved, args[1]);
+            auditInterruptedCommit(root, catalog, saved, args[1]);
+            // The same archive the exporter wrote and the patch accepts.
+            try (PackStore.Change large = store.prepare(new File(root, "large-config.zip"))) {
+                assert large.incoming.sizes().keySet().equals(Set.of("nl"));
+            }
+        }
         String id = original.sizes().keySet().iterator().next();
         store.remove(id);
         assert !store.current().sizes().containsKey(id);

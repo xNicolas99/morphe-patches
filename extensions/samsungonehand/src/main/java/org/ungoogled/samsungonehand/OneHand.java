@@ -19,8 +19,8 @@ public final class OneHand {
     /** One Hand Operation +'s own settings file and on/off key (its p7 helper, MODE_MULTI_PROCESS). */
     private static final String PREFS = "sidegesturepad_prefs";
     private static final String ENABLED = "sidegesturepad_enabled";
-    private static final String PACKAGE = "com.samsung.android.sidegesturepad";
-    private static final String SERVICE = PACKAGE + ".SGPService";
+    /** The app's gesture service; the class keeps its name in a copy with another package name. */
+    private static final String SERVICE = "com.samsung.android.sidegesturepad.SGPService";
 
     private static Context app;
     private static long lastToast;
@@ -131,7 +131,7 @@ public final class OneHand {
         if (c == null || !switchedOn(c)) return;
         try {
             c.startService(new Intent("com.samsung.action.SIDEGESTUREPAD_SERVICE")
-                    .setComponent(new ComponentName(PACKAGE, SERVICE)).putExtra("option", "restart"));
+                    .setComponent(new ComponentName(c, SERVICE)).putExtra("option", "restart"));
         } catch (RuntimeException e) {
             Log.w(TAG, "gesture service not restarted: " + e);
         }

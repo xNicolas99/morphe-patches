@@ -29,6 +29,11 @@ public class WidgetPermissionActivity extends Activity {
             return;
         }
         host = new AppWidgetHost(this, HOST_ID);
+        if (state != null) {
+            // Recreated under the open dialog (rotated, say): its answer still comes here.
+            id = state.getInt("id");
+            return;
+        }
         id = host.allocateAppWidgetId();
         Intent bind = new Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -40,6 +45,12 @@ public class WidgetPermissionActivity extends Activity {
         } catch (RuntimeException e) {
             done();
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt("id", id);
     }
 
     @Override

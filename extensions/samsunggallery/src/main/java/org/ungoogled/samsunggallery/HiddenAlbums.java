@@ -3,7 +3,6 @@ package org.ungoogled.samsunggallery;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.net.Uri;
-import android.util.Log;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,7 +14,6 @@ import java.util.regex.Pattern;
  * out albums whose files have is_hide = 1.
  */
 public final class HiddenAlbums {
-    private static final String TAG = "UA";
     private static final Pattern BUCKET = Pattern.compile("^\\s*bucket_id\\s*=\\s*(-?\\d+)\\s*$");
 
     private HiddenAlbums() {
@@ -31,7 +29,7 @@ public final class HiddenAlbums {
         try {
             return MediaMirror.setAlbumHidden(Long.parseLong(bucket.group(1)), hide > 0);
         } catch (RuntimeException e) {
-            Log.w(TAG, "hide album: " + e);
+            Logs.w("hide album", e);
             return 0;
         }
     }

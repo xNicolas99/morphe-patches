@@ -3,11 +3,13 @@ package org.ungoogled.coloroslauncher;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.Build;
 import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -68,10 +70,24 @@ final class Profiles {
         for (LauncherActivityInfo activity : apps.getActivityList(pkg, user)) {
             if (component != null && !component.equals(activity.getComponentName())) continue;
             ResolveInfo info = new ResolveInfo();
-            info.activityInfo = activity.getActivityInfo();
+            info.activityInfo = activityInfo(activity);
             found.add(info);
         }
         return found;
+    }
+
+    /** LauncherActivityInfo.getActivityInfo() is Android 12's; on Android 11 the same from what it does tell. */
+    private static ActivityInfo activityInfo(LauncherActivityInfo activity) {
+        if (Build.VERSION.SDK_INT >= 31) return activity.getActivityInfo();
+        ActivityInfo info = new ActivityInfo();
+        info.packageName = activity.getComponentName().getPackageName();
+        info.name = activity.getComponentName().getClassName();
+        info.applicationInfo = activity.getApplicationInfo();
+        info.processName = info.applicationInfo.processName;
+        info.nonLocalizedLabel = activity.getLabel();
+        info.enabled = true;
+        info.exported = true;
+        return info;
     }
 
     private static ApplicationInfo applicationInfo(String pkg, int flags, int id) {
