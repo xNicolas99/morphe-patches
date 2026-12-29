@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -32,13 +33,21 @@ public final class Wallpapers {
         }
         if (name.equals("semGetWallpaperComponent") && args != null && args.length > 0 && args[0] instanceof Integer) {
             try {
-                WallpaperInfo info = ((WallpaperManager) target).getWallpaperInfo((Integer) args[0]);
+                WallpaperInfo info = info((WallpaperManager) target, (Integer) args[0]);
                 return info == null ? null : info.getComponent();
             } catch (RuntimeException e) {
                 return null;
             }
         }
         return NONE;
+    }
+
+    /** The live wallpaper of the screen [which] names (FLAG_SYSTEM, FLAG_LOCK). */
+    private static WallpaperInfo info(WallpaperManager manager, int which) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return manager.getWallpaperInfo(which);
+        // Before Android 14 only the home screen had a live wallpaper of its own.
+        int screens = which & (WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK);
+        return screens == WallpaperManager.FLAG_LOCK ? null : manager.getWallpaperInfo();
     }
 
     private static void preview(ComponentName component) {

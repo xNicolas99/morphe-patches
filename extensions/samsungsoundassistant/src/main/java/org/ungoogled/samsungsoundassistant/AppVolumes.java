@@ -20,6 +20,8 @@ import java.util.Map;
  */
 public final class AppVolumes {
     private static final String TAG = "UA";
+    /** Before an app's uid: the key of its volume. */
+    private static final String VOLUME = "app_volume_";
     /** Session -> its effect, and session -> the package that announced it. */
     private static final SparseArray<DynamicsProcessing> EFFECTS = new SparseArray<>();
     private static final Map<Integer, String> OWNERS = new HashMap<>();
@@ -32,12 +34,12 @@ public final class AppVolumes {
     }
 
     public static int get(Context c, int uid) {
-        return prefs(c).getInt("app_volume_" + uid, 100);
+        return prefs(c).getInt(VOLUME + uid, 100);
     }
 
     public static void set(Context c, int uid, int volume) {
         volume = Math.max(0, Math.min(100, volume));
-        prefs(c).edit().putInt("app_volume_" + uid, volume).apply();
+        prefs(c).edit().putInt(VOLUME + uid, volume).apply();
         synchronized (EFFECTS) {
             for (Map.Entry<Integer, String> e : OWNERS.entrySet()) {
                 if (uid(c, e.getValue()) == uid) apply(c, e.getKey(), e.getValue());
@@ -46,12 +48,34 @@ public final class AppVolumes {
         AppVolumeService.update(c);
     }
 
-    /** Whether any app is turned down, so the service is needed. */
+    /** Whether any app still on the phone is turned down, so the service is needed. */
     static boolean anyDown(Context c) {
         for (Map.Entry<String, ?> e : prefs(c).getAll().entrySet()) {
-            if (e.getKey().startsWith("app_volume_") && e.getValue() instanceof Integer && (Integer) e.getValue() < 100) return true;
+            if (!e.getKey().startsWith(VOLUME) || !(e.getValue() instanceof Integer) || (Integer) e.getValue() >= 100) continue;
+            try {
+                if (used(c, Integer.parseInt(e.getKey().substring(VOLUME.length())))) return true;
+            } catch (NumberFormatException wrong) {
+                // Not a volume.
+            }
         }
         return false;
+    }
+
+    /** Whether an app of this uid is installed. */
+    private static boolean used(Context c, int uid) {
+        try {
+            String[] names = c.getPackageManager().getPackagesForUid(uid);
+            return names != null && names.length > 0;
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /** An app was uninstalled: its volume goes, so a later app that gets the same uid does not start turned down. */
+    static void onRemoved(Context c, Intent intent) {
+        int uid = intent.getIntExtra(Intent.EXTRA_UID, -1);
+        if (uid < 0 || intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) || used(c, uid)) return;
+        prefs(c).edit().remove(VOLUME + uid).apply();
     }
 
     private static int uid(Context c, String pkg) {

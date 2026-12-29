@@ -41,8 +41,16 @@ public final class EventDelegation {
     private static final String FILE = "ungoogled_event_delegation.json";
     static final String ACTION_SYNC = "org.ungoogled.samsungroutines.SYNC_EVENT_DELEGATION";
 
+    /** A registration at work in the engine process: its receiver or observer, and what it fires. */
+    private static final class Watch {
+        Object watcher;
+        /** The file's entry it was made from. */
+        String entry;
+        volatile PendingIntent pi;
+    }
+
     /** Live registrations in the engine process, by key. */
-    private static final Map<String, Object> LIVE = new HashMap<>();
+    private static final Map<String, Watch> LIVE = new HashMap<>();
     private static Handler main;
 
     private EventDelegation() {
@@ -61,7 +69,7 @@ public final class EventDelegation {
             entry.put("kind", "filter");
             entry.put("filter", filterJson(filter));
             entry.put("pi", recipe);
-            edit(c, key("filter", filterJson(filter).toString(), recipe), entry);
+            edit(c, key(entry), entry);
         } catch (JSONException e) {
             Log.w(TAG, "event delegation", e);
         }
@@ -71,7 +79,11 @@ public final class EventDelegation {
         String recipe = PendingIntents.recipe(pi);
         if (filter == null || recipe == null) return;
         try {
-            edit(c, key("filter", filterJson(filter).toString(), recipe), null);
+            JSONObject entry = new JSONObject();
+            entry.put("kind", "filter");
+            entry.put("filter", filterJson(filter));
+            entry.put("pi", recipe);
+            edit(c, key(entry), null);
         } catch (JSONException e) {
             Log.w(TAG, "event delegation", e);
         }
@@ -85,7 +97,7 @@ public final class EventDelegation {
             entry.put("kind", "uri");
             entry.put("uri", uri.toString());
             entry.put("pi", recipe);
-            edit(c, key("uri", uri.toString(), recipe), entry);
+            edit(c, key(entry), entry);
         } catch (JSONException e) {
             Log.w(TAG, "event delegation", e);
         }
@@ -94,15 +106,26 @@ public final class EventDelegation {
     public static void unregister(Context c, Uri uri, PendingIntent pi) {
         String recipe = PendingIntents.recipe(pi);
         if (uri == null || recipe == null) return;
-        edit(c, key("uri", uri.toString(), recipe), null);
+        try {
+            JSONObject entry = new JSONObject();
+            entry.put("kind", "uri");
+            entry.put("uri", uri.toString());
+            entry.put("pi", recipe);
+            edit(c, key(entry), null);
+        } catch (JSONException e) {
+            Log.w(TAG, "event delegation", e);
+        }
     }
 
     public static void unregisterAll(Context c) {
         edit(c, null, null);
     }
 
-    private static String key(String kind, String what, String recipe) {
-        return kind + "\n" + what + "\n" + recipe;
+    /** An entry's place in the file: what is watched and which PendingIntent fires (see PendingIntents.identity). */
+    private static String key(JSONObject entry) throws JSONException {
+        String kind = entry.getString("kind");
+        String what = "filter".equals(kind) ? entry.getJSONObject("filter").toString() : entry.getString("uri");
+        return kind + "\n" + what + "\n" + PendingIntents.identity(entry.getString("pi"));
     }
 
     private static JSONObject filterJson(IntentFilter f) throws JSONException {
@@ -160,6 +183,8 @@ public final class EventDelegation {
             } else if (entry == null) {
                 all.remove(key);
             } else {
+                // Tells the engine to take the PendingIntent anew: the app may have cancelled an equal earlier one.
+                entry.put("at", System.nanoTime());
                 all.put(key, entry);
             }
             AtomicFile atomic = new AtomicFile(f);
@@ -187,12 +212,25 @@ public final class EventDelegation {
     }
 
     private static JSONObject read(File f) {
+        JSONObject stored;
         try {
             byte[] bytes = new AtomicFile(f).readFully();
-            return new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+            stored = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
         } catch (IOException | JSONException e) {
             return new JSONObject();
         }
+        // Earlier versions had the whole recipe in the key: such entries move to today's key, the last one wins.
+        JSONObject all = new JSONObject();
+        for (Iterator<String> keys = stored.keys(); keys.hasNext(); ) {
+            String key = keys.next();
+            try {
+                JSONObject entry = stored.getJSONObject(key);
+                all.put(key(entry), entry);
+            } catch (JSONException e) {
+                Log.w(TAG, "event delegation: unreadable entry skipped", e);
+            }
+        }
+        return all;
     }
 
     // The engine process
@@ -207,10 +245,10 @@ public final class EventDelegation {
         final Context c = context.getApplicationContext();
         if (main == null) main = new Handler(Looper.getMainLooper());
         JSONObject all = read(file(c));
-        for (Iterator<Map.Entry<String, Object>> it = LIVE.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<String, Object> live = it.next();
+        for (Iterator<Map.Entry<String, Watch>> it = LIVE.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, Watch> live = it.next();
             if (all.has(live.getKey())) continue;
-            Object o = live.getValue();
+            Object o = live.getValue().watcher;
             try {
                 if (o instanceof BroadcastReceiver) c.unregisterReceiver((BroadcastReceiver) o);
                 else if (o instanceof ContentObserver) c.getContentResolver().unregisterContentObserver((ContentObserver) o);
@@ -221,31 +259,42 @@ public final class EventDelegation {
         }
         for (Iterator<String> keys = all.keys(); keys.hasNext(); ) {
             String key = keys.next();
-            if (LIVE.containsKey(key)) continue;
             try {
                 JSONObject entry = all.getJSONObject(key);
-                final PendingIntent pi = PendingIntents.make(c, entry.getString("pi"));
+                Watch live = LIVE.get(key);
+                if (live != null && live.entry.equals(entry.toString())) continue;
+                PendingIntent pi = PendingIntents.make(c, entry.getString("pi"));
                 if (pi == null) continue;
+                if (live != null) {
+                    live.pi = pi;
+                    live.entry = entry.toString();
+                    continue;
+                }
+                final Watch watch = new Watch();
+                watch.pi = pi;
+                watch.entry = entry.toString();
                 if ("filter".equals(entry.getString("kind"))) {
                     BroadcastReceiver receiver = new BroadcastReceiver() {
                         @Override
                         public void onReceive(Context ctx, Intent intent) {
                             // One UI reports changes, not the current sticky state at registration.
                             if (isInitialStickyBroadcast()) return;
-                            fire(c, pi, intent);
+                            fire(c, watch.pi, intent);
                         }
                     };
                     c.registerReceiver(receiver, filterOf(entry.getJSONObject("filter")), null, main, Context.RECEIVER_EXPORTED);
-                    LIVE.put(key, receiver);
+                    watch.watcher = receiver;
+                    LIVE.put(key, watch);
                 } else {
                     ContentObserver observer = new ContentObserver(main) {
                         @Override
                         public void onChange(boolean selfChange, Uri uri) {
-                            fire(c, pi, null);
+                            fire(c, watch.pi, null);
                         }
                     };
                     c.getContentResolver().registerContentObserver(Uri.parse(entry.getString("uri")), true, observer);
-                    LIVE.put(key, observer);
+                    watch.watcher = observer;
+                    LIVE.put(key, watch);
                 }
             } catch (JSONException | RuntimeException e) {
                 Log.w(TAG, "event delegation: could not register " + key, e);

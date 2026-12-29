@@ -117,7 +117,7 @@ public final class Guards {
             // Not that method on this phone: the field below.
         }
         for (Field field : WindowManager.LayoutParams.class.getDeclaredFields()) {
-            if (field.getType() != int.class || !field.getName().toLowerCase().contains("extensionflags")) continue;
+            if (field.getType() != int.class || !field.getName().toLowerCase(java.util.Locale.ROOT).contains("extensionflags")) continue;
             try {
                 field.setAccessible(true);
                 field.setInt(params, 0);

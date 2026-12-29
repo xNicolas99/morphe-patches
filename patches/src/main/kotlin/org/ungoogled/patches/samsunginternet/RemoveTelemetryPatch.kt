@@ -147,6 +147,8 @@ val removeTelemetryPatch = bytecodePatch(
             ((it as? ReferenceInstruction)?.reference as? StringReference)?.string
         }
         if ("enable-safe-browsing" !in switches) throw PatchException("SBrowserCommandLine.initialize no longer builds the command line")
+        // Chromium keeps the last value of a switch: one the app sets itself would replace this one.
+        if ("disable-features" in switches) log.warning("Telemetry: the app sets disable-features itself, the autofill server may stay on")
         initialize.addInstructions(
             0,
             """

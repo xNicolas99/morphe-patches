@@ -214,7 +214,7 @@ final class IconPack {
         }
         if (original == null) return null;
         Drawable back = backs.isEmpty() ? null
-                : drawable(backs.get(Math.abs(info.packageName.hashCode()) % backs.size()), dpi);
+                : drawable(backs.get(Math.abs(info.packageName.hashCode() % backs.size())), dpi);
         Drawable maskDrawable = mask != null ? drawable(mask, dpi) : null;
         Drawable uponDrawable = upon != null ? drawable(upon, dpi) : null;
 

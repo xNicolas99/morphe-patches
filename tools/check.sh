@@ -57,6 +57,7 @@ java -cp "$tmp:$MORPHE_JAR" ApiCheck "$deps/android-36/api-versions.xml" "$bundl
 java -cp "$tmp:$MORPHE_JAR" PatchGraph "$bundle"
 python3 -B tools/tests/catalog.py "$out"
 python3 -B tools/tests/coloros_copies.py
+python3 -B tools/tests/renamed_packages.py
 python3 -B tools/tests/kosmic/render.py
 python3 -B tools/tests/completion/candidates.py
 python3 -B tools/tests/completion/fixture.py "$deps" "$bundle"

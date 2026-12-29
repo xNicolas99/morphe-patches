@@ -22,11 +22,20 @@ import java.io.OutputStream;
 public final class EditActivity extends Activity {
     private static final String EDITOR = "com.samsung.android.app.smartcapture.screenwriter.ScreenWriterActivity";
     private static final int PICK = 1;
+    private static final String COPYING = "copying";
+
+    /** The picture being copied. */
+    private Uri copying;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (savedInstanceState != null) return;
+        if (savedInstanceState != null) {
+            // Made anew while copying (a rotation): the copy starts again for this one.
+            Uri unfinished = savedInstanceState.getParcelable(COPYING, Uri.class);
+            if (unfinished != null) open(unfinished);
+            return;
+        }
         Uri image = image(getIntent());
         if (image != null) {
             open(image);
@@ -38,6 +47,12 @@ public final class EditActivity extends Activity {
             Log.w(Projection.TAG, "no picture picker", e);
             finish();
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (copying != null) state.putParcelable(COPYING, copying);
     }
 
     private static Uri image(Intent intent) {
@@ -58,8 +73,21 @@ public final class EditActivity extends Activity {
         finish();
     }
 
+    /** Copies the picture away from the main thread (it may come from the network), then opens the editor. */
     private void open(Uri image) {
-        File copy = copy(image);
+        copying = image;
+        // Older copies go, before another one can be on its way.
+        File[] old = new File(getCacheDir(), "edit").listFiles();
+        if (old != null) for (File f : old) f.delete();
+        new Thread(() -> {
+            File copy = copy(image);
+            runOnUiThread(() -> {
+                if (!isDestroyed() && !isFinishing()) edit(copy);
+            });
+        }, "edit-copy").start();
+    }
+
+    private void edit(File copy) {
         if (copy == null) {
             int text = getResources().getIdentifier("not_support_msg", "string", getPackageName());
             if (text != 0) Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
@@ -83,11 +111,9 @@ public final class EditActivity extends Activity {
         finish();
     }
 
-    /** The picture as a file the editor can read (it works on paths), in the cache; older copies go. */
+    /** The picture as a file the editor can read (it works on paths), in the cache. */
     private File copy(Uri image) {
         File dir = new File(getCacheDir(), "edit");
-        File[] old = dir.listFiles();
-        if (old != null) for (File f : old) f.delete();
         if (!dir.isDirectory() && !dir.mkdirs()) return null;
         String type = getContentResolver().getType(image);
         String extension = type != null && type.contains("jpeg") ? ".jpg" : type != null && type.contains("webp") ? ".webp" : ".png";

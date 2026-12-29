@@ -6,7 +6,8 @@ package org.ungoogled.samsungfinder;
  * built-in sources, and its own switch in "Apps to search in".
  */
 public final class Sources {
-    static final String PREFIX = "com.samsung.android.app.galaxyfinder.ungoogled.";
+    /** After the app's package, in the authorities of this port's sources. */
+    private static final String OWN = ".ungoogled.";
 
     /**
      * Sources Finder fills itself from the network with Samsung's own keys (YouTube's and Spotify's web APIs, Melon,
@@ -14,6 +15,7 @@ public final class Sources {
      */
     private static final String[] ONLINE = {
         "com.google.android.youtube/", "com.spotify.music/", "com.iloen.melon/", "com.sec.android.app.samsungapps",
+        // Also with the package a copy got from "Change package name", see online().
         "com.samsung.android.app.galaxyfinder/branch",
     };
 
@@ -21,10 +23,25 @@ public final class Sources {
     }
 
     public static String key(String packageName, String authority) {
-        if (authority != null && authority.startsWith(PREFIX)) {
-            return packageName + "/" + authority.substring(PREFIX.length());
+        // Android keeps the authorities under the app's package, also in a renamed copy.
+        String prefix = packageName + OWN;
+        if (authority != null && authority.startsWith(prefix)) {
+            return packageName + "/" + authority.substring(prefix.length());
         }
         return packageName;
+    }
+
+    /** Whether [key] is Finder's own built-in source [name] under the package this copy runs as. */
+    private static boolean own(String key, String name) {
+        android.content.Context context = App.context();
+        return context != null && key.equals(context.getPackageName() + "/" + name);
+    }
+
+    private static boolean online(String key) {
+        for (String online : ONLINE) {
+            if (key.startsWith(online)) return true;
+        }
+        return own(key, "branch");
     }
 
     /** Removes the online sources (see ONLINE) from Finder's list of sources. */
@@ -33,10 +50,7 @@ public final class Sources {
         sources.removeIf(source -> {
             try {
                 Object key = source.getClass().getMethod("getInformantKey").invoke(source);
-                if (!(key instanceof String)) return false;
-                for (String online : ONLINE) {
-                    if (((String) key).startsWith(online)) return true;
-                }
+                return key instanceof String && online((String) key);
             } catch (ReflectiveOperationException | RuntimeException e) {
                 // Kept.
             }
@@ -51,11 +65,9 @@ public final class Sources {
      */
     public static String policy(String key) {
         if (key == null) return null;
+        if (own(key, "settings")) return "com.android.settings.intelligence";
+        if (own(key, "files")) return "com.android.systemui";
         switch (key) {
-            case "com.samsung.android.app.galaxyfinder/settings":
-                return "com.android.settings.intelligence";
-            case "com.samsung.android.app.galaxyfinder/files":
-                return "com.android.systemui";
             case "com.google.android.contacts":
             case "com.android.contacts":
                 return "com.samsung.android.app.contacts";

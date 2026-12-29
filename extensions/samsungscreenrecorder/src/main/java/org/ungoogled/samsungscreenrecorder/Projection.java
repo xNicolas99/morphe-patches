@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
@@ -28,10 +29,14 @@ public final class Projection {
     static final String TAG = "ScreenRecorderPort";
     static final String SERVICE = "com.sec.app.screenrecorder.encoder.RecordingThreadService";
     static final String LAUNCHER = "com.sec.app.screenrecorder.activity.LauncherActivity";
-    private static final String ACTION_START = "com.sec.app.screenrecorder.ACTION_START";
-    private static final String ACTION_STOP = "com.sec.app.screenrecorder.ACTION_STOP";
-    private static final String PREFERENCES = "com.sec.app.screenrecorder_preferences";
+    /** The app's package before "Change package name", which may move the names below or leave them. */
+    private static final String STOCK = "com.sec.app.screenrecorder";
+    private static final String ACTION_START = ".ACTION_START";
+    private static final String ACTION_STOP = ".ACTION_STOP";
+    private static final String SOUND = "record_sound";
 
+    /** What the app's service actions start with, from the last recording's start. */
+    private static volatile String actions = STOCK;
     private static Context app;
     private static int resultCode;
     private static Intent consent;
@@ -53,12 +58,29 @@ public final class Projection {
             missing.add("android.permission.WRITE_EXTERNAL_STORAGE");
         }
         // App audio (AudioPlaybackCapture) needs the microphone permission too, not only the microphone itself.
-        String sound = context.getSharedPreferences(PREFERENCES, 0).getString("record_sound", "mute");
-        if (!"mute".equals(sound)
+        if (!"mute".equals(sound(context))
                 && context.checkSelfPermission("android.permission.RECORD_AUDIO") != PackageManager.PERMISSION_GRANTED) {
             missing.add("android.permission.RECORD_AUDIO");
         }
         return missing.toArray(new String[0]);
+    }
+
+    /** The app's sound choice, from its default settings file (named after the package it runs as). */
+    private static String sound(Context context) {
+        SharedPreferences own = context.getSharedPreferences(context.getPackageName() + "_preferences", 0);
+        if (own.contains(SOUND)) return own.getString(SOUND, "mute");
+        return context.getSharedPreferences(STOCK + "_preferences", 0).getString(SOUND, "mute");
+    }
+
+    /** Whether [service] starts a recording; its action has the stock package's name or this copy's. */
+    private static boolean starts(Context context, Intent service) {
+        String action = service.getAction();
+        for (String name : new String[] {STOCK, context.getPackageName()}) {
+            if (!(name + ACTION_START).equals(action)) continue;
+            actions = name;
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -82,7 +104,7 @@ public final class Projection {
      * Start then starts the service); stopping goes ahead as before.
      */
     public static ComponentName startService(Context context, Intent service) {
-        if (!ACTION_START.equals(service.getAction()) || privileged(context)) return context.startService(service);
+        if (!starts(context, service) || privileged(context)) return context.startService(service);
         Intent ask = new Intent(context, ConsentActivity.class).putExtra(ConsentActivity.EXTRA_SERVICE, service);
         if (!(context instanceof Activity)) ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(ask);
@@ -129,7 +151,7 @@ public final class Projection {
         }
         if (context == null) return;
         try {
-            context.startService(new Intent().setClassName(context, SERVICE).setAction(ACTION_STOP));
+            context.startService(new Intent().setClassName(context, SERVICE).setAction(actions + ACTION_STOP));
         } catch (RuntimeException e) {
             Log.w(TAG, "recording not stopped", e);
         }

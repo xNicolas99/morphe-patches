@@ -22,6 +22,7 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import org.ungoogled.patches.samsung.packArguments
+import org.ungoogled.patches.shared.addInstructionsAtLabel
 
 // Copied unchanged from samsunglauncher/misc/HiddenApis.kt (One UI Home), app-local there: to be shared by the launcher
 // ports once they are merged.
@@ -217,7 +218,8 @@ internal fun BytecodePatchContext.rebaseSubclasses(bases: Map<String, Pair<Strin
                     }
                     Opcode.RETURN_OBJECT -> if (m.returnType in bases) {
                         val r = (insn as OneRegisterInstruction).registerA
-                        m.addInstruction(index, if (r < 16) "const/4 v$r, 0x0" else "const/16 v$r, 0x0")
+                        // At the label: a branch to a shared return has to pass it too.
+                        m.addInstructionsAtLabel(index, if (r < 16) "const/4 v$r, 0x0" else "const/16 v$r, 0x0")
                     }
                     else -> {}
                 }

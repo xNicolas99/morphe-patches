@@ -23,6 +23,12 @@ public final class AppVolumeService extends Service {
             AppVolumes.onSession(c, intent);
         }
     };
+    private final BroadcastReceiver removals = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent intent) {
+            AppVolumes.onRemoved(c, intent);
+            if (!AppVolumes.anyDown(c)) stopSelf();
+        }
+    };
 
     static void update(Context c) {
         Intent intent = new Intent(c, AppVolumeService.class);
@@ -51,6 +57,9 @@ public final class AppVolumeService extends Service {
         filter.addAction(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION);
         filter.addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION);
         registerReceiver(sessions, filter, Context.RECEIVER_EXPORTED);
+        IntentFilter removed = new IntentFilter(Intent.ACTION_PACKAGE_REMOVED);
+        removed.addDataScheme("package");
+        registerReceiver(removals, removed, Context.RECEIVER_NOT_EXPORTED);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -60,6 +69,7 @@ public final class AppVolumeService extends Service {
 
     @Override public void onDestroy() {
         unregisterReceiver(sessions);
+        unregisterReceiver(removals);
         super.onDestroy();
     }
 
