@@ -211,10 +211,34 @@ public final class LocalSuggestions {
             generation++;
             last = null;
             undo = null;
-            idle(service);
+            selected(service);
             return;
         }
         schedule(service, oldStart, oldEnd, start);
+    }
+
+    // No word or action may refer to marked text. Dictation can replace it, so its button stays.
+    private static void selected(InputMethodService service) {
+        try {
+            boolean mic = useMic() && eligible(service, service.getCurrentInputConnection());
+            if (!useWords() || unavailable) {
+                SamsungCandidates bar = row.get();
+                // The row holds nothing but the button. Keep it while the selection handles move.
+                if (mic && bar != null && bar.getContext() == service && bar.getParent() != null) return;
+                if (mic) display(service, service.getCurrentInputConnection(), generation, null,
+                        Collections.emptyList(), Collections.emptyList());
+                else idle(service);
+                return;
+            }
+            idle(service);
+            View button = mic ? KeyboardMic.create(service) : null;
+            if (button == null) return;
+            SamsungCandidates bar = barFor(service);
+            bar.addTool(button);
+            bar.showRow();
+        } catch (RuntimeException ignored) {
+            hide(service);
+        }
     }
 
     private static void refresh(InputMethodService service) {
@@ -337,11 +361,13 @@ public final class LocalSuggestions {
         }
     }
 
-    private static void save(InputMethodService service, String word, boolean add) {
+    private interface Change { void apply(PersonalWords words) throws IOException; }
+
+    private static void save(InputMethodService service, Change change) {
         WORKER.execute(() -> {
             try {
                 if (personal == null) personal = new PersonalWords(service.getNoBackupFilesDir());
-                personal.update(word, add);
+                change.apply(personal);
                 MAIN.post(() -> refresh(service));
             } catch (IOException | RuntimeException failure) {
                 MAIN.post(() -> Toast.makeText(service, "Personal dictionary unavailable.", Toast.LENGTH_SHORT).show());
@@ -392,7 +418,7 @@ public final class LocalSuggestions {
         if (value != null && usePersonal() && CompletionWords.learnable(value.prefix) && !words.known(value.prefix)) {
             boolean add = !CompletionWords.contains(saved, value.prefix);
             action(bar, (add ? "+ " : "− ") + value.prefix, service, connection, ticket, value,
-                    () -> save(service, value.prefix, add));
+                    () -> save(service, words -> words.update(value.prefix, add)));
             remaining--;
         }
         for (String word : results) {
@@ -403,7 +429,8 @@ public final class LocalSuggestions {
                 boolean accepted = suffix
                         ? connection.finishComposingText() && connection.commitText(word.substring(value.prefix.length()), 1)
                         : replace(connection, value.cursor - value.prefix.length(), value.cursor, word);
-                if (accepted && usePersonal() && CompletionWords.contains(saved, word)) save(service, word, true);
+                if (accepted && usePersonal() && CompletionWords.contains(saved, word))
+                    save(service, words -> words.used(word));
             });
             remaining--;
         }

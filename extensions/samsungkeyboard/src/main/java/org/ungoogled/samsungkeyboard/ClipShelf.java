@@ -49,6 +49,7 @@ final class ClipShelf {
     private final Runnable sync = this::syncFolder;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener grant =
             (prefs, key) -> {
+                checkedAt = 0;
                 if ("shotSince".equals(key) || "shotsOff".equals(key) || ClipStore.SAMSUNG_SHOTS.equals(key)) {
                     clearDisabledHandoff();
                     main.removeCallbacks(sync);
@@ -56,6 +57,8 @@ final class ClipShelf {
                 }
             };
     private File recent;
+    private long checkedAt;
+    private boolean detecting;
     private volatile boolean closed;
 
     ClipShelf(InputMethodService service, Runnable refresh) {
@@ -68,6 +71,7 @@ final class ClipShelf {
         fieldId = editor == null ? 0 : editor.fieldId;
         store = new ClipStore(service);
         store.observeSamsungSwitch();
+        store.followClock();
         store.prefs.registerOnSharedPreferenceChangeListener(grant);
         for (android.content.SharedPreferences prefs : store.settings)
             prefs.registerOnSharedPreferenceChangeListener(grant);
@@ -273,8 +277,19 @@ final class ClipShelf {
         return button;
     }
 
+    // The preview asks on every layout pass and each answer needs a system call for the folder grant.
+    // Main thread only and never for reading, saving or handing over a file.
+    private boolean detecting() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (checkedAt == 0 || now - checkedAt >= 1000) {
+            detecting = store.shotSince() > 0;
+            checkedAt = Math.max(1, now);
+        }
+        return detecting;
+    }
+
     private boolean currentShot(File file) {
-        return file != null && file.equals(recent) && store.shotSince() > 0
+        return file != null && file.equals(recent) && detecting()
                 && file.getName().equals(store.prefs.getString("latest", ""))
                 && System.currentTimeMillis() - store.prefs.getLong("lastShot", 0) < ClipScreens.RECENT;
     }
@@ -305,7 +320,7 @@ final class ClipShelf {
         }
         if (scanStatus != null && scanStatus != ClipStatus.SCANNED) return scanStatus;
         if (!currentShot(recent)) return scanStatus;
-        if (inHistory(recent)) return ClipStatus.SUBMITTED;
+        if (inHistory(recent)) return ClipBridge.refusesOwnCalls() ? ClipStatus.UNCONFIRMED : ClipStatus.SUBMITTED;
         if (store.nativeHistory() && store.prefs.contains("pendingGridShot")) return ClipStatus.PENDING;
         return ClipStatus.LOCAL;
     }

@@ -29,7 +29,7 @@ def command(*args, expected=True):
     return process.stdout
 
 
-def fixture(work, deps, early_flag=False, emoji=None, build=1):
+def fixture(work, deps, early_flag=False, emoji=None, build=1, trusted=False):
     # Synthetic resources and method shapes for the package-name and system-access checks.
     resources = work / "res"
     values = resources / "values"
@@ -127,7 +127,24 @@ def fixture(work, deps, early_flag=False, emoji=None, build=1):
                 static String[] labels = {{Selector.version(), Selector.decoy(), "EMOJI_17_0", "EMOJI_16_0"}};
             }}''')
         sources.append(tables)
-    command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", sdk, "-d", work, *sources)
+    classpath = str(sdk)
+    if trusted:
+        # The shape of Samsung's provider check after Enable non-One UI ROM support. The stub is not packaged.
+        stub = work / "stub.jar"
+        with TemporaryDirectory() as folder:
+            source = Path(folder, "LocalClipboard.java")
+            source.write_text("""package org.ungoogled.samsungkeyboard; public class LocalClipboard {
+                public static boolean isSelf(android.content.Context c, String s) { return false; } }""")
+            command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", sdk, "-d", folder, source)
+            with ZipFile(stub, "w") as z:
+                z.write(Path(folder, "org/ungoogled/samsungkeyboard/LocalClipboard.class"),
+                        "org/ungoogled/samsungkeyboard/LocalClipboard.class")
+        classpath += os.pathsep + str(stub)
+        check = work / "Check.java"
+        check.write_text("""package fixture; class Check { static boolean signed(android.content.Context c, String caller) {
+            return org.ungoogled.samsungkeyboard.LocalClipboard.isSelf(c, caller); } }""")
+        sources.append(check)
+    command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-classpath", classpath, "-d", work, *sources)
     command("java", "-cp", deps / "r8.jar", "com.android.tools.r8.D8", "--min-api", "33", "--lib", sdk,
             "--output", work, *sorted(work.rglob("*.class")))
     with ZipFile(apk, "a") as z:
@@ -184,6 +201,12 @@ def run(deps, bundle):
             command("java", "-cp", os.pathsep.join(map(str, (runtime, work))), "KeyboardHooks", output,
                     *(name for name, enabled in flags.items() if enabled), *(["layout"] if LAYOUT in patches else []))
             print("Synthetic APK passed", package, patches)
+
+        output = work / "trusted.apk"
+        command("java", "-jar", runtime, "patch", "--unsigned", "--exclusive", "-p", bundle,
+                "--enable=" + IMAGE, "-o", output, fixture(work / "trusted", deps, trusted=True))
+        command("java", "-cp", os.pathsep.join(map(str, (runtime, work))), "KeyboardHooks", output, "useImages", "trusted")
+        print("Clipboard provider trust recognized")
 
         # 594075400 reads several boolean fields before their labels. The following field is a decoy.
         early = fixture(work / "early", deps, early_flag=True)

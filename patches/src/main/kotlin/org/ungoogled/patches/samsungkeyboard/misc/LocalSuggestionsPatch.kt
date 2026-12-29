@@ -125,8 +125,8 @@ private val localBar = bytecodePatch(description = "Connects optional keyboard c
     }
 }
 
-private fun BytecodePatchContext.enableLocal(flag: String) {
-    val method = mutableClassDefBy(LOCAL).methods.singleOrNull {
+private fun BytecodePatchContext.enableLocal(flag: String, owner: String = LOCAL) {
+    val method = mutableClassDefBy(owner).methods.singleOrNull {
         it.name == flag && it.returnType == "Z" && it.parameterTypes.isEmpty() && AccessFlags.STATIC.isSet(it.accessFlags)
     } ?: throw PatchException("[HB-LS-011] Missing local keyboard option $flag")
     if ((method.implementation?.registerCount ?: 0) < 1) throw PatchException("[HB-LS-012] No register for $flag")
@@ -239,4 +239,20 @@ val imageClipPatch = bytecodePatch(
         }
     })
     execute { enableLocal("useImages") }
+    // Samsung's clipboard provider trusts Samsung's signature. Only Enable non-One UI ROM support adds the keyboard
+    // itself. Without that hook the hand-off still runs, and the local diagnostics say that it is probably refused.
+    finalize {
+        var trusted = false
+        classDefForEach { c ->
+            if (!trusted && !c.type.startsWith("Lorg/ungoogled/")) trusted = c.methods.any { m ->
+                m.returnType == "Z" && m.parameterTypes.map(CharSequence::toString) == listOf("Landroid/content/Context;", "Ljava/lang/String;") &&
+                    m.implementation?.instructions?.any {
+                        ((it as? ReferenceInstruction)?.reference as? MethodReference)?.let { call ->
+                            call.definingClass == "Lorg/ungoogled/samsungkeyboard/LocalClipboard;" && call.name == "isSelf"
+                        } == true
+                    } == true
+            }
+        }
+        if (!trusted) enableLocal("refusesOwnCalls", "Lorg/ungoogled/samsungkeyboard/ClipBridge;")
+    }
 }

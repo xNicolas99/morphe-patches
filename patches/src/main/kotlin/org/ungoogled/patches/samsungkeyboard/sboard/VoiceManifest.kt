@@ -40,6 +40,8 @@ internal fun addDictation(manifest: Document, selectionAction: Boolean = true, f
         setAttribute("android:theme", "@android:style/Theme.DeviceDefault.DayNight")
         setAttribute("android:exported", "true")
         setAttribute("android:excludeFromRecents", "true")
+        // A recreated dialog has no selection to answer any more. Turning the phone must not end the dictation.
+        setAttribute("android:configChanges", "orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode")
         append("intent-filter").apply {
             append("action", "android.intent.action.PROCESS_TEXT")
             append("category", "android.intent.category.DEFAULT")

@@ -59,12 +59,15 @@ final class ClipScreens {
     private static final int HANDOFF_GAP = 300;
     private final TreeSet<Shot> burst = new TreeSet<>();
     private long burstSince, burstAt;
+    // The newest capture on offer broke a fixed limit. Written and read on the serial worker.
+    private boolean refused;
     private boolean more;
     private long nextHandoff;
 
     private static final class Shot implements Comparable<Shot> {
         final long time, row;
         final String document, type;
+        String key;
 
         Shot(long time, long row, String document, String type) {
             this.time = time;
@@ -207,6 +210,7 @@ final class ClipScreens {
             ClipStatus result = ClipStatus.SCANNED;
             try {
                 if (!stopped) changed = newest();
+                if (refused) result = ClipStatus.REFUSED;
             } catch (ClipStore.Full full) {
                 result = ClipStatus.LIMIT;
             } catch (SecurityException denied) {
@@ -242,7 +246,8 @@ final class ClipScreens {
                     restore = false;
                     // A new document or pending MediaStore row may still be invisible
                     // even if an older screenshot was found.
-                    boolean settling = awaitingPublication && shelf.scanStatus == ClipStatus.SCANNED
+                    boolean settling = awaitingPublication
+                            && (shelf.scanStatus == ClipStatus.SCANNED || shelf.scanStatus == ClipStatus.REFUSED)
                             && (!refresh || retries == 0);
                     next(notified || incomplete || settling);
                     notified = false;
@@ -260,6 +265,7 @@ final class ClipScreens {
 
     boolean newest() throws IOException {
         more = false;
+        if (store.followClock()) burst.clear();
         long now = System.currentTimeMillis();
         long since = store.shotSince();
         if (since <= 0 || stopped || hidden || !sameSource()) return false;
@@ -280,6 +286,7 @@ final class ClipScreens {
             if (burst.isEmpty()) {
                 burstSince = since;
                 burstAt = now;
+                refused = false;
                 try {
                     if (tree == null) collectMedia(now, since);
                     else collectDocuments(now, since);
@@ -297,6 +304,7 @@ final class ClipScreens {
                     }
                     while (burst.first().time < earliest) burst.pollFirst();
                 }
+                skipRefused();
             }
             if (stopped || hidden || burst.isEmpty()) return false;
             Shot shot = burst.first();
@@ -317,7 +325,14 @@ final class ClipScreens {
                         ? new HashSet<>(store.prefs.getStringSet("docSeen", Collections.emptySet())) : new HashSet<>();
                 if (seen.size() >= 32 || !seen.add(documentKey(shot.document))) return false;
             }
-            if (!save(source, shot.type, time, shot.time, since)) return false;
+            try {
+                if (!save(source, shot.type, time, shot.time, since)) return false;
+            } catch (ClipStore.Refused limit) {
+                // Its content cannot change under the same time. Never copy it a second time.
+                store.skipShot(key(shot));
+                refused = burst.isEmpty();
+                return false;
+            }
             if (tree == null)
                 store.prefs.edit().putLong("lastMediaId", shot.row).putLong("lastMediaTime", shot.time).apply();
             else store.prefs.edit().putLong("docTime", shot.time).putStringSet("docSeen", seen).apply();
@@ -334,6 +349,22 @@ final class ClipScreens {
             more = !burst.isEmpty();
             querying = false;
         }
+    }
+
+    private static String key(Shot shot) throws IOException {
+        if (shot.key == null) shot.key = ClipStore.shotKey(shot.time,
+                shot.document == null ? Long.toString(shot.row) : documentKey(shot.document));
+        return shot.key;
+    }
+
+    // Only after the first-use series is chosen. Otherwise an unrelated older image would take the place
+    // of a refused newest one.
+    private void skipRefused() throws IOException {
+        Set<String> skipped = store.skippedShots();
+        if (burst.isEmpty() || skipped.isEmpty()) return;
+        refused = skipped.contains(key(burst.last()));
+        java.util.Iterator<Shot> shots = burst.iterator();
+        while (shots.hasNext()) if (skipped.contains(key(shots.next()))) shots.remove();
     }
 
     private static String documentKey(String id) throws IOException {
@@ -399,7 +430,7 @@ final class ClipScreens {
         java.io.File file = store.latest();
         if (!store.acceptsNative(store.prefs.getLong("shotSourceTime", time))
                 || file == null || time < since || time != store.prefs.getLong("lastShot", 0)
-                || time <= store.prefs.getLong("gridShot", 0)) {
+                || time <= store.handled("gridShot")) {
             store.prefs.edit().remove("pendingGridShot").apply();
             return false;
         }

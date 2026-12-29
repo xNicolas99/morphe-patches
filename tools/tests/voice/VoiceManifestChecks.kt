@@ -27,6 +27,9 @@ fun main() {
             check(only("intent").getElementsByTagName("action").length == 1)
             check(only("activity").getAttribute("android:name") == "org.ungoogled.samsungkeyboard.VoiceActivity")
             check(only("activity").getAttribute("android:exported") == "true")
+            // Rotation, folding and dark mode must not recreate the dialog and lose its selection.
+            check(only("activity").getAttribute("android:configChanges").split("|").containsAll(
+                listOf("orientation", "screenSize", "smallestScreenSize", "screenLayout", "uiMode")))
             check(only("data").getAttribute("android:mimeType") == "text/plain")
             check((only("intent-filter").getElementsByTagName("action").item(0) as Element)
                 .getAttribute("android:name") == "android.intent.action.PROCESS_TEXT")

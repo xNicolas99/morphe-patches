@@ -6,6 +6,15 @@ import java.io.*;
 import java.nio.file.*;
 
 public final class CompletionChecks {
+    private static CompletionWords words(String[] args) throws IOException {
+        Path dir = Path.of(args[0]);
+        try (InputStream de = Files.newInputStream(dir.resolve("de.txt"));
+             InputStream en = Files.newInputStream(dir.resolve("en.txt"));
+             InputStream model = Files.newInputStream(dir.resolve("context.txt"))) {
+            return new CompletionWords(de, en, model);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Path dir = Path.of(args[0]);
         try (InputStream de = Files.newInputStream(dir.resolve("de.txt"));
@@ -96,6 +105,20 @@ public final class CompletionChecks {
             } catch (IllegalArgumentException expected) {}
             personal.update("Testname", false);
             assert new PersonalWords(privateDir.toFile()).entries().isEmpty();
+            // Accepting a suggestion follows the typed case. The saved spelling must survive it.
+            personal.update("Kowalski", true);
+            personal.update("Musterwort", true);
+            for (String typed : new String[]{"kowalski", "KOWALSKI", "Kowalski"}) {
+                personal.used(typed);
+                assert personal.entries().equals(java.util.List.of("Kowalski", "Musterwort")) : personal.entries();
+            }
+            assert new PersonalWords(privateDir.toFile()).entries().equals(java.util.List.of("Kowalski", "Musterwort"));
+            assert words(args).suggest("kow", "", true, personal.entries()).get(0).equals("kowalski");
+            personal.update("Musterwort", false);
+            personal.used("musterwort"); // Removed meanwhile. Using an old suggestion must not bring it back.
+            assert personal.entries().equals(java.util.List.of("Kowalski"));
+            personal.update("KOWALSKI", true); // An explicit entry still sets the spelling.
+            assert personal.entries().equals(java.util.List.of("KOWALSKI"));
             personal.clear();
         } finally {
             Files.deleteIfExists(privateDir);

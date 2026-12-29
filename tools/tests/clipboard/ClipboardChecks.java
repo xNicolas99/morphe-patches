@@ -39,8 +39,12 @@ public class ClipboardChecks {
         clip.description.sensitive = false;
         notify.run(); // Provider throws.
         assert !Log.output.contains(clip.item.text) : "provider exception leaked";
-        notify.run(); // Provider returns null.
-        notify.run(); // Provider succeeds.
+        notify.run(); // Provider returns null, as Samsung's does after accepting the copy.
+        assert context.resolver.calls == 2 : "retry after an exception";
+        notify.run(); // Same clip classified. A second entry would be a duplicate.
+        assert context.resolver.calls == 2 : "null is an accepted copy";
+        clip.description.timestamp++; // The same text copied again.
+        notify.run(); // Provider returns a URI.
         notify.run(); // Same clip classified.
         assert context.resolver.calls == 3 : "deduplicate only successful writes";
         assert context.resolver.target.equals("content://" + pkg + ".provider.RichcontentProvider/clipboard");
@@ -53,6 +57,11 @@ public class ClipboardChecks {
         assert context.resolver.calls == 4 : "recopy with HTML";
         assert context.resolver.values.get("clip_html").equals(clip.item.html);
         assert context.resolver.values.get("clip_mimetypes").equals("text/html,text/plain");
+
+        clip.description.timestamp = 0; // Without a time every notification may be a new copy.
+        notify.run();
+        notify.run();
+        assert context.resolver.calls == 6 : "never suppress an unknown timestamp";
 
         assert LocalClipboard.isSelf(context, pkg) && LocalClipboard.isSelfPackage(pkg);
         assert !LocalClipboard.isSelf(context, pkg + ".other") && !LocalClipboard.isSelfPackage(null);

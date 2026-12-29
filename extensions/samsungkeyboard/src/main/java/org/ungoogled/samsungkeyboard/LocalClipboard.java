@@ -92,10 +92,11 @@ public final class LocalClipboard extends SemClipboardManager {
                     : ClipDescription.MIMETYPE_TEXT_HTML + "," + ClipDescription.MIMETYPE_TEXT_PLAIN);
             values.put("clip_text", text.toString());
             if (html != null) values.put("clip_html", html);
-            Uri inserted = context.getContentResolver().insert(
+            context.getContentResolver().insert(
                     Uri.parse("content://" + context.getPackageName() + ".provider.RichcontentProvider/clipboard"), values);
-            if (inserted != null) lastTimestamp = timestamp;
-            else Log.w(TAG, "clipboard: insert returned no URI");
+            // Build 594075400 returns null even when it accepted the copy, so null is no failure. An exception
+            // is, and leaves the clip open for its next notification. Copying again always has a new timestamp.
+            lastTimestamp = timestamp;
         } catch (RuntimeException e) {
             // A provider exception may contain the inserted values.
             Log.w(TAG, "clipboard: copy not kept");
