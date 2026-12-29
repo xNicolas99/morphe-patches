@@ -12,7 +12,6 @@ import android.database.sqlite.SQLiteException;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
-import android.util.Log;
 
 import java.util.Map;
 import java.util.Set;
@@ -129,7 +128,7 @@ public final class Services {
             try {
                 changed = Math.max(changed, resolver.update(uri, own, selection, args));
             } catch (IllegalArgumentException | UnsupportedOperationException | SQLiteException | SecurityException e) {
-                Log.w("UA", "MediaStore refused " + own.keySet() + " for " + uri + ": " + e.getMessage());
+                Logs.w("MediaStore refused " + own.keySet(), e);
             }
         }
         return changed;

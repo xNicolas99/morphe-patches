@@ -67,7 +67,7 @@ public final class MirroredPhotos {
             if (m == null) orientation = m = method(exif, "getAttributeInt", String.class, int.class);
             return isMirror((Integer) m.invoke(exif, "Orientation", 1));
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.w(TAG, "mirror: orientation not read: " + e);
+            Logs.w("mirror: orientation not read", e);
             return false;
         }
     }
@@ -90,7 +90,7 @@ public final class MirroredPhotos {
             }
             return m.invoke(exif);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.w(TAG, "mirror: " + name + " failed: " + e);
+            Logs.w("mirror: " + name + " failed", e);
             return null;
         }
     }
@@ -186,7 +186,7 @@ public final class MirroredPhotos {
                     Math.min(diff(p, 0, t, other, band, false, true), diff(p, 0, t, other, band, true, true)));
             boolean ok = !(flipped * 10 < same * 6 && same >= MIN_TELLS);
             if (!ok) {
-                Log.i(TAG, "mirror: the embedded thumbnail of " + new File(path).getName()
+                Log.i(TAG, "mirror: an embedded thumbnail"
                         + " is not the photo the way it is saved (" + same + " vs " + flipped + "), not used");
             } else if (Log.isLoggable(TAG, Log.DEBUG)) {
                 Log.d(TAG, "mirror: embedded thumbnail of " + new File(path).getName() + " matches (" + same + " vs "
@@ -194,7 +194,7 @@ public final class MirroredPhotos {
             }
             return ok;
         } catch (Exception | OutOfMemoryError e) {
-            Log.w(TAG, "mirror: thumbnail of " + path + " not checked: " + e);
+            Logs.w("mirror: a thumbnail not checked", e);
             return true;
         } finally {
             if (thumb != null) thumb.recycle();

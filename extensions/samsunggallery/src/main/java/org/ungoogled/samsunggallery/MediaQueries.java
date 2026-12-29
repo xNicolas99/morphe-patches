@@ -89,14 +89,14 @@ public final class MediaQueries {
             where.add("media_type = " + ("images".equals(path.get(1)) ? 1 : 3));
             idAt = 3;
         } else {
-            Log.w(TAG, "MediaStore refused " + uri + ": " + refused.getMessage());
+            Logs.w("MediaStore refused a query", refused);
             return null;
         }
         if (path.size() > idAt) {
             try {
                 where.add("_id = " + Long.parseLong(path.get(idAt)));
             } catch (NumberFormatException e) {
-                Log.w(TAG, "MediaStore refused " + uri + ": " + refused.getMessage());
+                Logs.w("MediaStore refused a query", refused);
                 return null;
             }
         }
@@ -117,7 +117,8 @@ public final class MediaQueries {
             }
             return cursor;
         } catch (RuntimeException e) {
-            Log.w(TAG, "MediaStore refused " + uri + " (" + refused.getMessage() + "), copy too: " + e.getMessage());
+            Logs.w("MediaStore refused a query", refused);
+            Logs.w("the copy refused it too", e);
             return null;
         }
     }

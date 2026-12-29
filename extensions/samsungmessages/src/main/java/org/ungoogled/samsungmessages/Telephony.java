@@ -18,6 +18,20 @@ public final class Telephony {
         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "telephony: " + call + " refused: " + e.getMessage());
     }
 
+    /**
+     * Android refused the call before anything was sent, so it will never answer the app's intent: answered here as a
+     * failed message (1 = SmsManager.RESULT_ERROR_GENERIC_FAILURE and MMS_ERROR_UNSPECIFIED), which would otherwise
+     * stay "sending" for good.
+     */
+    private static void failed(android.app.PendingIntent answer) {
+        if (answer == null) return;
+        try {
+            answer.send(android.telephony.SmsManager.RESULT_ERROR_GENERIC_FAILURE);
+        } catch (android.app.PendingIntent.CanceledException e) {
+            // The app no longer waits for it.
+        }
+    }
+
     public static android.telephony.SmsManager createForSubscriptionId(android.telephony.SmsManager o, int p0) {
         try {
             return o.createForSubscriptionId(p0);
@@ -41,7 +55,7 @@ public final class Telephony {
             o.downloadMultimediaMessage(p0, p1, p2, p3, p4);
         } catch (SecurityException e) {
             refused("downloadMultimediaMessage", e);
-            // Skipped.
+            failed(p4);
         }
     }
 
@@ -68,7 +82,7 @@ public final class Telephony {
             o.sendMultimediaMessage(p0, p1, p2, p3, p4);
         } catch (SecurityException e) {
             refused("sendMultimediaMessage", e);
-            // Skipped.
+            failed(p4);
         }
     }
 
@@ -77,7 +91,7 @@ public final class Telephony {
             o.sendMultipartTextMessage(p0, p1, p2, p3, p4);
         } catch (SecurityException e) {
             refused("sendMultipartTextMessage", e);
-            // Skipped.
+            if (p3 != null) for (Object sent : p3) failed((android.app.PendingIntent) sent);
         }
     }
 

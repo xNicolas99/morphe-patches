@@ -154,7 +154,7 @@ public final class RecycleBin implements InvocationHandler {
                     return "RecycleBin(MediaStore trash)";
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "recycle bin: " + name + ": " + e);
+            Logs.w("recycle bin: " + name, e);
             return fallback(method.getReturnType());
         }
         Log.w(TAG, "recycle bin: unknown call " + name);
@@ -350,7 +350,7 @@ public final class RecycleBin implements InvocationHandler {
                 }
             }
             if (bitmap == null) {
-                Log.w(TAG, "recycle bin: no preview for " + uri);
+                Log.w(TAG, "recycle bin: no preview for an item");
                 return;
             }
             int longest = Math.max(bitmap.getWidth(), bitmap.getHeight());
@@ -366,7 +366,7 @@ public final class RecycleBin implements InvocationHandler {
             }
             if (!tmp.renameTo(file)) Log.w(TAG, "recycle bin: preview not saved");
         } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "recycle bin: preview for " + uri + " failed: " + e);
+            Logs.w("recycle bin: a preview failed", e);
         } finally {
             if (bitmap != null) bitmap.recycle();
         }

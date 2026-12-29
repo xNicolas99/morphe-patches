@@ -21,6 +21,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -39,6 +40,8 @@ public final class TrashProvider extends ContentProvider {
     private static final String TRASH = "Android/.Trash";
     private static final String MARKER = ".!%#@$";
     private static final long KEEP = 30L * 24 * 60 * 60 * 1000;
+    /** 2015: before any phone with this trash. */
+    private static final long EARLIEST = 1_420_070_400_000L;
     private static final Pattern MISSING_COLUMN = Pattern.compile("no such column: (?:\\w+\\.)?(\\w+)");
     private static final String TAG = "UA";
 
@@ -68,7 +71,7 @@ public final class TrashProvider extends ContentProvider {
     private static String mime(String name) {
         int dot = name.lastIndexOf('.');
         String type = dot < 0 ? null
-                : MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase());
+                : MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase(Locale.ROOT));
         return type != null ? type : "application/octet-stream";
     }
 
@@ -170,7 +173,7 @@ public final class TrashProvider extends ContentProvider {
         long now = System.currentTimeMillis();
         File primary = Environment.getExternalStorageDirectory();
         for (File root : volumes()) {
-            String volumeName = root.equals(primary) ? "external_primary" : root.getName().toLowerCase();
+            String volumeName = root.equals(primary) ? "external_primary" : root.getName().toLowerCase(Locale.ROOT);
             File[] apps = new File(root, TRASH).listFiles();
             if (apps == null) continue;
             for (File app : apps) {
@@ -186,9 +189,13 @@ public final class TrashProvider extends ContentProvider {
                         } catch (NumberFormatException e) {
                             continue;
                         }
-                        if (now > deleted + KEEP) {
+                        if (deleted < EARLIEST || deleted > now + KEEP) {
+                            // Not a time this trash was used at (a damaged name, or not in milliseconds): listed by
+                            // the folder's own date, always short of expired, so only the user empties it.
+                            deleted = Math.min(now, Math.max(now - KEEP / 2, time.lastModified()));
+                        } else if (now > deleted + KEEP) {
                             // Expired, as One UI's own trash empties it.
-                            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "trash expired: " + time);
+                            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "trash: an expired item emptied");
                             deleteAll(time);
                             continue;
                         }

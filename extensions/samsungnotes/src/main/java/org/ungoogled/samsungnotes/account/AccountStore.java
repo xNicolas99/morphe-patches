@@ -109,7 +109,7 @@ final class AccountStore {
     }
 
     /** A sign-in on Samsung's page (a new session). */
-    void save(Token t) {
+    synchronized void save(Token t) {
         SharedPreferences.Editor e = prefs.edit();
         put(e, t);
         if (!empty(t.userId)) e.putString("user_id", t.userId);
@@ -120,18 +120,25 @@ final class AccountStore {
         e.commit();
     }
 
-    /** A token endpoint answer: same account, new tokens (a refresh token is replaced when Samsung sends a new one). */
-    void renewed(Token t) {
+    /**
+     * A token endpoint answer: same account, new tokens (a refresh token is replaced when Samsung sends a new one).
+     * False, and nothing kept, when the refresh token it answers is no longer the stored one: the user signed out or in
+     * again while Samsung was asked.
+     */
+    synchronized boolean renewed(Token t, String sentRefreshToken) {
+        if (empty(sentRefreshToken) || !sentRefreshToken.equals(refreshToken())) return false;
         SharedPreferences.Editor e = prefs.edit();
         put(e, t);
         e.putLong("renewed_at", System.currentTimeMillis());
         e.remove("quiet_failed_at");
         e.putBoolean("needs_sign_in", false);
         e.commit();
+        return true;
     }
 
-    /** The same account signed in again through Samsung's page without the user (its web session). */
-    void signedInAgain(Token t) {
+    /** The same account signed in again through Samsung's page without the user (its web session); false for any other. */
+    synchronized boolean signedInAgain(Token t) {
+        if (empty(t.userId) || !t.userId.equals(userId())) return false;
         SharedPreferences.Editor e = prefs.edit();
         put(e, t);
         if (!empty(t.loginId)) e.putString("login_id", t.loginId);
@@ -139,6 +146,7 @@ final class AccountStore {
         e.remove("quiet_failed_at");
         e.putBoolean("needs_sign_in", false);
         e.commit();
+        return true;
     }
 
     /** Token fields; fields the answer leaves out keep their old value. */
@@ -167,7 +175,7 @@ final class AccountStore {
         else prefs.edit().putString("debug_quiet_url", url).commit();
     }
 
-    void clear() {
+    synchronized void clear() {
         prefs.edit().clear().commit();
     }
 

@@ -1,6 +1,7 @@
 package org.ungoogled.samsungemail;
 
 import android.content.ContentResolver;
+import android.os.Build;
 import android.os.Process;
 import android.os.UserHandle;
 import android.os.VibrationEffect;
@@ -21,6 +22,15 @@ final class Fallbacks {
     private Fallbacks() {
     }
 
+    /** StorageVolume.getDirectory() came with Android 11; Android 10 has the same path as the hidden getPath(). */
+    private static Object volumePath(Object volume) {
+        try {
+            return StorageVolume.class.getMethod("getPath").invoke(volume);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
     static Object call(Object receiver, String key, Object[] args) {
         // One UI's Exchange IT policies on DevicePolicyManager ("allow POP/IMAP accounts", "allow Wi-Fi", ...): with no
         // such policy everything is allowed, which "absent" (false) would turn into "not allowed" (no POP/IMAP setup).
@@ -31,6 +41,7 @@ final class Fallbacks {
         if (key.startsWith(DEVICE_POLICY + "semIsSimplePasswordEnabled")) return Boolean.TRUE;
         switch (key) {
             case "Landroid/os/storage/StorageVolume;->semGetPath()Ljava/lang/String;": {
+                if (Build.VERSION.SDK_INT < 30) return volumePath(receiver);
                 File directory = ((StorageVolume) receiver).getDirectory();
                 return directory == null ? null : directory.getPath();
             }

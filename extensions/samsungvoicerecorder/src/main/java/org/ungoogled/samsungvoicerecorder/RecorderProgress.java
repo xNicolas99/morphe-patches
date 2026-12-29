@@ -18,7 +18,7 @@ public final class RecorderProgress {
     private static final int INFO_PROGRESS = 901;
 
     private static final class State {
-        MediaRecorder.OnInfoListener listener;
+        volatile MediaRecorder.OnInfoListener listener;
         int interval;
         long recorded;
         long since = -1;
@@ -60,8 +60,10 @@ public final class RecorderProgress {
             s.tick = new Runnable() {
                 @Override
                 public void run() {
+                    // Read once: the app may take its listener away from another thread before it stops.
+                    MediaRecorder.OnInfoListener listener = s.listener;
                     if (s.since < 0) return;
-                    s.listener.onInfo(recorder, INFO_PROGRESS, (int) elapsed(s));
+                    if (listener != null) listener.onInfo(recorder, INFO_PROGRESS, (int) elapsed(s));
                     if (s.since >= 0) s.handler.postDelayed(this, s.interval);
                 }
             };

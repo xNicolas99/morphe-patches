@@ -39,7 +39,8 @@ public final class TrashOps {
 
     /** TrashDeleteHelper.deleteItemInternal: to the Recycle bin, or deleted when the bin is turned off. */
     public static boolean delete(Object helper, Object item) {
-        boolean bin = GalleryItems.flag(helper, "mSupportTrash");
+        // Not known in this version: the bin, from which a photo can still be restored.
+        boolean bin = GalleryItems.flag(helper, "mSupportTrash", true);
         return queue(helper, item, bin ? MediaRequests.TRASH : MediaRequests.DELETE);
     }
 
@@ -61,7 +62,8 @@ public final class TrashOps {
         // Gallery's restore and delete-for-good items keep only the path the bin shows them by.
         if (id <= 0) id = RecycleBin.idOf(context, GalleryItems.path(item));
         if (id <= 0) {
-            Log.w(MediaRequests.TAG, "trash: item without a MediaStore id: " + item);
+            Log.w(MediaRequests.TAG, "trash: item without a MediaStore id");
+            Logs.debug("trash: no id for " + item);
             return false;
         }
         boolean video = GalleryItems.video(item);

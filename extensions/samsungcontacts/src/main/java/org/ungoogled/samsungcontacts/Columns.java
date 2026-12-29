@@ -1,5 +1,6 @@
 package org.ungoogled.samsungcontacts;
 
+import android.database.CharArrayBuffer;
 import android.database.Cursor;
 import android.database.CursorWrapper;
 
@@ -72,6 +73,15 @@ final class Columns extends CursorWrapper {
         if (from[column] >= 0) return super.getString(from[column]);
         Object d = defaults[column];
         return d == null ? null : String.valueOf(d);
+    }
+
+    @Override
+    public void copyStringToBuffer(int column, CharArrayBuffer buffer) {
+        String s = getString(column);
+        int length = s == null ? 0 : s.length();
+        if (buffer.data == null || buffer.data.length < length) buffer.data = new char[Math.max(length, 64)];
+        if (length > 0) s.getChars(0, length, buffer.data, 0);
+        buffer.sizeCopied = length;
     }
 
     @Override

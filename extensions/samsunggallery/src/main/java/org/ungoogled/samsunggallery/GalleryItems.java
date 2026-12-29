@@ -1,6 +1,5 @@
 package org.ungoogled.samsunggallery;
 
-import android.util.Log;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -33,7 +32,7 @@ final class GalleryItems {
         try {
             return method(target.getClass(), name).invoke(target);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.w(MediaRequests.TAG, "Gallery " + target.getClass().getName() + "." + name + "(): " + e);
+            Logs.w("Gallery " + target.getClass().getName() + "." + name + "()", e);
             return null;
         }
     }
@@ -58,12 +57,12 @@ final class GalleryItems {
         return path instanceof String ? (String) path : null;
     }
 
-    static boolean flag(Object target, String name) {
+    static boolean flag(Object target, String name, boolean unknown) {
         Field f = field(target.getClass(), name);
         try {
-            return f != null && f.getBoolean(target);
+            return f == null ? unknown : f.getBoolean(target);
         } catch (IllegalAccessException | RuntimeException e) {
-            return false;
+            return unknown;
         }
     }
 
@@ -101,7 +100,7 @@ final class GalleryItems {
         try {
             method(logger.getClass(), what, type(mediaType), type(storageType)).invoke(logger, mediaType, storageType);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.w(MediaRequests.TAG, "Gallery trash log " + what + ": " + e);
+            Logs.w("Gallery trash log " + what, e);
         }
     }
 }

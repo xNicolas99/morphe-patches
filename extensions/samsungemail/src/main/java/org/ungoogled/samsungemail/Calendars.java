@@ -9,22 +9,28 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.OperationApplicationException;
+import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.database.sqlite.SQLiteException;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.RemoteException;
+import android.os.TransactionTooLargeException;
 import android.provider.CalendarContract;
 import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -77,6 +83,8 @@ public final class Calendars {
 
     private static final Pattern INVALID_COLUMN = Pattern.compile("(?:Invalid column |no such column: |has no column named )\"?([A-Za-z_][A-Za-z0-9_.]*)");
 
+    private static final String PROVIDER_ONLY = "Only the provider may write to ";
+
     private static final ConcurrentHashMap<String, Set<String>> SCHEMAS = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Set<String>> MISSING = new ConcurrentHashMap<>();
     private static volatile ContentResolver lastResolver;
@@ -116,10 +124,6 @@ public final class Calendars {
         return segments.isEmpty() ? "" : segments.get(0);
     }
 
-    private static boolean isStock(Uri uri) {
-        return STOCK.contains(kind(uri)) || uri.getPathSegments().isEmpty();
-    }
-
     private static Set<String> missing(String kind) {
         Set<String> set = MISSING.get(kind);
         if (set == null) {
@@ -149,6 +153,55 @@ public final class Calendars {
         }
         SCHEMAS.put(kind, known);
         return known.isEmpty() ? null : known;
+    }
+
+    /** First path segments of Samsung's own tables, to whether SecTables keeps them (else Samsung's provider does). */
+    private static final ConcurrentHashMap<String, Boolean> OWN = new ConcurrentHashMap<>();
+
+    /**
+     * Whether the calendar provider answers this path. Android's tables always; Samsung's own only on One UI, whose
+     * provider has them, and only when this app may write there and nothing is kept in SecTables for them yet: then the
+     * tasks and settings are the phone's own. What an earlier version kept in SecTables stays there and stays in use.
+     */
+    private static boolean isStock(ContentResolver r, Uri uri) {
+        if (STOCK.contains(kind(uri)) || uri.getPathSegments().isEmpty()) return true;
+        String kind = kind(uri);
+        Boolean own = OWN.get(kind);
+        if (own == null) {
+            Set<String> events = listing(r, "events");
+            // Not readable yet: decided later.
+            if (events == null) return false;
+            own = !(events.contains("setlunar") || events.contains("secextra1")) || !SecTables.isEmpty(uri) || !answers(r, kind);
+            Boolean before = OWN.putIfAbsent(kind, own);
+            if (before != null) own = before;
+        }
+        return !own;
+    }
+
+    /** Whether the provider lets this app read (asked here, for no rows) and write a table of Samsung's. */
+    private static boolean answers(ContentResolver r, String kind) {
+        try {
+            Context context = context();
+            ProviderInfo provider = context.getPackageManager().resolveContentProvider(AUTHORITY, 0);
+            if (provider == null) return false;
+            if (provider.writePermission != null
+                    && context.checkSelfPermission(provider.writePermission) != PackageManager.PERMISSION_GRANTED) return false;
+            try (Cursor c = r.query(Uri.withAppendedPath(BASE, kind), null, "0", null, null)) {
+                return c != null;
+            }
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Samsung's provider failed a write to one of its own tables. Null or 0 for the app, as SecTables answers; true when
+     * it does not let this app write there at all: SecTables keeps the table from now on.
+     */
+    private static boolean kept(Uri uri, RuntimeException e) {
+        if (!(e instanceof SecurityException) && !(e instanceof UnsupportedOperationException)) return false;
+        OWN.put(kind(uri), true);
+        return true;
     }
 
     /** The columns a row of a kind of path stores, or null where they cannot be listed. */
@@ -256,10 +309,23 @@ public final class Calendars {
                                CancellationSignal signal) {
         if (!isCalendar(uri)) return r.query(uri, projection, selection, args, sort, signal);
         lastResolver = r;
-        if (!isStock(uri)) return SecTables.query(uri, projection, selection, args, sort);
+        if (!isStock(r, uri)) return SecTables.query(uri, projection, selection, args, sort);
+        String kind = kind(uri);
+        if (STOCK.contains(kind) || kind.isEmpty()) return ask(r, uri, projection, selection, args, sort, signal);
+        try {
+            return ask(r, uri, projection, selection, args, sort, signal);
+        } catch (SecurityException | IllegalArgumentException | UnsupportedOperationException | SQLiteException e) {
+            // One of Samsung's tables: an answer without rows, as SecTables gives.
+            Log.w(TAG, "Samsung calendar table query refused: " + e.getClass().getSimpleName());
+            return new MatrixCursor(projection == null ? new String[]{"_id"} : projection);
+        }
+    }
+
+    private static Cursor ask(ContentResolver r, Uri uri, String[] projection, String selection, String[] args, String sort,
+                              CancellationSignal signal) {
         String kind = kind(uri);
         RuntimeException last = null;
-        for (int attempt = 0; attempt < 24; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             Set<String> gone = missing(kind);
             String[] p = projection == null ? null : keep(r, kind, projection);
             try {
@@ -321,10 +387,9 @@ public final class Calendars {
     /** Drops a value Android's provider refuses to take ("Only the provider may write to ..."). */
     private static boolean refuse(ContentValues values, RuntimeException e) {
         String message = String.valueOf(e.getMessage());
-        String prefix = "Only the provider may write to ";
-        int at = message.indexOf(prefix);
+        int at = message.indexOf(PROVIDER_ONLY);
         if (at < 0 || values == null) return false;
-        String key = message.substring(at + prefix.length()).trim();
+        String key = message.substring(at + PROVIDER_ONLY.length()).trim();
         if (!values.containsKey(key)) return false;
         values.remove(key);
         return true;
@@ -333,14 +398,26 @@ public final class Calendars {
     public static Uri insert(ContentResolver r, Uri uri, ContentValues values) {
         if (!isCalendar(uri)) return r.insert(uri, values);
         lastResolver = r;
-        if (!isStock(uri)) {
-            Uri out = SecTables.insert(uri, values);
-            notify(r, uri);
-            return out;
+        if (!isStock(r, uri)) return keep(r, uri, values);
+        if (STOCK.contains(kind(uri)) || kind(uri).isEmpty()) return send(r, uri, values);
+        try {
+            return send(r, uri, values);
+        } catch (SecurityException | IllegalArgumentException | UnsupportedOperationException | SQLiteException e) {
+            Log.w(TAG, "Samsung calendar table insert refused: " + e.getClass().getSimpleName());
+            return kept(uri, e) ? keep(r, uri, values) : null;
         }
+    }
+
+    private static Uri keep(ContentResolver r, Uri uri, ContentValues values) {
+        Uri out = SecTables.insert(uri, values);
+        notify(r, uri);
+        return out;
+    }
+
+    private static Uri send(ContentResolver r, Uri uri, ContentValues values) {
         String kind = kind(uri);
         ContentValues v = new ContentValues(strip(r, kind, values));
-        for (int attempt = 0; attempt < 24; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             try {
                 return r.insert(uri, v);
             } catch (IllegalArgumentException | SQLiteException e) {
@@ -355,14 +432,24 @@ public final class Calendars {
     public static int update(ContentResolver r, Uri uri, ContentValues values, String selection, String[] args) {
         if (!isCalendar(uri)) return r.update(uri, values, selection, args);
         lastResolver = r;
-        if (!isStock(uri)) {
+        if (!isStock(r, uri)) {
             int n = SecTables.update(uri, values, selection, args);
             if (n > 0) notify(r, uri);
             return n;
         }
+        if (STOCK.contains(kind(uri)) || kind(uri).isEmpty()) return change(r, uri, values, selection, args);
+        try {
+            return change(r, uri, values, selection, args);
+        } catch (SecurityException | IllegalArgumentException | UnsupportedOperationException | SQLiteException e) {
+            Log.w(TAG, "Samsung calendar table update refused: " + e.getClass().getSimpleName());
+            return kept(uri, e) ? SecTables.update(uri, values, selection, args) : 0;
+        }
+    }
+
+    private static int change(ContentResolver r, Uri uri, ContentValues values, String selection, String[] args) {
         String kind = kind(uri);
         ContentValues v = new ContentValues(strip(r, kind, values));
-        for (int attempt = 0; attempt < 24; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             if (v.size() == 0) return 0;
             try {
                 return r.update(uri, v, rewrite(selection, missing(kind)), args);
@@ -378,13 +465,24 @@ public final class Calendars {
     public static int delete(ContentResolver r, Uri uri, String selection, String[] args) {
         if (!isCalendar(uri)) return r.delete(uri, selection, args);
         lastResolver = r;
-        if (!isStock(uri)) {
+        if (!isStock(r, uri)) {
             int n = SecTables.delete(uri, selection, args);
             if (n > 0) notify(r, uri);
             return n;
         }
+        if (STOCK.contains(kind(uri)) || kind(uri).isEmpty()) return remove(r, uri, selection, args);
+        try {
+            return remove(r, uri, selection, args);
+        } catch (SecurityException | IllegalArgumentException | UnsupportedOperationException | SQLiteException e) {
+            Log.w(TAG, "Samsung calendar table delete refused: " + e.getClass().getSimpleName());
+            kept(uri, e);
+            return 0;
+        }
+    }
+
+    private static int remove(ContentResolver r, Uri uri, String selection, String[] args) {
         String kind = kind(uri);
-        for (int attempt = 0; attempt < 24; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             try {
                 return r.delete(uri, rewrite(selection, missing(kind)), args);
             } catch (IllegalArgumentException | SQLiteException e) {
@@ -411,17 +509,233 @@ public final class Calendars {
         }
     }
 
-    /** Runs a batch one operation at a time through the calls above (Android's provider would refuse Samsung's columns). */
+    /**
+     * Applies a batch as a whole: what goes to the calendar provider is fitted to its columns and sent as one batch, so
+     * an event whose reminder or guest is refused leaves no half event behind. Samsung's own tables are written after it,
+     * in one transaction, taken back with it.
+     */
     public static ContentProviderResult[] applyBatch(ContentResolver r, String authority, ArrayList<ContentProviderOperation> operations)
             throws RemoteException, OperationApplicationException {
-        if (!AUTHORITY.equals(authority)) return r.applyBatch(authority, operations);
+        if (!AUTHORITY.equals(authority) || operations.isEmpty()) return r.applyBatch(authority, operations);
         lastResolver = r;
+        boolean[] own = new boolean[operations.size()];
+        int kept = 0;
+        for (int i = 0; i < own.length; i++) {
+            own[i] = !isStock(r, operations.get(i).getUri());
+            if (own[i]) kept++;
+        }
+        boolean transaction = kept > 0 && SecTables.begin();
+        try {
+            ContentProviderResult[] results = kept == own.length ? null : batch(r, operations, own);
+            if (results == null) results = oneByOne(r, operations);
+            if (transaction) SecTables.done();
+            return results;
+        } finally {
+            if (transaction) SecTables.end();
+        }
+    }
+
+    /**
+     * The provider's part as one batch, then the operations on Samsung's own tables. A column the provider lacks after
+     * all is learnt from the refusal, which undid everything, and the batch sent again. Null, with nothing written, when
+     * it can't be sent as one.
+     */
+    private static ContentProviderResult[] batch(ContentResolver r, ArrayList<ContentProviderOperation> operations, boolean[] own)
+            throws RemoteException, OperationApplicationException {
+        BatchOperation[] read = new BatchOperation[own.length];
+        boolean yields = false;
+        int run = 0;
+        for (int i = 0; i < own.length; i++) {
+            ContentProviderOperation op = operations.get(i);
+            if (!isCalendar(op.getUri())) return null;
+            // The provider refuses more than 500 operations in one go.
+            if (i > 0 && op.isYieldAllowed()) run = 0;
+            if (++run > 500) return null;
+            yields |= op.isYieldAllowed();
+            if (own[i]) continue;
+            read[i] = BatchOperation.read(op, i);
+            if (read[i] == null) return null;
+            // Would need the id of a row not written yet.
+            for (int earlier : read[i].refersTo()) if (own[earlier]) return null;
+        }
+        // Where the batch allows a pause, what came before it can already be kept when a later operation is refused: it
+        // can't be sent twice, so its conditions are asked beforehand.
+        if (yields && !conditionsKnown(r, read)) return null;
+        Map<BatchOperation, Set<String>> refused = new HashMap<>();
+        for (int attempt = 0; attempt < 64; attempt++) {
+            ArrayList<ContentProviderOperation> fitted = new ArrayList<>();
+            for (int i = 0; i < own.length; i++) {
+                ContentProviderOperation f = own[i] ? BatchOperation.nothing(EVENTS, operations.get(i).isYieldAllowed())
+                        : fitted(r, read[i], refused.get(read[i]));
+                if (f == null) return null;
+                fitted.add(f);
+            }
+            ContentProviderResult[] results;
+            try {
+                results = r.applyBatch(AUTHORITY, fitted);
+            } catch (IllegalArgumentException | SQLiteException | UnsupportedOperationException e) {
+                boolean learnt = refused(read, e, refused) || learnt(r, read, e);
+                if (yields) throw e;
+                if (learnt) continue;
+                Log.w(TAG, "calendar batch refused: " + e.getClass().getSimpleName());
+                return null;
+            } catch (OperationApplicationException e) {
+                if (!yields && String.valueOf(e.getMessage()).contains("Too many content provider operations")) return null;
+                throw e;
+            } catch (TransactionTooLargeException e) {
+                // More than one call may carry; nothing arrived.
+                return null;
+            }
+            Through through = new Through(r);
+            try {
+                for (int i = 0; i < own.length; i++) {
+                    if (own[i]) results[i] = operations.get(i).apply(through, results, i);
+                }
+            } catch (OperationApplicationException | RuntimeException e) {
+                ArrayList<Uri> made = new ArrayList<>();
+                for (int i = 0; i < own.length; i++) if (!own[i] && operations.get(i).isInsert()) made.add(row(results[i].uri));
+                takeBack(r, made);
+                throw e;
+            }
+            return results;
+        }
+        return null;
+    }
+
+    private static final Uri EVENTS = Uri.withAppendedPath(BASE, "events");
+
+    /** One operation of a batch as the single calls above would send it, or null when that can't be said. */
+    private static ContentProviderOperation fitted(ContentResolver r, BatchOperation op, Set<String> refused) {
+        Uri uri = op.source.getUri();
+        String kind = kind(uri);
+        String selection = rewrite(op.selection, missing(kind));
+        ContentValues kept = strip(r, kind, op.values);
+        if (refused != null && kept != null) {
+            kept = new ContentValues(kept);
+            for (String key : refused) kept.remove(key);
+        }
+        boolean values = op.values == null || kept.size() == op.values.size();
+        if (values && Objects.equals(selection, op.selection)) return op.source;
+        // A check of rows whose columns the provider lacks can't be answered.
+        if (op.source.isAssertQuery()) return null;
+        if (op.source.isUpdate() && kept != null && kept.size() == 0) return op.unwritten(uri, selection, EVENTS);
+        return op.with(uri, kept, selection);
+    }
+
+    /**
+     * Notes a value the provider says only it may write, for the events of a batch that hold it (a calendar or a sync
+     * state may name an account, an event may not); for others when no event does. False when none does.
+     */
+    private static boolean refused(BatchOperation[] read, RuntimeException e, Map<BatchOperation, Set<String>> refused) {
+        String message = String.valueOf(e.getMessage());
+        int at = message.indexOf(PROVIDER_ONLY);
+        if (at < 0) return false;
+        String key = message.substring(at + PROVIDER_ONLY.length()).trim();
+        for (boolean events : new boolean[]{true, false}) {
+            boolean any = false;
+            for (BatchOperation op : read) {
+                if (op == null || op.values == null || !op.values.containsKey(key)) continue;
+                String kind = kind(op.source.getUri());
+                boolean event = "events".equals(kind) || "event_entities".equals(kind) || "exception".equals(kind);
+                if (event != events || "calendars".equals(kind) || "syncstate".equals(kind)) continue;
+                any |= refused.computeIfAbsent(op, o -> new HashSet<>()).add(key);
+            }
+            if (any) return true;
+        }
+        return false;
+    }
+
+    /** Notes a column the provider named as unknown for the operations of a batch that use it; false when none does. */
+    private static boolean learnt(ContentResolver r, BatchOperation[] read, RuntimeException e) {
+        Matcher m = INVALID_COLUMN.matcher(String.valueOf(e.getMessage()));
+        if (!m.find()) return false;
+        String column = bare(m.group(1));
+        Set<String> alone = Collections.singleton(column);
+        boolean any = false;
+        for (BatchOperation op : read) {
+            if (op == null) continue;
+            boolean used = !Objects.equals(op.selection, rewrite(op.selection, alone));
+            if (op.values != null) for (String key : op.values.keySet()) used |= column.equalsIgnoreCase(key);
+            if (!used) continue;
+            String kind = kind(op.source.getUri());
+            Set<String> stored = schema(r, kind);
+            // Its own column: another operation's table lacks it.
+            if (stored != null && stored.contains(column)) continue;
+            any |= missing(kind).add(column);
+        }
+        return any;
+    }
+
+    /** Whether the provider can answer the conditions of a batch: learns the columns it lacks, without a row read or written. */
+    private static boolean conditionsKnown(ContentResolver r, BatchOperation[] read) {
+        Set<String> asked = new HashSet<>();
+        for (BatchOperation op : read) {
+            if (op == null || op.selection == null || op.source.isInsert() || op.source.isAssertQuery()) continue;
+            String kind = kind(op.source.getUri());
+            // Ids don't matter for which columns there are.
+            if (!asked.add(kind + " " + op.selection)) continue;
+            for (int attempt = 0; ; attempt++) {
+                if (attempt == 64) return false;
+                // "0 AND ..." would do away with the condition before its columns are looked up.
+                try (Cursor c = r.query(Uri.withAppendedPath(BASE, kind), null,
+                        "(1=0) AND (" + rewrite(op.selection, missing(kind)) + ")", op.args, null)) {
+                    if (c != null) c.getCount();
+                    break;
+                } catch (IllegalArgumentException | SQLiteException | UnsupportedOperationException e) {
+                    if (!learn(kind, e)) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** One operation at a time through the calls above. When one fails, the rows this batch made are taken away again. */
+    private static ContentProviderResult[] oneByOne(ContentResolver r, ArrayList<ContentProviderOperation> operations)
+            throws OperationApplicationException {
         Through through = new Through(r);
         ContentProviderResult[] results = new ContentProviderResult[operations.size()];
-        for (int i = 0; i < results.length; i++) {
-            results[i] = operations.get(i).apply(through, results, i);
+        ArrayList<Uri> made = new ArrayList<>();
+        try {
+            for (int i = 0; i < results.length; i++) {
+                ContentProviderOperation op = operations.get(i);
+                results[i] = op.apply(through, results, i);
+                if (op.isInsert()) made.add(row(results[i].uri));
+            }
+        } catch (OperationApplicationException | RuntimeException e) {
+            takeBack(r, made);
+            throw e;
         }
         return results;
+    }
+
+    private static void takeBack(ContentResolver r, ArrayList<Uri> made) {
+        for (int i = made.size() - 1; i >= 0; i--) {
+            if (made.get(i) == null) continue;
+            try {
+                r.delete(made.get(i), null, null);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "a row of a failed batch stays: " + e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    /**
+     * The one row of Android's tables an insert made, or null when its answer does not name one (an exception to a
+     * repeating event can also have changed or shortened that event: its row is left).
+     */
+    private static Uri row(Uri made) {
+        if (made == null || !AUTHORITY.equals(made.getAuthority())) return null;
+        List<String> path = made.getPathSegments();
+        if (path.size() != 2 || !path.get(1).matches("[0-9]{1,18}")) return null;
+        switch (path.get(0)) {
+            case "events":
+            case "calendars":
+            case "attendees":
+            case "reminders":
+            case "extendedproperties":
+                return Uri.parse(BASE + "/" + path.get(0) + "/" + path.get(1));
+        }
+        return null;
     }
 
     public static Bundle call(ContentResolver r, Uri uri, String method, String arg, Bundle extras) {

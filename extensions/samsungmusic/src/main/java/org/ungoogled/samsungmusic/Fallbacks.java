@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Process;
 import android.os.UserHandle;
 import android.os.storage.StorageVolume;
@@ -24,6 +25,15 @@ final class Fallbacks {
     private Fallbacks() {
     }
 
+    /** StorageVolume.getDirectory() came with Android 11; older versions have the same path as the hidden getPath(). */
+    private static Object volumePath(Object volume) {
+        try {
+            return StorageVolume.class.getMethod("getPath").invoke(volume);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
     static Object call(Object receiver, String key, Object[] args) {
         try {
             switch (key) {
@@ -34,6 +44,7 @@ final class Fallbacks {
                 case "Landroid/provider/Settings$System;->semGetIntForUser(Landroid/content/ContentResolver;Ljava/lang/String;II)I":
                     return Settings.System.getInt((ContentResolver) args[0], (String) args[1], (Integer) args[2]);
                 case "Landroid/os/storage/StorageVolume;->semGetPath()Ljava/lang/String;": {
+                    if (Build.VERSION.SDK_INT < 30) return volumePath(receiver);
                     File dir = ((StorageVolume) receiver).getDirectory();
                     return dir == null ? null : dir.getPath();
                 }

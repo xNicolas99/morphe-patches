@@ -118,7 +118,7 @@ public final class MediaMoves {
             int removed = context.getContentResolver().delete(MediaRequests.uri(id, GalleryItems.video(item)), null, null);
             if (Log.isLoggable(MediaRequests.TAG, Log.DEBUG)) Log.d(MediaRequests.TAG, "moved original " + id + " removed: " + removed);
         } catch (RuntimeException e) {
-            Log.w(MediaRequests.TAG, "moved original " + id + " not removed: " + e);
+            Logs.w("moved original not removed", e);
         }
     }
 
@@ -136,14 +136,14 @@ public final class MediaMoves {
             try {
                 return resolver.update(uri, values, where, args);
             } catch (IllegalArgumentException e) {
-                Log.i(MediaRequests.TAG, "update retried on " + own.getPathSegments().get(0) + ": " + e.getMessage());
+                Logs.w("update retried on the item's own volume", e);
                 return resolver.update(own, values, where, args);
             }
         }
         try {
             return resolver.update(own, values, where, args);
         } catch (SecurityException e) {
-            Log.i(MediaRequests.TAG, "no write access on " + own.getPathSegments().get(0) + ": " + e.getMessage());
+            Logs.w("no write access on the item's own volume", e);
         }
         return resolver.update(uri, values, where, args);
     }
@@ -157,7 +157,7 @@ public final class MediaMoves {
         try (Cursor c = resolver.query(uri, new String[]{MediaStore.MediaColumns.VOLUME_NAME}, null, null)) {
             if (c != null && c.moveToFirst()) volume = c.getString(0);
         } catch (RuntimeException e) {
-            Log.w(MediaRequests.TAG, "volume query failed: " + e);
+            Logs.w("volume query failed", e);
         }
         if (volume == null || volume.equals(MediaStore.VOLUME_EXTERNAL) || volume.equals(MediaStore.VOLUME_EXTERNAL_PRIMARY)) return null;
         Uri.Builder own = new Uri.Builder().scheme(uri.getScheme()).authority(uri.getAuthority())
@@ -173,7 +173,7 @@ public final class MediaMoves {
             Method get = job.getClass().getMethod("getParam", int.class);
             return get.invoke(job, 0);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.w(MediaRequests.TAG, "Gallery job " + job.getClass().getName() + ": " + e);
+            Logs.w("Gallery job " + job.getClass().getName(), e);
             return null;
         }
     }
@@ -235,7 +235,7 @@ public final class MediaMoves {
                     if (self.equals(c.getString(1))) own.add(c.getLong(0));
                 }
             } catch (RuntimeException e) {
-                Log.w(MediaRequests.TAG, "owner query failed: " + e);
+                Logs.w("owner query failed", e);
             }
         }
         return own;

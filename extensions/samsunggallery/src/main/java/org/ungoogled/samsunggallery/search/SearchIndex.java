@@ -16,6 +16,7 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.util.Size;
 
+import org.ungoogled.samsunggallery.Logs;
 import org.ungoogled.samsunggallery.MediaMirror;
 
 import java.io.IOException;
@@ -154,7 +155,7 @@ public final class SearchIndex {
                 all.put(m.id, m);
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "search: MediaStore not read: " + e);
+            Logs.w("search: MediaStore not read", e);
             return null;
         }
         return all;
@@ -387,7 +388,7 @@ public final class SearchIndex {
         try {
             return context.getContentResolver().loadThumbnail(uri, new Size(512, 512), null);
         } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "search: no thumbnail for " + m.id + ": " + e);
+            Logs.w("search: no thumbnail for a photo", e);
             return null;
         }
     }
@@ -412,7 +413,7 @@ public final class SearchIndex {
                 }
                 d.setTransactionSuccessful();
             } catch (SQLiteException ex) {
-                Log.w(TAG, "search: not saved: " + ex.getMessage());
+                Logs.w("search: not saved", ex);
             } finally {
                 d.endTransaction();
             }

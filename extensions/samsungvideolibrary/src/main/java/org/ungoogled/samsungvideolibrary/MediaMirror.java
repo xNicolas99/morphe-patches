@@ -77,7 +77,8 @@ public final class MediaMirror {
             try {
                 return mirror.select(uri, projection, selection, args, sort, groupBy, limit);
             } catch (RuntimeException e) {
-                Log.w(TAG, "MediaStore refused " + uri + " (" + refused.getMessage() + "), copy too: " + e.getMessage());
+                Logs.w("MediaStore refused a query", refused);
+                Logs.w("the copy refused it too", e);
                 return null;
             }
         }
@@ -113,7 +114,8 @@ public final class MediaMirror {
             try {
                 changed = mirror.write(uri, values, selection, args);
             } catch (RuntimeException e) {
-                Log.w(TAG, "Samsung columns of " + uri + " not kept" + (refused != null ? " (" + refused.getMessage() + ")" : "") + ": " + e.getMessage());
+                Logs.w("Samsung columns not kept", e);
+                if (refused != null) Logs.debug("MediaStore refused them: " + refused);
                 return 0;
             }
         }
@@ -121,7 +123,7 @@ public final class MediaMirror {
         try {
             context.getContentResolver().notifyChange(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, null);
         } catch (RuntimeException e) {
-            Log.w(TAG, "copy changed, lists not told: " + e.getMessage());
+            Logs.w("copy changed, lists not told", e);
         }
         return changed;
     }
@@ -137,9 +139,10 @@ public final class MediaMirror {
                 null, null)) {
             if (c != null) for (String n : c.getColumnNames()) known.add(n);
         } catch (RuntimeException e) {
-            Log.w(TAG, "MediaStore columns not read: " + e.getMessage());
+            Logs.w("MediaStore columns not read", e);
         }
-        mediaStoreColumns = known;
+        // Not read (no access yet): asked again next time.
+        if (!known.isEmpty()) mediaStoreColumns = known;
         return known;
     }
 
@@ -167,11 +170,20 @@ public final class MediaMirror {
         return names;
     }
 
-    /** MediaStore's state, per external volume: a change in any of them means the copy is out of date. */
+    /**
+     * MediaStore's state, per external volume: a change in any of them means the copy is out of date. The videos it
+     * lists now are part of it: a new permission or another selection of videos changes them, but not MediaStore.
+     */
     private String stamp() {
         StringBuilder s = new StringBuilder(MediaStore.getVersion(context));
         for (String volume : MediaStore.getExternalVolumeNames(context)) {
             s.append(' ').append(volume).append('=').append(MediaStore.getGeneration(context, volume));
+        }
+        try (Cursor c = context.getContentResolver().query(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                new String[]{MediaStore.Video.Media._ID}, null, null, MediaStore.Video.Media._ID)) {
+            long ids = 7;
+            while (c != null && c.moveToNext()) ids = ids * 31 + c.getLong(0);
+            s.append(" videos=").append(c == null ? -1 : c.getCount()).append('/').append(ids);
         }
         return s.toString();
     }

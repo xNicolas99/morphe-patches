@@ -64,6 +64,9 @@ final class Groups {
             "data_set", "auto_add", "reverse_auto_add", "favorites", "should_sync", "group_visible", "groups_type", "group_order",
             "group_default_order", "sec_custom_dormant_group"};
 
+    private static final Set<String> LIST_NUMBERS = new HashSet<>(Arrays.asList("_id", "groups_count", "auto_add",
+            "reverse_auto_add", "favorites", "should_sync", "group_visible", "groups_type", "group_order", "group_default_order"));
+
     private Groups() {
     }
 
@@ -469,6 +472,8 @@ final class Groups {
             for (int i = 0; i < LIST_COLUMNS.length; i++) {
                 if (i > 0) create.append(',');
                 create.append(LIST_COLUMNS[i]);
+                // Compared as a number, also with an argument (always a text); names stay as they are ("007").
+                if (LIST_NUMBERS.contains(LIST_COLUMNS[i])) create.append(" NUMERIC");
             }
             db.execSQL(create.append(')').toString());
             for (Object[] row : rows) {

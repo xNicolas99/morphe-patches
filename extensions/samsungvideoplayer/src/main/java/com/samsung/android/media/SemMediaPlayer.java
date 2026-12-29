@@ -54,6 +54,8 @@ public class SemMediaPlayer {
     private boolean prepared;
     private boolean released;
     private boolean startWhenPrepared;
+    /** Whether this video has played since it was prepared. */
+    private boolean started;
     private int seekWhenPrepared = -1;
     private int seekModeWhenPrepared;
     private PlaybackParams paramsWhenPrepared;
@@ -164,6 +166,7 @@ public class SemMediaPlayer {
         if (startWhenPrepared) {
             startWhenPrepared = false;
             player.start();
+            started = true;
         }
     }
 
@@ -193,6 +196,7 @@ public class SemMediaPlayer {
 
     public void reset() {
         prepared = false;
+        started = false;
         startWhenPrepared = false;
         seekWhenPrepared = -1;
         paramsWhenPrepared = null;
@@ -231,6 +235,7 @@ public class SemMediaPlayer {
             return;
         }
         player.start();
+        started = true;
     }
 
     public void pause() {
@@ -238,7 +243,8 @@ public class SemMediaPlayer {
             startWhenPrepared = false;
             return;
         }
-        player.pause();
+        // MediaPlayer goes into its error state when it is paused before it ever played.
+        if (started) player.pause();
     }
 
     public boolean isPlaying() {

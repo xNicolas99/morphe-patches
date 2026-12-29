@@ -28,7 +28,7 @@ public final class SmsProviders {
     static final Object DEFAULT = null;
     private static final Pattern NO_COLUMN = Pattern.compile("(?:no such column: |has no column named |Invalid column )([A-Za-z0-9_.]+)");
 
-    /** Columns the provider lacks, per authority and table (first path segment). */
+    /** Columns the provider lacks, per kind of URI (see {@link #shape}). */
     private static final ConcurrentHashMap<String, Set<String>> MISSING = new ConcurrentHashMap<>();
 
     private SmsProviders() {
@@ -40,10 +40,28 @@ public final class SmsProviders {
         return "sms".equals(a) || "mms".equals(a) || "mms-sms".equals(a) || "com.android.contacts".equals(a);
     }
 
+    /** Path segments followed by free text (a search, a name, a number, a lookup key). */
+    private static final Set<String> BEFORE_TEXT = new java.util.HashSet<>(java.util.Arrays.asList("filter", "filter_enterprise",
+            "lookup", "lookup_enterprise", "title", "group", "search", "byphone", "phone_lookup", "phone_lookup_enterprise",
+            "as_vcard", "as_multi_vcard", "contacts_filter", "account_filter"));
+
+    /**
+     * A URI's kind: its path with ids and texts left out. The paths of one table differ in their columns (contacts/#/data
+     * has the data's, contacts the contact's), so what one lacks says nothing about the others.
+     */
+    static String shape(Uri uri) {
+        StringBuilder key = new StringBuilder(String.valueOf(uri.getAuthority()));
+        String before = "";
+        for (String segment : uri.getPathSegments()) {
+            boolean text = BEFORE_TEXT.contains(before) || !segment.matches("[a-z][a-z0-9_-]*");
+            key.append('/').append(text ? "#" : segment);
+            before = segment;
+        }
+        return key.toString();
+    }
+
     private static Set<String> missing(Uri uri) {
-        List<String> path = uri.getPathSegments();
-        String key = uri.getAuthority() + "/" + (path.isEmpty() ? "" : path.get(0));
-        return MISSING.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet());
+        return MISSING.computeIfAbsent(shape(uri), k -> ConcurrentHashMap.newKeySet());
     }
 
     /** The column an error names as unknown, or null. */
@@ -144,7 +162,7 @@ public final class SmsProviders {
                                CancellationSignal signal) {
         if (!telephony(uri)) return r.query(uri, projection, selection, args, sort, signal);
         Set<String> missing = missing(uri);
-        for (int attempt = 0; attempt < 16; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             try {
                 Cursor c = r.query(uri, keep(projection, missing), rewrite(selection, missing), args, rewrite(sort, missing), signal);
                 return shape(c, projection);
@@ -158,13 +176,14 @@ public final class SmsProviders {
                 return null;
             }
         }
+        Log.w(TAG, "provider query given up: too many columns it lacks");
         return null;
     }
 
     public static Uri insert(ContentResolver r, Uri uri, ContentValues values) {
         if (!telephony(uri)) return r.insert(uri, values);
         Set<String> missing = missing(uri);
-        for (int attempt = 0; attempt < 16; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             try {
                 return r.insert(uri, fit(r, uri, keep(values, missing)));
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
@@ -177,13 +196,14 @@ public final class SmsProviders {
                 return null;
             }
         }
+        Log.w(TAG, "provider insert given up: too many columns it lacks");
         return null;
     }
 
     public static int update(ContentResolver r, Uri uri, ContentValues values, String selection, String[] args) {
         if (!telephony(uri)) return r.update(uri, values, selection, args);
         Set<String> missing = missing(uri);
-        for (int attempt = 0; attempt < 16; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             try {
                 ContentValues kept = fit(r, uri, keep(values, missing));
                 if (kept != null && kept.size() == 0) return 0;
@@ -198,13 +218,14 @@ public final class SmsProviders {
                 return 0;
             }
         }
+        Log.w(TAG, "provider update given up: too many columns it lacks");
         return 0;
     }
 
     public static int delete(ContentResolver r, Uri uri, String selection, String[] args) {
         if (!telephony(uri)) return r.delete(uri, selection, args);
         Set<String> missing = missing(uri);
-        for (int attempt = 0; attempt < 16; attempt++) {
+        for (int attempt = 0; attempt < 64; attempt++) {
             try {
                 return r.delete(uri, rewrite(selection, missing), args);
             } catch (SQLiteException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException e) {
@@ -217,6 +238,7 @@ public final class SmsProviders {
                 return 0;
             }
         }
+        Log.w(TAG, "provider delete given up: too many columns it lacks");
         return 0;
     }
 
