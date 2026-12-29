@@ -19,9 +19,15 @@ public final class Consent {
     private static final String AGREED = "key_internet_notice_agreed";
     private static final String DECLINED = "key_internet_notice_cancelled";
 
-    private static boolean asking;
+    /** The screen the question is open on. A screen can go away without an answer, and the question with it. */
+    private static java.lang.ref.WeakReference<Activity> asking;
 
     private Consent() {
+    }
+
+    private static boolean asking() {
+        Activity on = asking == null ? null : asking.get();
+        return on != null && !on.isDestroyed() && !on.isFinishing();
     }
 
     private static SharedPreferences prefs(Context context) {
@@ -54,7 +60,7 @@ public final class Consent {
     /** Asks once (first launch), then runs {@code after} (null: nothing). Allow reloads the screen. */
     public static void ask(Activity activity, Runnable after) {
         SharedPreferences prefs = prefs(activity);
-        if (prefs.getBoolean(AGREED, false) || prefs.getBoolean(DECLINED, false) || asking) {
+        if (prefs.getBoolean(AGREED, false) || prefs.getBoolean(DECLINED, false) || asking()) {
             if (after != null) after.run();
             return;
         }
@@ -62,23 +68,23 @@ public final class Consent {
                 == Configuration.UI_MODE_NIGHT_YES;
         int theme = night ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
         try {
-            asking = true;
+            asking = new java.lang.ref.WeakReference<>(activity);
             new AlertDialog.Builder(activity, theme)
                     .setMessage("Xiaomi Calendar can download daily pictures, holidays and other data from Xiaomi's servers.")
                     .setCancelable(false)
                     .setPositiveButton("Allow", (dialog, which) -> {
-                        asking = false;
+                        asking = null;
                         prefs.edit().putBoolean(AGREED, true).putBoolean(DECLINED, false).commit();
                         activity.recreate();
                     })
                     .setNegativeButton("Don't allow", (dialog, which) -> {
-                        asking = false;
+                        asking = null;
                         prefs.edit().putBoolean(DECLINED, true).commit();
                         if (after != null) after.run();
                     })
                     .show();
         } catch (RuntimeException e) {
-            asking = false;
+            asking = null;
             if (after != null) after.run();
         }
     }

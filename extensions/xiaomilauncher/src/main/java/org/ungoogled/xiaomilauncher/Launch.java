@@ -95,23 +95,26 @@ public final class Launch {
      * the home screen as for any uninstall.
      */
     public static void deletePackage(android.content.pm.PackageManager pm, String packageName, Object observer, int flags) {
-        uninstall(packageName, observer);
+        uninstall(packageName, observer, null);
     }
 
     public static void deletePackageAsUser(android.content.pm.PackageManager pm, String packageName, Object observer,
             int flags, int user) {
-        uninstall(packageName, observer);
+        // A user's app ids are 100000 apart. Without the user the dialog would remove the personal profile's copy.
+        uninstall(packageName, observer, android.os.UserHandle.getUserHandleForUid(user * 100000));
     }
 
-    private static void uninstall(String packageName, Object observer) {
+    private static void uninstall(String packageName, Object observer, android.os.UserHandle user) {
         android.content.Context c = App.context();
         // The launcher's Application sends its own starts through its launch animations: Android's context starts it.
         if (c instanceof android.content.ContextWrapper) c = ((android.content.ContextWrapper) c).getBaseContext();
         if (c != null && packageName != null) {
             try {
-                c.startActivity(new android.content.Intent(android.content.Intent.ACTION_DELETE,
+                android.content.Intent delete = new android.content.Intent(android.content.Intent.ACTION_DELETE,
                         android.net.Uri.fromParts("package", packageName, null))
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (user != null) delete.putExtra(android.content.Intent.EXTRA_USER, user);
+                c.startActivity(delete);
             } catch (RuntimeException e) {
                 android.util.Log.w("UA", "no uninstall dialog: " + e);
             }

@@ -21,9 +21,15 @@ public final class Holidays {
     private static final String PREFS = "org.ungoogled.honor_consent";
     private static final String ALLOWED = "holidays_allowed";
 
-    private static boolean asking;
+    /** The screen the question is open on. A screen can go away without an answer, and the question with it. */
+    private static java.lang.ref.WeakReference<Activity> asking;
 
     private Holidays() {
+    }
+
+    private static boolean asking() {
+        Activity on = asking == null ? null : asking.get();
+        return on != null && !on.isDestroyed() && !on.isFinishing();
     }
 
     /** Clock's own test: ro.product.locale language_region "zh_CN" and a Simplified-Chinese UI. */
@@ -61,12 +67,12 @@ public final class Holidays {
             start(context, delay);
             return;
         }
-        if (!(context instanceof Activity) || asking || ((Activity) context).isFinishing()) return;
+        if (!(context instanceof Activity) || asking() || ((Activity) context).isFinishing()) return;
         Activity activity = (Activity) context;
         try {
             boolean night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                     == Configuration.UI_MODE_NIGHT_YES;
-            asking = true;
+            asking = new java.lang.ref.WeakReference<>(activity);
             // Only shown with a Simplified-Chinese UI. "Holiday dates for working-day alarms come from Honor's server
             // (...), which receives the phone model. Allow the download?" -- Allow / Don't allow.
             AlertDialog dialog = new AlertDialog.Builder(activity, night
@@ -75,17 +81,17 @@ public final class Holidays {
                             + "请求中会包含手机型号。是否允许下载？")
                     .setCancelable(false)
                     .setPositiveButton("允许", (d, which) -> {
-                        asking = false;
+                        asking = null;
                         activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ALLOWED, true).apply();
                         start(activity, delay);
                     })
-                    .setNegativeButton("不允许", (d, which) -> asking = false)
+                    .setNegativeButton("不允许", (d, which) -> asking = null)
                     .show();
             int accent = night ? 0xFF8AB4F8 : 0xFF1A73E8;
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(accent);
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(accent);
         } catch (RuntimeException e) {
-            asking = false;
+            asking = null;
         }
     }
 

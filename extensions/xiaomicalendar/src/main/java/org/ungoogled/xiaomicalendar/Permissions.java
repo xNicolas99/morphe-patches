@@ -3,6 +3,7 @@ package org.ungoogled.xiaomicalendar;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
@@ -23,7 +24,11 @@ public final class Permissions {
     private Permissions() {
     }
 
+    private static final String PREFS = "ungoogled_permissions", NOTIFICATIONS_ASKED = "notifications_asked";
+
     private static volatile Boolean securityApp;
+    /** The pending request asked for calendar access: only that is worth a reload. */
+    private static boolean reload;
 
     private static boolean hasSecurityApp(Context context) {
         Boolean known = securityApp;
@@ -37,11 +42,20 @@ public final class Permissions {
         return found;
     }
 
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static boolean readable(Context context) {
+        return context.checkSelfPermission("android.permission.READ_CALENDAR") == PackageManager.PERMISSION_GRANTED;
+    }
+
     private static String[] missing(Activity activity) {
         List<String> wanted = new ArrayList<>();
         wanted.add("android.permission.READ_CALENDAR");
         wanted.add("android.permission.WRITE_CALENDAR");
-        if (Build.VERSION.SDK_INT >= 33) wanted.add("android.permission.POST_NOTIFICATIONS"); // event reminders
+        // Once: Calendar works without them, and Android refuses later requests by itself.
+        if (Build.VERSION.SDK_INT >= 33 && !prefs(activity).getBoolean(NOTIFICATIONS_ASKED, false)) wanted.add("android.permission.POST_NOTIFICATIONS"); // event reminders
         List<String> out = new ArrayList<>();
         for (String permission : wanted) {
             if (activity.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) out.add(permission);
@@ -58,7 +72,9 @@ public final class Permissions {
                 Consent.ask(activity, null);
                 return;
             }
+            reload = !readable(activity);
             activity.requestPermissions(missing, REQUEST);
+            if (Build.VERSION.SDK_INT >= 33) prefs(activity).edit().putBoolean(NOTIFICATIONS_ASKED, true).apply();
         } catch (RuntimeException e) {
             // The app then runs as before, without the permissions.
         }
@@ -83,7 +99,9 @@ public final class Permissions {
     /** Called with every permission result the home screen gets. */
     public static void onResult(Activity activity, int requestCode) {
         if (requestCode != REQUEST) return;
-        boolean granted = activity.checkSelfPermission("android.permission.READ_CALENDAR") == PackageManager.PERMISSION_GRANTED;
+        // Without a change a reload would only ask, and reload, again.
+        boolean granted = reload && readable(activity);
+        reload = false;
         Consent.ask(activity, granted ? activity::recreate : null);
     }
 }

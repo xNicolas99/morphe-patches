@@ -1,5 +1,6 @@
 package org.ungoogled.honorcalendar;
 
+import android.database.CharArrayBuffer;
 import android.database.Cursor;
 import android.database.CursorWrapper;
 
@@ -53,6 +54,12 @@ final class Columns extends CursorWrapper {
     @Override
     public String getString(int column) {
         return from[column] >= 0 ? super.getString(from[column]) : null;
+    }
+
+    @Override
+    public void copyStringToBuffer(int column, CharArrayBuffer buffer) {
+        if (from[column] >= 0) super.copyStringToBuffer(from[column], buffer);
+        else buffer.sizeCopied = 0;
     }
 
     @Override
