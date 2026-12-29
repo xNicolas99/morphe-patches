@@ -182,14 +182,15 @@ public final class TimelineActivity extends UiScreen {
                 out.add(e);
             } else {
                 Entry move = out.isEmpty() || out.get(out.size() - 1).stay ? null : out.get(out.size() - 1);
-                if (move == null) {
+                // Another recording session: the way between the two was not recorded, so it is no part of the move.
+                if (move == null || i > 0 && session(sessions, pts.get(i - 1).ts) != session(sessions, first.ts)) {
                     move = new Entry();
                     move.start = first.ts; move.lat = first.lat; move.lng = first.lng;
                     out.add(move);
                 }
                 for (int k = i; k < j; k++) {
                     TimelineService.Db.Point p = pts.get(k);
-                    if (k > 0) move.meters += dist(pts.get(k - 1), p);
+                    if (k > 0 && session(sessions, pts.get(k - 1).ts) == session(sessions, p.ts)) move.meters += dist(pts.get(k - 1), p);
                     move.end = p.ts;
                 }
             }
@@ -210,6 +211,12 @@ public final class TimelineActivity extends UiScreen {
         return ts;
     }
 
+    /** Which recording session [ts] is in, or -1: none, as every fix from before sessions were kept. */
+    private static int session(List<long[]> sessions, long ts) {
+        for (int i = 0; i < sessions.size(); i++) if (sessions.get(i)[0] <= ts && ts <= sessions.get(i)[1]) return i;
+        return -1;
+    }
+
     private static float dist(TimelineService.Db.Point a, TimelineService.Db.Point b) {
         float[] out = new float[1];
         Location.distanceBetween(a.lat, a.lng, b.lat, b.lng, out);
@@ -224,7 +231,7 @@ public final class TimelineActivity extends UiScreen {
         List<Object[]> candidates = new ArrayList<>();
         if (SavedStore.home != null) candidates.add(new Object[]{"Home", SavedStore.home});
         if (SavedStore.work != null) candidates.add(new Object[]{"Work", SavedStore.work});
-        for (SavedStore.Place p : SavedStore.places.values()) candidates.add(new Object[]{p.name, p});
+        for (SavedStore.Place p : SavedStore.allSaved()) candidates.add(new Object[]{p.name, p});
         for (Object[] c : candidates) {
             SavedStore.Place p = (SavedStore.Place) c[1];
             Location.distanceBetween(lat, lng, p.lat, p.lng, out);

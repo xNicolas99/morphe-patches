@@ -78,8 +78,7 @@ final class SavedStore {
             if (!photos.isEmpty()) o.put("photos", new JSONArray(photos));
             if (!Float.isNaN(rating)) o.put("rating", (double) rating);
             if (reviews > 0) o.put("reviews", reviews);
-            o.put("lat", lat);
-            o.put("lng", lng);
+            putPosition(o, lat, lng);
             o.put("added", added);
             o.put("lists", new JSONArray(lists));
             return o;
@@ -92,10 +91,11 @@ final class SavedStore {
             p.note = o.optString("note", "");
             p.category = o.optString("category", "");
             readPhotos(o, p.photos);
-            p.rating = (float) o.optDouble("rating", Double.NaN);
+            p.rating = readRating(o);
             p.reviews = o.optInt("reviews", 0);
-            p.lat = o.optDouble("lat");
-            p.lng = o.optDouble("lng");
+            double[] at = readPosition(o);
+            p.lat = at[0];
+            p.lng = at[1];
             p.added = o.optLong("added", System.currentTimeMillis());
             JSONArray l = o.optJSONArray("lists");
             if (l != null) for (int i = 0; i < l.length(); i++) p.lists.add(l.optString(i));
@@ -111,7 +111,31 @@ final class SavedStore {
         else if (!o.optString("photo", "").isEmpty()) into.add(o.optString("photo"));
     }
 
+    /** "lat" and "lng", or 0, 0 -- no position yet -- when either is missing or not a number (JSON cannot hold NaN again). */
+    static double[] readPosition(JSONObject o) {
+        double lat = o.optDouble("lat"), lng = o.optDouble("lng");
+        return finite(lat, lng) ? new double[]{lat, lng} : new double[]{0, 0};
+    }
+
+    static void putPosition(JSONObject o, double lat, double lng) throws Exception {
+        boolean ok = finite(lat, lng);      // one bad place must not keep all the others from being stored
+        o.put("lat", ok ? lat : 0);
+        o.put("lng", ok ? lng : 0);
+    }
+
+    private static boolean finite(double lat, double lng) {
+        return !Double.isNaN(lat) && !Double.isInfinite(lat) && !Double.isNaN(lng) && !Double.isInfinite(lng);
+    }
+
+    /** "rating", or NaN: none known. */
+    static float readRating(JSONObject o) {
+        float rating = (float) o.optDouble("rating", Double.NaN);
+        return Float.isInfinite(rating) ? Float.NaN : rating;
+    }
+
     private static boolean loaded;
+    /** The file is there but could not be read (not: read and found damaged): it must not be overwritten. */
+    private static boolean unread;
     /** List id -> name, in display order. */
     static final Map<String, String> lists = new LinkedHashMap<>();
     /** Key -> place, newest last. */
@@ -129,31 +153,114 @@ final class SavedStore {
     static synchronized void load(Context c) {
         if (loaded) return;
         loaded = true;
+        unread = false;
+        clear();
+        try {
+            byte[] data = readFile(c, FILE);
+            if (data != null) {
+                try {
+                    read(new JSONObject(new String(data, StandardCharsets.UTF_8)), null);
+                } catch (org.json.JSONException e) {
+                    keepDamaged(c, FILE, data);
+                }
+            }
+        } catch (Throwable t) {
+            // Not damaged, only out of reach just now: the next load tries again, and nothing is stored over it.
+            android.util.Log.w("UA", FILE + ": not read, " + t.getClass().getSimpleName());
+            unread = true;
+            loaded = false;
+        }
+        ensureDefaultLists();
+    }
+
+    private static void clear() {
         lists.clear();
         places.clear();
         labels.clear();
         hiddenOnMap.clear();
         emojis.clear();
         home = work = null;
-        try {
-            File f = new File(c.getFilesDir(), FILE);
-            if (f.exists()) read(new JSONObject(readAll(new java.io.FileInputStream(f))), true);
-        } catch (Throwable ignored) {}
-        ensureDefaultLists();
     }
+
+    // ---- the files, HistoryStore's too ----------------------------------------------------------
+
+    private static final String DAMAGED = ".damaged-";
+
+    /** The private file [name], or null when there is none or it is empty. */
+    static byte[] readFile(Context c, String name) throws Exception {
+        File f = new File(c.getFilesDir(), name);
+        if (!f.exists()) return null;
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            byte[] data = readBytes(in);
+            return data.length == 0 ? null : data;
+        }
+    }
+
+    /**
+     * The file [name] cannot be understood: its content [data] is put aside before anything is stored over it,
+     * once however often it is read, and the user is told. Throws when that fails.
+     */
+    static void keepDamaged(Context c, String name, byte[] data) throws Exception {
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        crc.update(data);
+        String copy = name + DAMAGED + Long.toHexString(crc.getValue());
+        if (new File(c.getFilesDir(), copy).exists()) return;
+        writeFile(c, copy, data);
+        android.util.Log.w("UA", name + ": damaged, a copy is kept as " + copy);
+        tell(c, "Your places file is damaged and could not be read in full. A copy of it is kept.");
+    }
+
+    /** Forgets the copies keepDamaged made of [name]. */
+    static void dropDamaged(Context c, String name) {
+        File[] files = c.getFilesDir().listFiles();
+        if (files != null) for (File f : files) if (f.getName().startsWith(name + DAMAGED)) f.delete();
+    }
+
+    /** Replaces the private file [name] in one step, once the new content is really on the storage. */
+    static void writeFile(Context c, String name, byte[] data) throws Exception {
+        File tmp = new File(c.getFilesDir(), name + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(data);
+            out.getFD().sync();
+        }
+        if (!tmp.renameTo(new File(c.getFilesDir(), name))) {
+            tmp.delete();
+            throw new java.io.IOException("cannot replace " + name);
+        }
+    }
+
+    private static final Set<String> TOLD = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /** A long Toast, once per message per process. */
+    static void tell(Context c, String message) {
+        if (!TOLD.add(message)) return;
+        Context app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    static final String NOT_STORED = "Your places could not be stored on this phone. The last change is lost when Maps closes.";
 
     static boolean isDefault(String id) {
         return WANT_TO_GO.equals(id) || TRAVEL.equals(id) || STARRED.equals(id) || FAVOURITES.equals(id);
     }
 
-    /** Maps' four lists first, in Maps' order, then the user's own. */
-    private static void ensureDefaultLists() {
-        lists.remove(OLD_SAVED);
+    private static Map<String, String> defaultNames() {
         Map<String, String> defaults = new LinkedHashMap<>();
         defaults.put(WANT_TO_GO, "Want to go");
         defaults.put(TRAVEL, "Travel plans");
         defaults.put(STARRED, "Starred places");
         defaults.put(FAVOURITES, "Favorites");
+        return defaults;
+    }
+
+    /** Maps' four lists first, in Maps' order, then the user's own. */
+    private static void ensureDefaultLists() {
+        lists.remove(OLD_SAVED);
+        Map<String, String> defaults = defaultNames();
         for (Map.Entry<String, String> e : lists.entrySet()) if (!defaults.containsKey(e.getKey())) defaults.put(e.getKey(), e.getValue());
         // A default list keeps a name the user gave it; the first version's "Favourites" is not one.
         for (Map.Entry<String, String> e : lists.entrySet()) {
@@ -163,18 +270,21 @@ final class SavedStore {
         lists.putAll(defaults);
     }
 
-    /** Reads our own format; [replace] false merges into what is already there. */
-    private static void read(JSONObject root, boolean replace) throws Exception {
+    /** Reads our own format; as an import into what is already there with [r], from our own file with null. */
+    private static void read(JSONObject root, Imported r) throws Exception {
+        boolean replace = r == null;
         JSONArray l = root.optJSONArray("lists");
         if (l != null) for (int i = 0; i < l.length(); i++) {
             JSONObject o = l.getJSONObject(i);
             String id = o.getString("id");
-            if (replace || !lists.containsKey(id)) lists.put(id, o.getString("name"));
+            // One of Maps' own lists is always here: it takes the backup's name while it still has Maps'.
+            boolean unnamed = isDefault(id) && defaultNames().get(id).equals(lists.get(id));
+            if (replace || !lists.containsKey(id) || unnamed) lists.put(id, o.getString("name"));
             String emoji = o.optString("emoji", "");
             if (!emoji.isEmpty() && (replace || !emojis.containsKey(id))) emojis.put(id, emoji);
         }
         JSONArray ps = root.optJSONArray("places");
-        if (ps != null) for (int i = 0; i < ps.length(); i++) merge(Place.fromJson(ps.getJSONObject(i)));
+        if (ps != null) for (int i = 0; i < ps.length(); i++) merge(Place.fromJson(ps.getJSONObject(i)), r);
         if (root.has("home") && (replace || home == null)) home = Place.fromJson(root.getJSONObject("home"));
         if (root.has("work") && (replace || work == null)) work = Place.fromJson(root.getJSONObject("work"));
         JSONArray lb = root.optJSONArray("labels");
@@ -186,23 +296,79 @@ final class SavedStore {
         }
         JSONArray hidden = root.optJSONArray("hiddenOnMap");
         if (hidden != null) for (int i = 0; i < hidden.length(); i++) hiddenOnMap.add(hidden.optString(i));
+        if (r != null) r.found += (home != null && root.has("home") ? 1 : 0) + (work != null && root.has("work") ? 1 : 0) + (lb == null ? 0 : lb.length());
     }
 
-    private static void merge(Place p) {
+    /** Puts [p] in, or, where it is here already, gives that what it lacks; [r] counts it for an import. */
+    private static void merge(Place p, Imported r) {
+        if (!finite(p.lat, p.lng)) p.lat = p.lng = 0;
+        if (r == null) {
+            Place old = places.get(p.key());
+            if (old == null) places.put(p.key(), p);
+            else enrich(old, p);
+            return;
+        }
+        if (p.ftid == null && !p.located()) return;     // neither a place of Maps' nor a spot
+        r.found++;
+        Place old = stored(p);
+        if (old == null) {
+            places.put(p.key(), p);
+            r.added.add(p);
+        } else if (enrich(old, p) && !r.added.contains(old)) {
+            r.enriched.add(old);
+        }
+    }
+
+    /** The place here that is [p]: its key's, or, known only by its customer id, the one saved under its full feature id. */
+    private static Place stored(Place p) {
         Place old = places.get(p.key());
-        if (old == null) places.put(p.key(), p);
-        else old.lists.addAll(p.lists);
+        if (old == null && p.ftid != null && p.ftid.startsWith("0x0:")) {
+            String cid = p.ftid.substring(3);
+            for (Place q : places.values()) if (q.ftid != null && q.ftid.endsWith(cid)) return q;
+        }
+        return old;
     }
 
-    static synchronized void save(Context c) {
+    /** [old] joins [p]'s lists and takes what [p] knows and it does not; nothing it has is replaced. True if it changed. */
+    private static boolean enrich(Place old, Place p) {
+        boolean changed = old.lists.addAll(p.lists);
+        if ((old.name == null || old.name.isEmpty()) && p.name != null && !p.name.isEmpty()) { old.name = p.name; changed = true; }
+        if (old.note.isEmpty() && !p.note.isEmpty()) { old.note = p.note; changed = true; }
+        return fill(old, p) | changed;
+    }
+
+    /** What Maps shows of a place, and its position, where [old] has none. True if any of it was taken. */
+    private static boolean fill(Place old, Place p) {
+        boolean changed = old.category.isEmpty() && p.category != null && !p.category.isEmpty()
+                || old.photos.isEmpty() && !p.photos.isEmpty()
+                || Float.isNaN(old.rating) && !Float.isNaN(p.rating)
+                || old.reviews == 0 && p.reviews > 0;
+        old.fillFrom(p);
+        if (!old.located() && p.located()) {
+            old.lat = p.lat;
+            old.lng = p.lng;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /** Stores everything; false, and the user told, when that failed and the change is only in memory. */
+    static synchronized boolean save(Context c) {
+        boolean stored = false;
         try {
-            File tmp = new File(c.getFilesDir(), FILE + ".tmp");
-            try (OutputStream out = new FileOutputStream(tmp)) {
-                out.write(toJson().toString(1).getBytes(StandardCharsets.UTF_8));
-            }
-            if (!tmp.renameTo(new File(c.getFilesDir(), FILE))) tmp.delete();
-        } catch (Throwable ignored) {}
+            store(c);
+            stored = true;
+        } catch (Throwable t) {
+            android.util.Log.w("UA", FILE + ": not stored, " + t.getClass().getSimpleName());
+            tell(c, NOT_STORED);
+        }
         SavedOnMap.refresh();
+        return stored;
+    }
+
+    private static void store(Context c) throws Exception {
+        if (unread) throw new java.io.IOException(FILE + " could not be read, so it is not replaced");
+        writeFile(c, FILE, toJson().toString(1).getBytes(StandardCharsets.UTF_8));
     }
 
     static synchronized JSONObject toJson() throws Exception {
@@ -236,6 +402,11 @@ final class SavedStore {
     }
 
     // ---- queries and edits ------------------------------------------------------
+
+    /** The lists as they are now, id -> name in display order: safe to go through while an import adds some. */
+    static synchronized Map<String, String> listsNow() {
+        return new LinkedHashMap<>(lists);
+    }
 
     static synchronized Place find(String key) {
         return key == null ? null : places.get(key);
@@ -337,15 +508,13 @@ final class SavedStore {
         lists.putAll(names);
         int added = 0;
         for (Place p : found) {
-            Place old = places.get(p.key());
+            Place old = stored(p);
             if (old == null) {
                 places.put(p.key(), p);
                 added++;
                 continue;
             }
-            old.lists.addAll(p.lists);
-            if (old.note.isEmpty()) old.note = p.note;
-            if (old.lat == 0 && old.lng == 0) { old.lat = p.lat; old.lng = p.lng; }
+            enrich(old, p);
         }
         ensureDefaultLists();
         save(c);
@@ -464,9 +633,14 @@ final class SavedStore {
         }
     }
 
-    /** What an import added: places, new lists, places still without a position, and files read. */
+    /** What an import did. */
     static final class Imported {
-        int places, lists, unlocated, files;
+        /** New places, places here that learned something, new lists, new recent places. */
+        int places, updated, lists, recent;
+        /** Places still without a position; files read; and places those files held, new or not. */
+        int unlocated, files, found;
+        private final Set<Place> added = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        private final Set<Place> enriched = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     }
 
     /**
@@ -477,13 +651,10 @@ final class SavedStore {
      */
     static Imported importFiles(Context c, List<Uri> from) throws Exception {
         load(c);
+        HistoryStore.load(c);
         Imported r = new Imported();
-        int before;
-        Set<String> listsBefore;
-        synchronized (SavedStore.class) {
-            before = places.size();
-            listsBefore = new LinkedHashSet<>(lists.keySet());
-        }
+        // Read first, so a file that cannot be opened changes nothing.
+        List<String[]> texts = new ArrayList<>();      // {text, file name}
         for (Uri uri : from) {
             try (InputStream raw = c.getContentResolver().openInputStream(uri)) {
                 if (raw == null) throw new java.io.IOException("cannot read " + uri);
@@ -492,69 +663,101 @@ final class SavedStore {
                 byte[] head = new byte[4];
                 int n = in.read(head);
                 in.reset();
-                if (n == 4 && head[0] == 'P' && head[1] == 'K' && head[2] == 3 && head[3] == 4) importZip(c, in, r);
-                else {
-                    importText(c, readAll(in), displayName(c, uri));
-                    r.files++;
-                }
+                if (n == 4 && head[0] == 'P' && head[1] == 'K' && head[2] == 3 && head[3] == 4) readZip(in, texts);
+                else texts.add(new String[]{readAll(in), displayName(c, uri)});
             }
         }
-        // A place looked at in Maps recently has its position (and photos) in the recent places already.
-        HistoryStore.load(c);
+        r.files = texts.size();
         synchronized (SavedStore.class) {
-            for (Place p : places.values()) {
-                if (p.located()) continue;
-                HistoryStore.Entry seen = HistoryStore.find(p.key());
-                if (seen == null) continue;
-                Place known = seen.asPlace();
-                p.fillFrom(known);
-                if (known.located()) { p.lat = known.lat; p.lng = known.lng; }
+            JSONObject before = toJson();
+            JSONArray recentBefore = HistoryStore.toJson();
+            Set<String> listsBefore = new LinkedHashSet<>(lists.keySet());
+            boolean stored = false;
+            try {
+                for (String[] t : texts) importText(t[0], t[1], r);
+                for (Place p : places.values()) {
+                    if (p.located()) continue;
+                    // A place looked at in Maps recently has its position (and photos) in the recent places already.
+                    HistoryStore.Entry seen = HistoryStore.find(p.key());
+                    if (seen != null && fill(p, seen.asPlace()) && !r.added.contains(p)) r.enriched.add(p);
+                }
+                ensureDefaultLists();
+                r.places = r.added.size();
+                r.updated = r.enriched.size();
+                r.recent = Math.max(0, HistoryStore.size() - recentBefore.length());
+                for (String id : lists.keySet()) if (!listsBefore.contains(id)) r.lists++;
+                for (Place p : places.values()) if (!p.located()) r.unlocated++;
+                store(c);
+                stored = true;
+                HistoryStore.store(c);
+            } catch (Throwable t) {
+                // All of it or nothing: back to what was here.
+                clear();
+                read(before, null);
+                ensureDefaultLists();
+                HistoryStore.restore(recentBefore);
+                if (stored) save(c);
+                throw t;
             }
-            ensureDefaultLists();
-            r.places = places.size() - before;
-            for (String id : lists.keySet()) if (!listsBefore.contains(id)) r.lists++;
-            for (Place p : places.values()) if (!p.located()) r.unlocated++;
         }
-        save(c);
+        SavedOnMap.refresh();
         return r;
     }
 
     /** One file's text, by what it holds; [name] is its file name, which names a Takeout list. */
-    private static void importText(Context c, String text, String name) throws Exception {
+    private static void importText(String text, String name, Imported r) throws Exception {
         String t = text.startsWith("\uFEFF") ? text.substring(1) : text;
         t = t.trim();
-        synchronized (SavedStore.class) {
-            if (t.startsWith("{")) {
-                JSONObject root = new JSONObject(t);
-                if (root.has("places") || root.has("lists")) read(root, false);
-                else importGeoJson(root);
-                JSONArray history = root.optJSONArray("history");
-                if (history != null) HistoryStore.merge(c, history);
-            } else if (t.startsWith("<")) {
-                importKml(c, t);
-            } else {
-                importCsv(t, name);
+        if (t.startsWith("{")) {
+            JSONObject root = new JSONObject(t);
+            if (root.has("places") || root.has("lists")) read(root, r);
+            else importGeoJson(root, r);
+            JSONArray history = root.optJSONArray("history");
+            if (history != null) {
+                HistoryStore.add(history);
+                r.found += history.length();
             }
+        } else if (t.startsWith("<")) {
+            importKml(t, r);
+        } else {
+            importCsv(t, name, r);
         }
     }
 
-    /** A Takeout .zip: every saved list (Takeout/Saved/<list>.csv) and the starred places (Saved Places.json). */
-    private static void importZip(Context c, InputStream in, Imported r) throws Exception {
+    /** A list is a few kilobytes; a Takeout .zip can hold other products' tables of any size. */
+    private static final int LIST_MAX = 2 << 20;
+
+    /**
+     * A Takeout .zip: every saved list (Takeout/Saved/<list>.csv) and the starred places (Saved Places.json).
+     * The folder is named in the account's language, so a CSV elsewhere counts too when it is such a list.
+     */
+    private static void readZip(InputStream in, List<String[]> texts) throws Exception {
         java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(in);
         for (java.util.zip.ZipEntry e; (e = zip.getNextEntry()) != null; ) {
             if (e.isDirectory()) continue;
             String path = e.getName().replace('\\', '/');
             String file = path.substring(path.lastIndexOf('/') + 1);
             String lower = ("/" + path).toLowerCase(Locale.ROOT);
-            boolean list = lower.endsWith(".csv") && lower.contains("/saved/");
-            boolean starred = file.equalsIgnoreCase("Saved Places.json");
-            if (!list && !starred) continue;
+            boolean csv = lower.endsWith(".csv"), known = csv && lower.contains("/saved/") || file.equalsIgnoreCase("Saved Places.json");
+            if (!csv && !known) continue;
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
-            for (int n; (n = zip.read(buf)) > 0; ) b.write(buf, 0, n);
-            importText(c, b.toString("UTF-8"), file);
-            r.files++;
+            for (int n; (known || b.size() <= LIST_MAX) && (n = zip.read(buf)) > 0; ) b.write(buf, 0, n);
+            if (!known && b.size() > LIST_MAX) continue;
+            String text = b.toString("UTF-8");
+            if (known || isSavedList(text)) texts.add(new String[]{text, file});
         }
+    }
+
+    /** Laid out as Takeout's saved lists are, whatever the language of its headings: the third column holds Maps links. */
+    private static boolean isSavedList(String text) {
+        List<List<String>> rows = csv(text.startsWith("\uFEFF") ? text.substring(1) : text);
+        if (rows.size() < 2 || rows.get(0).size() < 4 || rows.get(0).size() > 6 || !cell(rows.get(0), 2).equalsIgnoreCase("url")) return false;
+        for (int i = 1; i < rows.size(); i++) {
+            String link = cell(rows.get(i), 2);
+            if (link.startsWith("http") && link.contains("google.") && link.contains("maps")) return true;
+        }
+        return false;
     }
 
     private static String displayName(Context c, Uri uri) {
@@ -578,13 +781,14 @@ final class SavedStore {
      * name each place by Maps' feature id -- no position, which the place takes from Maps the
      * first time Maps shows it -- or, for a dropped pin, by its coordinates.
      */
-    private static void importCsv(String text, String fileName) {
+    private static void importCsv(String text, String fileName, Imported r) {
         List<List<String>> rows = csv(text);
         if (rows.isEmpty()) return;
         List<String> header = rows.get(0);
         int title = column(header, 0, "title"), note = column(header, 1, "note"), url = column(header, 2, "url"),
                 comment = column(header, 4, "comment");
-        String list = listForCsv(fileName);
+        // An empty list is still a list; any other text is not one.
+        String list = column(header, -1, "url") >= 0 ? listForCsv(fileName) : null;
         long now = System.currentTimeMillis();
         // The list's first row on top here too: the store keeps its newest last.
         for (int i = rows.size() - 1; i >= 1; i--) {
@@ -602,21 +806,10 @@ final class SavedStore {
             if (p == null) continue;
             String n = cell(row, note), m = cell(row, comment);
             p.note = n.isEmpty() ? m : m.isEmpty() || m.equals(n) ? n : n + "\n" + m;
+            if (list == null) list = listForCsv(fileName);
             if (list != null) p.lists.add(list);
             p.added = now - i;
-            Place old = places.get(p.key());
-            if (old == null && p.ftid != null && p.ftid.startsWith("0x0:")) {
-                // Known only by its customer id: the place saved under its full feature id, if there is one.
-                String cid = p.ftid.substring(3);
-                for (Place q : places.values()) if (q.ftid != null && q.ftid.endsWith(cid)) { old = q; break; }
-            }
-            if (old == null) {
-                places.put(p.key(), p);
-                continue;
-            }
-            old.lists.addAll(p.lists);
-            if (old.note.isEmpty()) old.note = p.note;
-            if (!old.located() && p.located()) { old.lat = p.lat; old.lng = p.lng; }
+            merge(p, r);
         }
     }
 
@@ -726,18 +919,7 @@ final class SavedStore {
     static synchronized void refresh(Context c, Place p) {
         Place stored = places.get(p.key());
         if (stored == null) return;
-        boolean changed = false;
-        if (stored.category.isEmpty() && p.category != null && !p.category.isEmpty()) changed = true;
-        if (stored.photos.isEmpty() && !p.photos.isEmpty()) changed = true;
-        if (Float.isNaN(stored.rating) && !Float.isNaN(p.rating)) changed = true;
-        if (stored.reviews == 0 && p.reviews > 0) changed = true;
-        stored.fillFrom(p);
-        if (!stored.located() && p.located()) {
-            stored.lat = p.lat;
-            stored.lng = p.lng;
-            changed = true;
-        }
-        if (changed) save(c);
+        if (fill(stored, p)) save(c);
     }
 
     /**
@@ -767,7 +949,7 @@ final class SavedStore {
         save(c);
     }
 
-    private static void importGeoJson(JSONObject root) throws Exception {
+    private static void importGeoJson(JSONObject root, Imported r) throws Exception {
         JSONArray features = root.optJSONArray("features");
         if (features == null) return;
         for (int i = 0; i < features.length(); i++) {
@@ -789,7 +971,7 @@ final class SavedStore {
             }
             p.name = name != null ? name : String.format(Locale.US, "%.5f, %.5f", p.lat, p.lng);
             p.added = System.currentTimeMillis();
-            merge(p);
+            merge(p, r);
         }
     }
 
@@ -801,7 +983,7 @@ final class SavedStore {
         return null;
     }
 
-    private static void importKml(Context c, String text) throws Exception {
+    private static void importKml(String text, Imported r) throws Exception {
         XmlPullParser x = Xml.newPullParser();
         x.setInput(new java.io.StringReader(text));
         String folder = null, name = null, coords = null, tag = null;
@@ -821,13 +1003,18 @@ final class SavedStore {
                     if (coords != null) {
                         String[] xy = coords.split("\\s+")[0].split(",");
                         Place p = new Place();
-                        p.lng = Double.parseDouble(xy[0]);
-                        p.lat = Double.parseDouble(xy[1]);
+                        try {
+                            p.lng = Double.parseDouble(xy[0]);
+                            p.lat = Double.parseDouble(xy[1]);
+                        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+                            tag = null;
+                            continue;       // no spot: the other placemarks still count
+                        }
                         p.name = name != null ? name : String.format(Locale.US, "%.5f, %.5f", p.lat, p.lng);
                         p.added = System.currentTimeMillis();
                         String list = listForFolder(folder);
                         if (list != null) p.lists.add(list);
-                        merge(p);
+                        merge(p, r);
                     }
                 }
                 tag = null;
@@ -848,10 +1035,14 @@ final class SavedStore {
 
     static String readAll(InputStream in) throws Exception {
         try (InputStream s = in) {
-            ByteArrayOutputStream b = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            for (int n; (n = s.read(buf)) > 0; ) b.write(buf, 0, n);
-            return b.toString("UTF-8");
+            return new String(readBytes(s), StandardCharsets.UTF_8);
         }
+    }
+
+    private static byte[] readBytes(InputStream in) throws Exception {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+        return b.toByteArray();
     }
 }

@@ -51,7 +51,8 @@ public final class CustomizationActivity extends Activity {
     private TextView playingMediaSub;
 
     private String proxySummary() {
-        String effective = Shapes.proxy(this);
+        String effective = Shapes.proxy(this), problem = Shapes.proxyProblem(this);
+        if (problem != null) return problem + ": Maps connects directly";
         return effective.isEmpty() ? "Off" : effective;
     }
 
@@ -367,17 +368,16 @@ public final class CustomizationActivity extends Activity {
                 java.util.List<String> all = MediaApps.candidates(this);
                 java.util.List<String> chosen = MediaApps.chosen(this);
                 for (String p : chosen) if (!all.contains(p)) all.add(p);     // chosen but not offered right now
-                if (all.size() > 31) all = all.subList(0, 31);
                 final java.util.List<String> apps = all;
                 String[] labels = new String[apps.size()];
-                int mask = 0;
+                boolean[] ticked = new boolean[apps.size()];
                 for (int i = 0; i < apps.size(); i++) {
                     labels[i] = MediaApps.label(this, apps.get(i));
-                    if (chosen.contains(apps.get(i))) mask |= 1 << i;
+                    ticked[i] = chosen.contains(apps.get(i));
                 }
-                chooseMany("Media apps in navigation", labels, mask, out -> {
+                chooseMany("Media apps in navigation", labels, ticked, out -> {
                     java.util.List<String> picked = new java.util.ArrayList<>();
-                    for (int i = 0; i < apps.size(); i++) if ((out & (1 << i)) != 0) picked.add(apps.get(i));
+                    for (int i = 0; i < apps.size(); i++) if (out[i]) picked.add(apps.get(i));
                     // read when navigation starts, so no restart -- unless an app newly picked is one Maps lists
                     // only when picked (no Android Auto support): Maps collects its media apps once, at start
                     MediaApps.setChosen(this, picked);
@@ -419,7 +419,8 @@ public final class CustomizationActivity extends Activity {
         if (Shapes.speedCamerasPatched()) {
             Switch cams = new Switch(this);
             cams.setChecked(SpeedCameras.enabled(this));
-            body.addView(toggleRow("Speed cameras", "Alerts for cameras ahead. Downloads the cameras near you from OpenStreetMap", cams));
+            body.addView(toggleRow("Speed cameras", "Alerts for cameras ahead. Downloads the cameras near you, OpenStreetMap's, from "
+                    + SpeedCameras.SERVER_NAMES, cams));
             Switch camsMap = new Switch(this);
             camsMap.setChecked(SpeedCameras.onMap(this));
             camsMap.setEnabled(cams.isChecked());
@@ -428,7 +429,7 @@ public final class CustomizationActivity extends Activity {
                 Switch flock = new Switch(this);
                 flock.setChecked(SpeedCameras.flockEnabled(this));
                 body.addView(toggleRow("Flock cameras", "Flock and other license plate readers, as DeFlock maps them. "
-                        + "Downloads the ones near you from OpenStreetMap", flock));
+                        + "Downloads the ones near you, from the same servers", flock));
                 Switch flockMap = new Switch(this);
                 flockMap.setChecked(SpeedCameras.flockOnMap(this));
                 flockMap.setEnabled(flock.isChecked());
@@ -448,7 +449,7 @@ public final class CustomizationActivity extends Activity {
                     avoid.setChecked(SpeedCameras.flockAvoid(this));
                     avoid.setEnabled(flock.isChecked());
                     body.addView(toggleRow("Avoid Flock cameras", "Steers driving directions around them. The way around "
-                            + "is worked out with BRouter, which gets your route's start and end", avoid));
+                            + "is worked out with BRouter: brouter.de gets your route's start and end", avoid));
                     flock.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
                         SpeedCameras.setFlockEnabled(this, on);
                         flockMap.setEnabled(on);
@@ -522,7 +523,10 @@ public final class CustomizationActivity extends Activity {
             TextView wazeNowSub = (TextView) ((LinearLayout) wazeNow.getChildAt(0)).getChildAt(1);
             wazeNow.setOnClickListener(v -> WazeAlerts.ask());
             body.addView(wazeNow);
-            live(() -> wazeNowSub.setText(WazeAlerts.status()));
+            live(() -> {
+                wazeNowSub.setText(WazeAlerts.status());
+                updateStartWaze(startRow);      // Waze may have been allowed or installed meanwhile
+            });
         } else {
             // Always on this page, greyed with the reason when it can't be used (issue #207).
             startWazeRow(body);
@@ -711,19 +715,26 @@ public final class CustomizationActivity extends Activity {
     }
 
     private interface Mask { void chosen(int mask); }
+    private interface Ticks { void chosen(boolean[] ticked); }
 
-    /** A tick-list dialog in Maps' theme: bit i of [mask] is [labels][i]; OK hands the new mask on. */
+    /** As below, with bit i of [mask] for [labels][i]: at most 31 entries. */
     private void chooseMany(String title, String[] labels, int mask, Mask then) {
-        boolean[] checked = new boolean[labels.length];
-        for (int i = 0; i < labels.length; i++) checked[i] = (mask & (1 << i)) != 0;
+        boolean[] ticked = new boolean[labels.length];
+        for (int i = 0; i < labels.length; i++) ticked[i] = (mask & (1 << i)) != 0;
+        chooseMany(title, labels, ticked, (boolean[] chosen) -> {
+            int out = 0;
+            for (int i = 0; i < chosen.length; i++) if (chosen[i]) out |= 1 << i;
+            then.chosen(out);
+        });
+    }
+
+    /** A tick-list dialog in Maps' theme: [ticked][i] is [labels][i]; OK hands the new ticks on. */
+    private void chooseMany(String title, String[] labels, boolean[] ticked, Ticks then) {
+        boolean[] checked = ticked.clone();
         new AlertDialog.Builder(this, dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle(title)
                 .setMultiChoiceItems(labels, checked, (d, which, on) -> checked[which] = on)
-                .setPositiveButton("OK", (d, w) -> {
-                    int out = 0;
-                    for (int i = 0; i < checked.length; i++) if (checked[i]) out |= 1 << i;
-                    then.chosen(out);
-                })
+                .setPositiveButton("OK", (d, w) -> then.chosen(checked))
                 .setNegativeButton("Cancel", null)
                 .show();
     }

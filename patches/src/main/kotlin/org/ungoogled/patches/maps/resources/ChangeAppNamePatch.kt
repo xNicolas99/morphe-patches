@@ -4,6 +4,8 @@ import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.stringOption
 import org.ungoogled.patches.maps.microg.MicrogSelection
 import org.ungoogled.patches.shared.Constants.COMPATIBILITY_MAPS
+import org.ungoogled.patches.shared.appNameText
+import org.ungoogled.patches.shared.isAppName
 import org.w3c.dom.Element
 
 /**
@@ -35,7 +37,7 @@ val changeAppNamePatch = resourcePatch(
         description = "The name shown under the launcher icon and in the app switcher. Left at " +
             "$UNGOOGLED_NAME, Add microG-RE support names the app $MICROG_NAME instead.",
         required = true,
-    )
+    ) { isAppName(it) }
 
     execute {
         val microg = MicrogSelection.builds(this, "Change app name")
@@ -59,7 +61,7 @@ val changeAppNamePatch = resourcePatch(
             val resources = strings.getElementsByTagName("resources").item(0) as Element
             val stringElement = strings.createElement("string")
             stringElement.setAttribute("name", "ungoogled_app_name")
-            stringElement.textContent = name
+            stringElement.textContent = appNameText(name)
             resources.appendChild(stringElement)
         }
     }

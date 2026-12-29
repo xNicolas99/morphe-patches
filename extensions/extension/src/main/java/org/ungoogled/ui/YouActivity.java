@@ -275,7 +275,7 @@ public final class YouActivity extends UiScreen {
 
     /** The lists, most recently used first (by their newest place), empty ones last. */
     private List<Map.Entry<String, String>> listsByUse() {
-        List<Map.Entry<String, String>> out = new ArrayList<>(SavedStore.lists.entrySet());
+        List<Map.Entry<String, String>> out = new ArrayList<>(SavedStore.listsNow().entrySet());
         Map<String, Long> newest = new LinkedHashMap<>();
         for (SavedStore.Place p : SavedStore.allSaved()) for (String id : p.lists) newest.merge(id, p.added, Math::max);
         out.sort((a, b) -> Long.compare(newest.getOrDefault(b.getKey(), 0L), newest.getOrDefault(a.getKey(), 0L)));
@@ -400,7 +400,7 @@ public final class YouActivity extends UiScreen {
         List<String> ids = new ArrayList<>();
         m.getMenu().add(0, 0, 0, "All saved");
         ids.add(null);
-        for (Map.Entry<String, String> e : SavedStore.lists.entrySet()) {
+        for (Map.Entry<String, String> e : SavedStore.listsNow().entrySet()) {
             m.getMenu().add(0, ids.size(), ids.size(), e.getValue());
             ids.add(e.getKey());
         }
@@ -1356,17 +1356,16 @@ public final class YouActivity extends UiScreen {
             String title, message;
             try {
                 SavedStore.Imported r = SavedStore.importFiles(this, uris);
-                title = r.places == 0 ? "Nothing new" : "Imported";
-                message = r.places == 0 ? "Everything in " + (r.files == 1 ? "that file" : "those files") + " is here already."
-                        : "Added " + count(r.places) + (r.lists == 0 ? "" : r.lists == 1 ? " and 1 list" : " and " + r.lists + " lists") + ".";
-                if (r.unlocated > 0) {
+                title = importTitle(r);
+                message = importMessage(r);
+                if (r.unlocated > 0 && r.found > 0) {
                     message += "\n\n" + (r.unlocated == 1 ? "1 place has" : r.unlocated + " places have") + " no position yet: Google "
                             + "Takeout's lists leave it out. Each place gets it the first time you open it in Maps; until then "
                             + "it shows no distance, and Directions opens the place first.";
                 }
             } catch (Throwable t) {
                 title = "That didn't work";
-                message = String.valueOf(t.getMessage());
+                message = "Nothing was imported: " + (t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName());
             }
             String ti = title, m = message;
             runOnUiThread(() -> {
@@ -1375,6 +1374,25 @@ public final class YouActivity extends UiScreen {
                 new AlertDialog.Builder(this, SavedPlaces.dialogTheme(this)).setTitle(ti).setMessage(m).setPositiveButton("OK", null).show();
             });
         }, "UA-import").start();
+    }
+
+    static String importTitle(SavedStore.Imported r) {
+        return r.places + r.lists + r.recent + r.updated > 0 ? "Imported" : r.found == 0 ? "Nothing found" : "Nothing new";
+    }
+
+    static String importMessage(SavedStore.Imported r) {
+        List<String> added = new ArrayList<>();
+        if (r.places > 0) added.add(count(r.places));
+        if (r.lists > 0) added.add(r.lists == 1 ? "1 list" : r.lists + " lists");
+        if (r.recent > 0) added.add(r.recent == 1 ? "1 recent place" : r.recent + " recent places");
+        String said = added.isEmpty() ? "" : "Added " + (added.size() == 1 ? added.get(0)
+                : android.text.TextUtils.join(", ", added.subList(0, added.size() - 1)) + " and " + added.get(added.size() - 1)) + ".";
+        if (r.updated > 0) said += (said.isEmpty() ? "" : " ") + count(r.updated) + " already here got missing details.";
+        if (!said.isEmpty()) return said;
+        String what = r.files > 1 ? "those files" : "that file";
+        if (r.found > 0) return "Everything in " + what + " is here already.";
+        return "No saved places in " + what + ". Choose a backup from this screen, a KML file, or from Google Takeout the whole .zip "
+                + "with Saved in it, the lists' CSV files or Saved Places.json.";
     }
 
     // ---- words ----------------------------------------------------------------------------

@@ -10,7 +10,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -76,7 +75,7 @@ final class Thumbs {
                 Bitmap b = BitmapFactory.decodeFile(file.getPath());
                 if (b != null) return b;
             }
-            HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+            HttpURLConnection con = Net.open(url);
             byte[] data;
             try {
                 con.setConnectTimeout(8000);

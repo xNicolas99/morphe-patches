@@ -18,6 +18,7 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.IBinder;
 
 import java.util.ArrayList;
@@ -87,29 +88,57 @@ public final class TimelineService extends Service implements LocationListener {
                 .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
                 .setOngoing(true)
                 .build();
-        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-        else startForeground(NOTIF_ID, n);
         try {
+            // Android refuses this to a service it starts again by itself in the background, and without the
+            // location permission. KEY_WANTED stays, so recording goes on when Maps is next opened.
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(NOTIF_ID, n);
+            // Also a provider that is off now: its fixes come once the phone's location is switched on.
+            List<String> providers = lm.getAllProviders();
             for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
-                if (lm.isProviderEnabled(p)) lm.requestLocationUpdates(p, MIN_TIME_MS, MIN_DIST_M, this, getMainLooper());
+                if (providers.contains(p)) lm.requestLocationUpdates(p, MIN_TIME_MS, MIN_DIST_M, this, getMainLooper());
             }
             if (!running) db.sessionStart(System.currentTimeMillis());
             running = true;
             setWanted(this, true);
-        } catch (SecurityException e) {
+        } catch (RuntimeException e) {
+            android.util.Log.w("UA", "timeline: cannot record, " + e.getClass().getSimpleName());
             stopSelf();
+            return START_NOT_STICKY;
         }
-        return START_STICKY;
+        return restartable() ? START_STICKY : START_NOT_STICKY;
+    }
+
+    /**
+     * Whether a service Android starts again by itself still gets fixes: from Android 11 only with "allow all the
+     * time". Without it one would run on, saying it records, and keep Maps from starting a working one when opened.
+     */
+    private boolean restartable() {
+        return Build.VERSION.SDK_INT < 30
+                || checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
     @Override public void onLocationChanged(Location l) {
         // Network fixes are coarse; keep them only when nothing better is coming in.
         if (l.getAccuracy() > 200) return;
-        db.insert(l.getTime(), l.getLatitude(), l.getLongitude(), l.getAccuracy());
+        try {
+            db.insert(l.getTime(), l.getLatitude(), l.getLongitude(), l.getAccuracy());
+        } catch (RuntimeException e) {      // the storage is full, say: this fix is lost, not Maps
+            android.util.Log.w("UA", "timeline: fix not stored, " + e.getClass().getSimpleName());
+        }
     }
 
+    // Android 10 calls these when the phone's location is switched, and its LocationListener has no bodies for them.
+    @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+    @Override public void onProviderEnabled(String provider) {}
+    @Override public void onProviderDisabled(String provider) {}
+
     @Override public void onDestroy() {
-        if (running) db.sessionStop(System.currentTimeMillis());
+        try {
+            if (running) db.sessionStop(System.currentTimeMillis());
+        } catch (RuntimeException e) {      // left open: the next session closes it at its last fix
+            android.util.Log.w("UA", "timeline: " + e.getClass().getSimpleName());
+        }
         running = false;
         try { lm.removeUpdates(this); } catch (SecurityException ignored) {}
         db.close();

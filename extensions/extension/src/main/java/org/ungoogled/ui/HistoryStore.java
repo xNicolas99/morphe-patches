@@ -5,10 +5,6 @@ import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -78,8 +74,7 @@ final class HistoryStore {
             if (!photos.isEmpty()) o.put("photos", new JSONArray(photos));
             if (!Float.isNaN(rating)) o.put("rating", (double) rating);
             if (reviews > 0) o.put("reviews", reviews);
-            o.put("lat", lat);
-            o.put("lng", lng);
+            SavedStore.putPosition(o, lat, lng);
             for (int i = 0; i < KINDS.length; i++) if (at[i] > 0) o.put(KIND_NAMES[i], at[i]);
             return o;
         }
@@ -90,10 +85,11 @@ final class HistoryStore {
             e.name = o.optString("name", "");
             e.category = o.optString("category", "");
             SavedStore.readPhotos(o, e.photos);
-            e.rating = (float) o.optDouble("rating", Double.NaN);
+            e.rating = SavedStore.readRating(o);
             e.reviews = o.optInt("reviews", 0);
-            e.lat = o.optDouble("lat");
-            e.lng = o.optDouble("lng");
+            double[] at = SavedStore.readPosition(o);
+            e.lat = at[0];
+            e.lng = at[1];
             for (int i = 0; i < KINDS.length; i++) {
                 e.at[i] = o.optLong(KIND_NAMES[i], 0);
                 e.last = Math.max(e.last, e.at[i]);
@@ -103,6 +99,8 @@ final class HistoryStore {
     }
 
     private static boolean loaded;
+    /** The file is there but could not be read: it must not be overwritten (see SavedStore.unread). */
+    private static boolean unread;
     /** Key -> entry, oldest use first. */
     private static final LinkedHashMap<String, Entry> entries = new LinkedHashMap<>();
 
@@ -124,11 +122,22 @@ final class HistoryStore {
     static synchronized void load(Context c) {
         if (loaded) return;
         loaded = true;
+        unread = false;
         entries.clear();
         try {
-            File f = new File(c.getFilesDir(), FILE);
-            if (f.exists()) readArray(new JSONObject(SavedStore.readAll(new FileInputStream(f))).optJSONArray("places"));
-        } catch (Throwable ignored) {}
+            byte[] data = SavedStore.readFile(c, FILE);
+            if (data != null) {
+                try {
+                    readArray(new JSONObject(new String(data, StandardCharsets.UTF_8)).optJSONArray("places"));
+                } catch (org.json.JSONException e) {
+                    SavedStore.keepDamaged(c, FILE, data);
+                }
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("UA", FILE + ": not read, " + t.getClass().getSimpleName());
+            unread = true;
+            loaded = false;
+        }
     }
 
     /** Merges [a] into what is there, keeping each place's latest use of each kind, oldest first. */
@@ -146,6 +155,7 @@ final class HistoryStore {
             if (old.photos.isEmpty()) old.photos.addAll(e.photos);
             if (Float.isNaN(old.rating)) old.rating = e.rating;
             if (old.reviews == 0) old.reviews = e.reviews;
+            if (old.lat == 0 && old.lng == 0) { old.lat = e.lat; old.lng = e.lng; }
         }
         List<Entry> sorted = new ArrayList<>(all.values());
         sorted.sort((x, y) -> Long.compare(x.last, y.last));
@@ -156,12 +166,16 @@ final class HistoryStore {
 
     static synchronized void save(Context c) {
         try {
-            File tmp = new File(c.getFilesDir(), FILE + ".tmp");
-            try (OutputStream out = new FileOutputStream(tmp)) {
-                out.write(new JSONObject().put("places", toJson()).toString(1).getBytes(StandardCharsets.UTF_8));
-            }
-            if (!tmp.renameTo(new File(c.getFilesDir(), FILE))) tmp.delete();
-        } catch (Throwable ignored) {}
+            store(c);
+        } catch (Throwable t) {
+            android.util.Log.w("UA", FILE + ": not stored, " + t.getClass().getSimpleName());
+            SavedStore.tell(c, SavedStore.NOT_STORED);
+        }
+    }
+
+    static synchronized void store(Context c) throws Exception {
+        if (unread) throw new java.io.IOException(FILE + " could not be read, so it is not replaced");
+        SavedStore.writeFile(c, FILE, new JSONObject().put("places", toJson()).toString(1).getBytes(StandardCharsets.UTF_8));
     }
 
     /** A use of [p] of [kind]: moves it to the top of the recent places, unless it is the same use again. */
@@ -222,7 +236,10 @@ final class HistoryStore {
 
     static synchronized void clear(Context c) {
         entries.clear();
+        unread = false;      // clearing is meant to replace whatever the file holds
+        loaded = true;
         save(c);
+        SavedStore.dropDamaged(c, FILE);
     }
 
     static synchronized int size() {
@@ -235,10 +252,19 @@ final class HistoryStore {
         return a;
     }
 
-    /** From an imported backup: merged in, keeping the latest time of each use. */
-    static synchronized void merge(Context c, JSONArray a) throws Exception {
-        load(c);
-        readArray(a);
-        save(c);
+    /** From an imported backup: merged in, keeping the latest time of each use. The caller stores it. */
+    static synchronized void add(JSONArray a) throws Exception {
+        JSONArray usable = new JSONArray();
+        for (int i = 0; i < a.length(); i++) {
+            Entry e = Entry.fromJson(a.getJSONObject(i));
+            if (e.ftid != null || e.lat != 0 || e.lng != 0) usable.put(a.getJSONObject(i));
+        }
+        readArray(usable);
+    }
+
+    /** Back to [before], what toJson() gave: an import that failed. */
+    static synchronized void restore(JSONArray before) throws Exception {
+        entries.clear();
+        readArray(before);
     }
 }

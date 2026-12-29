@@ -11,7 +11,6 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -38,7 +37,7 @@ import java.util.concurrent.Executors;
  * is no better than the plain one is dropped, and Google's own route comes back.
  *
  * What goes online: the route's two ends and the cameras' positions to brouter.de, and the Flock
- * cameras of the squares along the route from OpenStreetMap (the Proxy setting covers both). Trips with
+ * cameras of the squares along the route from OpenStreetMap (the Proxy setting covers both, see Net). Trips with
  * stops on the way are left alone, as is a route asked for while navigating.
  */
 public final class Steer {
@@ -321,10 +320,15 @@ public final class Steer {
             }
             return;
         }
-        List<SpeedCameras.Camera> cams = SpeedCameras.flocksAlong(google);
-        if (cams == null) return;
-        List<SpeedCameras.Camera> hits = onRoute(google, cams);
-        android.util.Log.i("UA", "avoid flock: Google's route passes " + hits.size() + " Flock cameras");
+        SpeedCameras.Along along = SpeedCameras.flocksAlong(google);
+        if (along == null) return;
+        List<SpeedCameras.Camera> cams = along.cameras, hits = onRoute(google, cams);
+        android.util.Log.i("UA", "avoid flock: Google's route passes " + hits.size() + " Flock cameras" + (along.complete ? "" : ", part of it unknown"));
+        if (hits.isEmpty() && !along.complete) {
+            // Not "none", and not given up on: the next answer for this trip looks again.
+            tellOnce(key + "#unknown", "Couldn't check this route for Flock cameras: they could not be downloaded");
+            return;
+        }
         if (hits.isEmpty()) {
             tellOnce(key, "No Flock cameras on this route");
             return;
@@ -343,7 +347,18 @@ public final class Steer {
             ask(t, known.asked);
             return;
         }
-        double[] path = cleanPath(google, cams, hits);
+        double[] path;
+        try {
+            if (android.os.SystemClock.elapsedRealtime() < brouterRestsUntil) throw new NoAnswer();
+            path = cleanPath(google, cams, hits);
+        } catch (NoAnswer e) {
+            // Says nothing about the trip, so it is not given up on: a later answer for it tries again.
+            if (android.os.SystemClock.elapsedRealtime() >= brouterRestsUntil) {
+                brouterRestsUntil = android.os.SystemClock.elapsedRealtime() + BROUTER_REST_MS;
+            }
+            tellOnce(key + "#noanswer", count(hits.size()) + " on this route; the router that finds a way around didn't answer");
+            return;
+        }
         if (path == null) {
             declined.add(key);
             tellOnce(key, count(hits.size()) + " on this route; no way around them within 10 minutes or half again the time");
@@ -362,9 +377,9 @@ public final class Steer {
     private static void checkSteered(double[] google) throws Exception {
         Trip t = current;
         if (t == null || !t.key.equals(tripKey(google))) return;
-        List<SpeedCameras.Camera> cams = SpeedCameras.flocksAlong(google);
-        if (cams == null) return;
-        List<SpeedCameras.Camera> hits = onRoute(google, cams);
+        SpeedCameras.Along along = SpeedCameras.flocksAlong(google);
+        if (along == null) return;
+        List<SpeedCameras.Camera> hits = onRoute(google, along.cameras);
         android.util.Log.i("UA", "avoid flock: steered route passes " + hits.size() + " Flock cameras (round " + t.rounds + ", was " + t.before + ")");
         boolean lastRound = t.clean == null || t.rounds >= 2 || SpeedCameras.navigatingNow();
         double steeredLength = length(google);
@@ -384,7 +399,8 @@ public final class Steer {
             steered = t;
             tellOnce(t.key + "#steered", (hits.isEmpty()
                     ? "Route steered around " + count(t.before)
-                    : "Route steered: " + count(hits.size()) + " left of " + t.before) + extra);
+                    : "Route steered: " + count(hits.size()) + " left of " + t.before) + extra
+                    + (along.complete ? "" : ". Part of it couldn't be checked"));
             return;
         }
         // Where Google still strayed from the camera-free path, pin it to that path as well.
@@ -481,7 +497,8 @@ public final class Steer {
      * BRouter's fastest path from [google]'s start to its end, with a 30 m no-go circle on every Flock
      * camera on Google's route [hits] and on its own, again until none is left (at most eight rounds) or the
      * path gets more than 10 minutes / half again slower than BRouter's plain one. The path with the fewest
-     * cameras within that, if it has fewer than Google's route; else null.
+     * cameras within that, if it has fewer than Google's route; else null. NoAnswer when BRouter could not be
+     * asked, which is not the same.
      */
     private static double[] cleanPath(double[] google, List<SpeedCameras.Camera> cams, List<SpeedCameras.Camera> hits) throws Exception {
         int n = google.length;
@@ -494,10 +511,16 @@ public final class Steer {
         double[] best = null;
         int bestHits = hits.size();
         for (int round = 0; round < 8; round++) {
-            Path path = brouter(lat1, lng1, lat2, lng2, nogos);
+            Path path;
+            try {
+                path = brouter(lat1, lng1, lat2, lng2, nogos);
+            } catch (NoAnswer e) {
+                if (best == null) throw e;
+                break;
+            }
             if (path == null) break;
-            List<SpeedCameras.Camera> around = SpeedCameras.flocksAlong(path.points);
-            List<SpeedCameras.Camera> on = onRoute(path.points, around == null ? cams : around);
+            SpeedCameras.Along around = SpeedCameras.flocksAlong(path.points);
+            List<SpeedCameras.Camera> on = onRoute(path.points, around == null ? cams : around.cameras);
             android.util.Log.i("UA", String.format(Locale.ROOT, "avoid flock: BRouter round %d, %d blocked, %d on its path, %.1f min (plain %.1f)",
                     round + 1, nogos.size(), on.size(), path.seconds / 60, plain.seconds / 60));
             if (path.seconds > limit) break;
@@ -627,8 +650,15 @@ public final class Steer {
 
     // ---- BRouter -----------------------------------------------------------------------------
 
-    /** BRouter's car-fast path between two points with [nogos] blocked, or null when it does not answer. */
-    private static Path brouter(double lat1, double lng1, double lat2, double lng2, List<SpeedCameras.Camera> nogos) {
+    /** BRouter could not be asked, or failed: nothing is known about a way around. */
+    private static final class NoAnswer extends Exception {}
+
+    /** After a NoAnswer it is left alone this long: Maps refreshes its directions now and then. */
+    private static final long BROUTER_REST_MS = 60_000;
+    private static volatile long brouterRestsUntil;
+
+    /** BRouter's car-fast path between two points with [nogos] blocked, or null when it finds none. */
+    private static Path brouter(double lat1, double lng1, double lat2, double lng2, List<SpeedCameras.Camera> nogos) throws NoAnswer {
         StringBuilder url = new StringBuilder(BROUTER).append(String.format(Locale.ROOT,
                 "?lonlats=%.6f,%.6f|%.6f,%.6f&profile=car-fast&alternativeidx=0&format=geojson", lng1, lat1, lng2, lat2));
         if (!nogos.isEmpty()) {
@@ -640,7 +670,7 @@ public final class Steer {
             }
         }
         try {
-            HttpURLConnection http = (HttpURLConnection) new URL(url.toString()).openConnection();
+            HttpURLConnection http = Net.open(url.toString());
             try {
                 http.setConnectTimeout(15000);
                 http.setReadTimeout(60000);
@@ -649,7 +679,8 @@ public final class Steer {
                 if (code != 200) {
                     // The response body and exception message can contain the URL with both coordinates.
                     android.util.Log.w("UA", "avoid flock: BRouter HTTP " + code);
-                    return null;
+                    if (code == 400) return null;      // its answer for a trip it has no way for
+                    throw new NoAnswer();
                 }
                 JSONObject feature = new JSONObject(text(http.getInputStream())).getJSONArray("features").getJSONObject(0);
                 JSONArray coords = feature.getJSONObject("geometry").getJSONArray("coordinates");
@@ -663,9 +694,11 @@ public final class Steer {
             } finally {
                 http.disconnect();
             }
+        } catch (NoAnswer e) {
+            throw e;
         } catch (Throwable t) {
             android.util.Log.w("UA", "avoid flock: BRouter " + t.getClass().getSimpleName());
-            return null;
+            throw new NoAnswer();
         }
     }
 

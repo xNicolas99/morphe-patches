@@ -389,7 +389,7 @@ final class SaveSheet {
      */
     private void renderRows() {
         rows.removeAllViews();
-        for (Map.Entry<String, String> e : SavedStore.lists.entrySet()) {
+        for (Map.Entry<String, String> e : SavedStore.listsNow().entrySet()) {
             final String id = e.getKey();
             final boolean in = place.lists.contains(id);
             LinearLayout row = new LinearLayout(a);

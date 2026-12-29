@@ -538,6 +538,12 @@ public final class Shapes {
         applyProxy(c);
     }
 
+    /** Why a proxy that is switched on is not used, for the settings; null when it is, or is off. */
+    static String proxyProblem(Context c) {
+        if (!proxyOn(c) || !proxy(c).isEmpty()) return null;
+        return proxyHost(c).isEmpty() ? "On, but no host is set" : proxyPort(c) <= 0 ? "On, but no port is set" : "On, but the port is not valid";
+    }
+
     private static String PROXY_PROBED = "";
     private static volatile String PROXY_EFFECTIVE = "";
     private static volatile Context PROXY_CONTEXT;
@@ -572,9 +578,9 @@ public final class Shapes {
             System.setProperty("https.proxyHost", host);  System.setProperty("https.proxyPort", port);
             PROXY_EFFECTIVE = host + ":" + p;
             // A typo or a stopped Orbot would otherwise show only as a map that no
-            // longer loads (Cronet may not go direct), or -- for the plain Java calls,
+            // longer loads (Cronet may not go direct), or -- for Maps' own plain Java calls,
             // which fall back to a direct connection -- as nothing at all. Probe it
-            // once per value and say so out loud.
+            // once per value and say so out loud. (The extension's own requests: see Net.)
             if (!hp.equals(PROXY_PROBED)) {
                 PROXY_PROBED = hp;
                 new Thread(new ProxyProbe(host, p, hp)).start();
@@ -953,7 +959,7 @@ public final class Shapes {
             if (microgPatched()) MicroG.track(base);
             SavedPlaces.track(base);
             BETTER_OFFLINE = betterOfflineEnabled(base);
-            NAV_ZOOM_BUTTONS = navZoomEnabled(base);
+            NAV_ZOOM_BUTTONS = navZoomEnabled(base) && !navUnknown;
             refreshPlayLocation(base);
             applyProxy(base);
             if (lastBottom <= 0) loadPlacement(base);
@@ -1187,6 +1193,39 @@ public final class Shapes {
     static volatile Float navZoom;              // null = no override, Maps decides
     private static boolean navHolding;
 
+    /** Maps' camera classes are not the ones the names here belong to: the zoom tiles could do nothing. */
+    private static volatile boolean navUnknown;
+
+    /** A name below is not there: says so once, and takes the zoom tiles away rather than leaving them dead. */
+    private static void navMismatch(ReflectiveOperationException e) {
+        if (!navUnknown) {
+            android.util.Log.w("UA", "navigation zoom: not this Maps version's camera (" + e.getClass().getSimpleName() + " "
+                    + e.getMessage() + "), so the zoom buttons are not shown");
+        }
+        navUnknown = true;
+        NAV_ZOOM_BUTTONS = false;
+        navZoom = null;
+    }
+
+    private static boolean navChecked;
+
+    /** Before the tiles are shown: whether the camera has the names their taps need. Asked until there is a camera. */
+    private static void navCheck() {
+        if (navChecked) return;
+        Object z = navShared();
+        if (z == null) return;       // none attached yet, or navShared() found a name missing
+        navChecked = true;
+        try {
+            z.getClass().getMethod("i", Float.class);
+        } catch (NoSuchMethodException e) {
+            try {
+                z.getClass().getMethod("s", Float.class, Float.class, int.class);
+            } catch (NoSuchMethodException e2) {
+                navMismatch(e);
+            }
+        }
+    }
+
     /** blyt.d -> provider.a() -> Lblyz; (SharedCameraControllerImpl), resolved
      *  FRESH every call. Caching it is what breaks the second navigation session
      *  in a process; at 4 Hz the reflection costs nothing worth saving. */
@@ -1201,6 +1240,9 @@ public final class Shapes {
             java.lang.reflect.Method a = provider.getClass().getMethod("a");
             a.setAccessible(true);
             return a.invoke(provider);
+        } catch (NoSuchFieldException | NoSuchMethodException e) {
+            navMismatch(e);
+            return null;
         } catch (Throwable t) { return null; }
     }
 
@@ -1412,7 +1454,7 @@ public final class Shapes {
 
     public static void setNavZoomEnabled(Context c, boolean on) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_NAV_ZOOM, on).commit();
-        NAV_ZOOM_BUTTONS = on && navZoomPatched();
+        NAV_ZOOM_BUTTONS = on && navZoomPatched() && !navUnknown;
     }
 
     static java.util.List<android.view.View> rootViews() {
@@ -2154,13 +2196,14 @@ public final class Shapes {
         unwatchCovers();
         android.view.View t = navTiles;
         navTiles = null;
-        if (t == null) return;
         try {
-            android.view.ViewParent p = t.getParent();
+            android.view.ViewParent p = t == null ? null : t.getParent();
             if (p instanceof android.view.ViewGroup) ((android.view.ViewGroup) p).removeView(t);
         } catch (Throwable th) { }
+        // Also without tiles: picture-in-picture took them away and kept the zoom, and navigation can end there.
+        boolean held = t != null || navZoom != null;
         navZoom = null;
-        navApply(null);          // clear the override BEFORE dropping the controller
+        if (held) navApply(null);   // clear the override BEFORE dropping the controller
         speedUnit = null;        // a static View reference would pin the Activity
         navAttachTries = 0;
         NAV_CAM = null;          // blyt.k() republishes on the next session
@@ -2307,6 +2350,7 @@ public final class Shapes {
                 // Power Saving Options: lower frame rate in navigation, auto-switch when idle.
                 PowerSaving.navTick(decor, navUp);
                 boolean power = PowerSaving.navButton();
+                if (navUp && NAV_ZOOM_BUTTONS) navCheck();
                 boolean any = NAV_ZOOM_BUTTONS || power;
                 if (!any && navTiles == null) { reschedule(); return; }  // nothing to do
                 boolean guidance = (android.os.SystemClock.uptimeMillis() - navCamAt) < 3000L;
@@ -2399,40 +2443,74 @@ public final class Shapes {
     /** Diagnostic: logs each label it repaints. Flip on to re-check a popup. */
     static boolean POPUP_TRACE = false;
     private static boolean popupTickerStarted;
+    private static final PopupTicker POPUPS = new PopupTicker();
 
     static void startPopupTicker() {
         if (popupTickerStarted || !BLACK) return;
         popupTickerStarted = true;
-        try { new android.os.Handler(android.os.Looper.getMainLooper())
-                .postDelayed(new PopupTicker(), 1200); }
+        POPUPS.giveUpAt = android.os.SystemClock.uptimeMillis() + PopupTicker.GIVE_UP_MS;
+        try { MAIN.postDelayed(POPUPS, 1200); }
         catch (Throwable t) { popupTickerStarted = false; }
     }
 
-    /** Runs per FRAME, not on a slow timer. At 700 ms the menu visibly drew black
-     *  and then flipped to white a moment later -- reported as the options
-     *  "rendering intermittently". Checking each frame repaints it on the first
-     *  frame it exists, so there is nothing to see.
+    /** Looks on every FRAME while a popup is open or may be opening. At 700 ms the menu visibly drew black
+     *  and then flipped to white a moment later -- reported as the options "rendering intermittently".
+     *  Checking each frame repaints it on the first frame it exists, so there is nothing to see.
      *
-     *  Cheap enough to do that: when no popup is open the whole tick is iterating
-     *  a handful of window roots and one string check; a popup's own tree is a
-     *  dozen views. */
-    static final class PopupTicker implements Runnable, android.view.Choreographer.FrameCallback {
-        public void doFrame(long frameTimeNanos) { run(); }
+     *  Not on every frame there is, though: that woke the phone 60 to 120 times a second for as long as
+     *  Maps ran, in the background too. A menu opens on a tap, and the tapped window draws for it (its
+     *  ripple): that starts the per-frame look, which goes on for WATCH_MS and while a popup is up. In
+     *  between it looks four times a second, and it stops with the Black theme or once Maps has had no
+     *  window for a while; a window drawing, or the next Activity, starts it again. */
+    static final class PopupTicker implements Runnable, android.view.Choreographer.FrameCallback,
+            android.view.ViewTreeObserver.OnPreDrawListener {
+        static final long WATCH_MS = 2000, SLOW_MS = 250, GIVE_UP_MS = 30_000;
+
+        private final java.util.Set<android.view.View> watched =
+                java.util.Collections.newSetFromMap(new java.util.WeakHashMap<android.view.View, Boolean>());
+        private boolean framePending;
+        private long watchUntil;
+        long giveUpAt;
+
+        public void doFrame(long frameTimeNanos) { framePending = false; run(); }
+
+        /** One of Maps' windows draws. */
+        public boolean onPreDraw() {
+            if (BLACK) {
+                watchUntil = android.os.SystemClock.uptimeMillis() + WATCH_MS;
+                nextFrame();
+            }
+            return true;
+        }
+
+        private void nextFrame() {
+            if (framePending) return;
+            try {
+                android.view.Choreographer.getInstance().postFrameCallback(this);
+                framePending = popupTickerStarted = true;
+                MAIN.removeCallbacks(this);
+            } catch (Throwable t) {
+                popupTickerStarted = MAIN.postDelayed(this, 50);
+            }
+        }
 
         public void run() {
+            if (!BLACK) { popupTickerStarted = false; return; }
+            long now = android.os.SystemClock.uptimeMillis();
+            boolean popup = false;
             try {
-                if (BLACK) {
-                    for (android.view.View root : rootViews()) {
-                        if (root.getClass().getName().indexOf("Popup") < 0) continue;
+                for (android.view.View root : rootViews()) {
+                    if (root.isShown()) giveUpAt = now + GIVE_UP_MS;
+                    if (root.getClass().getName().indexOf("Popup") >= 0) {
+                        popup |= root.isShown();
                         lightenDarkText(root);
+                    } else if (watched.add(root)) {
+                        root.getViewTreeObserver().addOnPreDrawListener(this);
                     }
                 }
             } catch (Throwable t) { }
-            try { android.view.Choreographer.getInstance().postFrameCallback(this); }
-            catch (Throwable t) {
-                try { new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this, 50); }
-                catch (Throwable t2) { popupTickerStarted = false; }
-            }
+            if (popup || now < watchUntil) nextFrame();
+            else popupTickerStarted = now < giveUpAt && MAIN.postDelayed(this, SLOW_MS);
         }
     }
 
