@@ -1,5 +1,95 @@
 # Nicolas Patches
 
+## 2.11.0-dev.30 (2026-12-29)
+
+Diese Version behebt Befunde aus einer Durchsicht aller Patches. Die Tests liefen mit nachgestellten Android-Umgebungen. Auf Geräten und mit den Original-APKs wurden die Änderungen noch nicht geprüft.
+
+### Samsung Keyboard
+
+- Samsung Keyboard hält als vertraulich markierte Texte aus dem Verlauf heraus. **Paste clipboard images** bietet dafür für höchstens 60 Sekunden einen Knopf „Einfügen“ an, der den Inhalt nicht anzeigt.
+- Samsung Keyboard speichert einen kopierten Text nicht mehr doppelt, wenn Android dieselbe Kopie zweimal meldet. Zu große Screenshots (über 12 MiB oder 32 Megapixel) liest die Tastatur nur einmal und zeigt `HB-CL-313`.
+- Samsung Keyboard übernimmt Bilder auch nach dem Zurückstellen der Uhr. Beim Wechsel des Screenshot-Ordners gibt sie den Zugriff auf den alten Ordner zurück. `HB-CL-314` erscheint, wenn „Paste clipboard images“ ohne „Enable non-One UI ROM support“ gepatcht wurde.
+- Samsung Keyboard behält die Schreibweise eigener Wörter, zeigt den Mikrofonknopf auch bei markiertem Text und lässt den Diktatdialog beim Drehen und beim Wechsel in den Dunkelmodus offen. Die automatische Korrektur ersetzt nur noch durch häufige Wörter der aktiven Sprache.
+- Samsung Keyboard löscht alte Kopien der Sprachmodelle, sobald Samsung alle darin enthaltenen Sprachen aus einem neueren Ordner übernommen hat. Abgebrochene Importe hinterlassen keine Dateien. Nach einer gescheiterten Übernahme eingebetteter Pakete bleiben Import und „Erneut prüfen“ erreichbar.
+- Samsung Keyboard schließt den Paketimport beim Drehen oder Aufklappen nicht mehr und sucht die Galaxy-Emoji-Schrift nach dem ersten Entsperren erneut. Ein verweigerter Zugriff auf die Statusleiste beendet die Tastatur beim Öffnen der Einstellungen nicht mehr.
+
+### Google, Waze und AllTrails
+
+- Google Maps nimmt Waze-Hinweise nur noch vom eigenen Waze an. Bei anderer Signatur bietet „Waze now“ eine einmalige Freigabe an.
+- Google Maps sichert gespeicherte Orte besser. Ein Ort ohne Position blockiert das Speichern nicht mehr, von beschädigten Dateien bleibt eine Kopie. Ein Import ergänzt fehlende Notizen, Fotos und Positionen und erkennt Takeout-Archive in anderen Sprachen.
+- Google Maps schickt Kamera-, Umweg- und Fotoanfragen der Zusatzfunktionen bei aktivem Proxy nie an ihm vorbei. „Avoid Flock cameras“ meldet, wenn sich eine Route nicht prüfen ließ.
+- Google Maps stürzt unter Android 10 nicht mehr ab, wenn der Standort während der Timeline-Aufzeichnung umgeschaltet wird. Im schwarzen Design sucht die App nicht mehr dauerhaft in jedem Bild nach Menüs. Der Navigationszoom endet auch nach Bild-in-Bild. Es lassen sich mehr als 31 Medien-Apps auswählen.
+- Waze gibt seine Hinweise nur noch an das eigene Maps weiter. Ein anders signiertes Maps einmal in Waze unter Customization erlauben. Ausschalten wirkt sofort, Kamerahinweise beginnen nach der Standortfreigabe. App-Namen mit Apostroph oder @ funktionieren. „Stay awake“ endet spätestens nach 1440 Minuten.
+- Gmail sollte mit „Change app name“ ohne microG-Unterstützung beim Öffnen von Unterhaltungen nicht mehr abstürzen.
+- AllTrails behält bei „Better tracking“ die Werte fortgesetzter Abschnitte und zählt GPS-Pausen nicht als Bewegung. Die Regler von „Better filters“ wechseln erst nach einem Neustart der App.
+- Pixel Launcher zeigt den Hintergrund eines Icon-Packs auch in seltenen Fällen, in denen er bisher fehlte.
+
+### Samsung-Apps
+
+- Samsung Contacts hinterlässt nach einem fehlgeschlagenen Speichern keinen halben Kontakt.
+- Samsung Phone hinterlässt nach einem fehlgeschlagenen Speichern keinen halben Kontakt.
+- Samsung Calendar hinterlässt nach einem Fehler keinen halben Termin und vergleicht Daten und Zahlen in Aufgaben richtig. Auf Galaxy-Geräten nutzt die App die Tabellen des Telefons, sofern sie Zugriff erhält.
+- Samsung Email behandelt Kalendereinträge ebenso und findet Speicherpfade unter Android 10.
+- Samsung Gallery zeigt nach dem Wechsel von ausgewählten Fotos auf vollen Zugriff alle Bilder. Löschen und Verschieben nutzen unter Android 11 keinen fehlenden Aufruf mehr. Lässt sich die Papierkorbfunktion nicht erkennen, landen Bilder im Papierkorb.
+- Samsung Video Library zeigt nach erweitertem Zugriff alle Videos.
+- Samsung Notes exportiert auch Notizen mit abgeschnittenen Emojis im Titel und überschreibt längere Dateien vollständig. Eine Abmeldung bleibt bestehen, auch wenn gerade die Anmeldung erneuert wird.
+- Samsung Messages erfährt, wenn Android eine Nachricht ablehnt, und zeigt sie nicht mehr dauerhaft als „wird gesendet“.
+- Samsung My Files löscht Papierkorbeinträge mit unplausiblem Datum nicht mehr automatisch.
+- Samsung Photo Editor erhält beim Speichern von JPEGs Aufnahmedatum, Ort und Kameradaten, wenn die App sie übergibt.
+- Samsung Video Player meldet keinen Wiedergabefehler mehr, wenn du vor dem ersten Start pausierst.
+- Samsung Music findet Speicherpfade unter Android 9 und 10.
+- Samsung Voice Recorder stürzt nicht mehr ab, wenn die Fortschrittsanzeige während der Aufnahme endet.
+- Samsung Capture blockiert beim Öffnen großer Bilder im Editor nicht mehr. Einstellungen wirken ohne Verzögerung.
+- Samsung Finder zeigt mit „Change package name“ Einstellungen und Dateien wieder als getrennte Quellen.
+- Samsung Screen Recorder findet mit „Change package name“ die Toneinstellung und fragt die nötigen Berechtigungen ab.
+- Samsung Modes and Routines löst entfernte Bedingungen nicht weiter aus und startet nach einem Neustart des Telefons.
+- One Hand Operation + baut mit „Change package name“ die eigenen Griffe neu auf.
+- Good Lock listet auf Galaxy-Geräten wieder alle Module auf.
+- Sound Assistant entfernt die Benachrichtigung nach dem Deinstallieren der zugehörigen App und fragt fehlende Berechtigungen ab.
+- Wonderland nutzt unter Android 11 bis 13 keinen fehlenden Aufruf mehr.
+- One UI Home stürzt unter neueren Android-Versionen beim Abmelden interner Beobachter nicht mehr ab.
+
+### OnePlus-Apps
+
+- OnePlus Contacts zeigt das tatsächliche Konto eines Kontakts dauerhaft an und hinterlässt nach einem Fehler keinen halben Kontakt. Sammeländerungen an Telefonkontakten kommen an. Verweigerte Einstellungen und Geräte ohne Mobilfunk führen nicht mehr zum Absturz.
+- OnePlus Clock stellt die Frage zu den Servern nach dem Drehen erneut. Der Ersatz für die Klangauswahl greift überall.
+- OnePlus Notes zeigt die Sperrabfrage wieder, wenn Android die App zwischendurch beendet hat.
+- OnePlus Documents öffnet Ordner auch auf SD-Karten und USB-Laufwerken und protokolliert keine Ordnernamen.
+- OnePlus My Files zeigt SD-Karten und fragt die SIM-Karte vor Android 14 richtig ab.
+- OnePlus Photos fragt die SIM-Karte vor Android 14 richtig ab.
+- OnePlus Recorder fragt die SIM-Karte vor Android 14 richtig ab.
+- OnePlus System Launcher zeigt Apps des Arbeitsprofils unter Android 11 und öffnet den Dialog zum Deinstallieren. Einstellungen wirken ohne Verzögerung.
+- OnePlus Launcher (OxygenOS 11) übernimmt Einstellungen ohne Verzögerung.
+- OnePlus Screen Recording übernimmt Einstellungen ohne Verzögerung.
+- OnePlus Weather meldet mit „Remove telemetry“ keinen Fehler mehr beim Trennen eines entfernten Statistikdienstes.
+- OnePlus Calculator meldet mit „Remove telemetry“ keinen Fehler mehr beim Trennen eines entfernten Statistikdienstes.
+- OnePlus Compass meldet mit „Remove telemetry“ keinen Fehler mehr beim Trennen eines entfernten Statistikdienstes.
+
+### Xiaomi- und Honor-Apps
+
+- Xiaomi Notes erhält Bearbeitungen, die während eines Abgleichs entstehen. Solange eine Notiz offen ist, werden vorhandene Notizen nicht ersetzt. Bleibt die Antwort der Cloud aus, entstehen keine doppelten Notizen und keine unnötigen Kopien mit „(conflict)“ mehr.
+- Xiaomi Notes holt fehlende Bilder und Aufnahmen nach und überspringt einzelne unlesbare Notizen. Unbekannte Karten erscheinen als Hinweis. Der letzte Fehler ist auf der Importseite sichtbar. MIUI-Sicherungen lassen sich mit „Import all again“ vollständig erneut einlesen. Die Importseite öffnet sich auch unter Android 10.
+- Xiaomi Calendar lädt bei abgelehnten Benachrichtigungen nicht mehr endlos neu und stellt die Frage zu den Servern nach dem Drehen erneut.
+- HyperOS Launcher deinstalliert Apps im richtigen Profil. Einstellungen wirken ohne Verzögerung.
+- Xiaomi Screen Recorder fragt eine ungenutzte Aufnahmefreigabe nach vier Minuten erneut ab.
+- Honor Calendar kopiert Texte aus der richtigen Spalte.
+- Honor Weather teilt die Einstellungen zwischen App und Widgets. Gespeicherte Städte behalten ihren Namen. Die Frage zu den Servern erscheint nach dem Drehen erneut.
+- Honor Home fragt die Widget-Berechtigung unter Android 10 bis 12 richtig ab und findet unter Android 10 den Speicherpfad. Einstellungen wirken ohne Verzögerung.
+- Honor Clock findet unter Android 10 den Speicherpfad und stellt die Feiertagsfrage nach dem Drehen erneut.
+- Honor Recorder erkennt Anrufe unter Android 10 und 11 und findet unter Android 10 den Speicherpfad.
+- Honor Screen recording erkennt Anrufe unter Android 10 und 11.
+- Honor Video Player kehrt nach einer Pause zur einfachen Geschwindigkeit zurück.
+
+### Weitere Apps
+
+- LG Gallery zeigt den Berechtigungsdialog unter Android 11 bis 12L und bleibt dort nicht mehr hängen. Eine lokal gespeicherte Einstellung verdeckt keinen neueren Systemwert.
+- LG QuickMemo+ verdeckt mit einer lokal gespeicherten Einstellung keinen neueren Systemwert.
+- RedMagic Game Space behandelt nicht installierte Apps wieder selbst. Einstellungen wirken ohne Verzögerung.
+- Xperia Home behandelt nicht installierte Apps wieder selbst. Einstellungen wirken ohne Verzögerung.
+- Nothing Launcher nutzt eigene Antworten, wenn Android einen Aufruf verweigert. Einstellungen wirken ohne Verzögerung.
+- Moto App Launcher übernimmt Einstellungen ohne Verzögerung.
+- ASUS Launcher übernimmt Einstellungen ohne Verzögerung.
+
 ## 2.11.0-dev.29 (2026-12-22)
 
 - Samsung Keyboard setzt die Suche nach Screenshots und die Prüfung kopierter Bilder nach einer Unterbrechung fort. Beim Neustart im selben Eingabefeld bleibt die mittige Vorschau erhalten. Ein Tipp öffnet den Verlauf.

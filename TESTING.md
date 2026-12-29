@@ -1,6 +1,31 @@
-# Tests der Vorschau 2.11.0-dev.29
+# Tests der Vorschau 2.11.0-dev.30
 
-Stand 22. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+Stand 29. Dezember 2026. Die neue signierte Quelle heißt **Nicolas Patches**. Installation und Bedienung auf HyperOS stehen aus. Die Ergebnisse zu den vier früheren APK-Profilen beziehen sich auf dev.19.
+
+## Korrekturen in dev.30
+
+Grundlage ist eine Durchsicht aller Patches und Erweiterungen. Für die Korrekturen mit neuen Tests wurde der Fehler zuerst nachgestellt. Einzelne Korrekturen an Dialogen, Manifesten und Bytecode sind nur kompiliert, weil dafür die jeweilige APK fehlt.
+
+Die folgenden Bereiche laufen mit Robolectric auf Android 13 und 15 oder der im Test genannten Version, ohne APK und ohne Konto. `bash tools/check-android.sh build/deps build/robolectric` startet sie gemeinsam. Die Eingaben lädt `python3 -B tools/fetch_test_inputs.py build/robolectric`. In der CI übernimmt das der Job `android`.
+
+| Bereich | Umfang | Ergebnis |
+| --- | --- | --- |
+| `alltrails` | fortgesetzte Aufzeichnung, GPS-Pausen | 6 von 6 |
+| `calendarweather` | Xiaomi Calendar, Honor Calendar, Honor Weather | 16 von 16 |
+| `coloroscontacts` | OnePlus Contacts, Clock, Notes, Documents | 14 von 14 |
+| `maps` | Orte, Import, Proxy, Waze-Freigabe | 48 von 48 |
+| `samsungdata` | Kontakte, Kalender, Galerie, Video, Notizen, Nachrichten | 115 von 115 |
+| `samsungsystem` | Good Lock, Routinen, Capture, Finder, Launcher | 50 von 50 |
+| `waze` | Freigabe an Maps, Fahrtende, Kamerahinweise | 36 von 36 |
+| `xiaominotes` | Abgleich, Import und Sicherung gegen den Testserver | 132 von 132 |
+
+Zusätzlich vergleicht `tools/check.sh` jetzt drei weitere Punkte. `api/ApiCheck.java` sucht Aufrufe, die neuer als die älteste unterstützte Android-Version sind. Begründete Ausnahmen stehen in `api/known.txt`. `coloros_copies.py` vergleicht die gemeinsamen ColorOS-Klassen mit ihrer Vorlage. `renamed_packages.py` prüft Paketnamen in Zusammenhang mit **Change package name**.
+
+Die Tastatur-Tests liefen mit dem synthetischen Ressourcenpaket. `ClipUiTest` bestand 159 von 159, `ManagerUITest` 26 von 26 Durchläufen. Bei `UITest` scheiterte wie bisher nur `realResources` auf beiden API-Stufen, weil der Test die Designs der gepatchten APK lädt.
+
+Auf einem Gerät und mit den Original-APKs wurde nichts davon geprüft. Zuerst die Tastatur, Xiaomi Notes, Google Maps und Waze mit erfundenen Daten testen. Maps und Waze gemeinsam aktualisieren, weil Hinweise zwischen altem und neuem Stand nicht ankommen.
+
+Für die Rückkehr zur vorherigen Version die Original-APK mit dev.29 und demselben Profil erneut patchen und mit demselben App-Schlüssel installieren. Daten bleiben erhalten. Samsung Modes and Routines kann dabei alte Überwachungen behalten, siehe [Grenzen](KNOWN_LIMITATIONS.md).
 
 ## Wiederhergestellter Arbeitsstand vom 27. Dezember 2026
 
@@ -28,7 +53,7 @@ Geprüft werden auch Bearbeiten und Löschen nach dem Abbruch, eine Anfrage, die
 
 Der Testserver bildet Xiaomis Dienst nur nach. Ob die Cloud Titel und Text unverändert zurückgibt, muss mit einem Testkonto geprüft werden. Dazu eine erfundene Notiz anlegen, während des Abgleichs die Verbindung trennen und nach dem nächsten Abgleich beide Seiten vergleichen. Für die Rückkehr zur vorherigen Version sind keine Datenänderungen nötig. Sie ignoriert die Vormerkungen.
 
-## Vertraulicher Text im Arbeitsstand
+## Vertraulicher Text
 
 Die Tests in `tools/tests/clipboard` und `tools/tests/completion/SessionChecks.java` prüfen die Filterung des Android-Clips, das Einfügen und die Pause der lokalen Wortvorschläge. Die Fälle `privatePaste*` in `ClipUiTest` verwenden den unten beschriebenen UI-Testlauf mit einer lokal gepatchten APK.
 
@@ -388,11 +413,11 @@ Linux x86_64, Bash, Python 3.11, vollständiges JDK 21, Gradle-Wrapper 9.9.4. Di
 ```bash
 ./gradlew --version
 python3 -B tools/fetch_build_inputs.py build/deps --linux-tests
-export SOURCE_DATE_EPOCH=1797942876
+export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
 python3 -B tools/build_portable.py --deps build/deps
 tools/check.sh build/deps
 python3 -B tools/build_portable.py --deps build/deps --cache build/cache2 --out build/check2
-cmp build/portable/patches-2.11.0-dev.29.mpp build/check2/patches-2.11.0-dev.29.mpp
+cmp build/portable/patches-2.11.0-dev.30.mpp build/check2/patches-2.11.0-dev.30.mpp
 (cd build/portable && sha256sum patches-*.mpp > SHA256SUMS)
 python3 -B tools/words/generate.py --check
 python3 -B tools/words/context.py --check
