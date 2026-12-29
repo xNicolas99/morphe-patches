@@ -9,8 +9,8 @@ robolectric=$(realpath "${2:?Pass the directory from tools/fetch_test_inputs.py}
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 export sdk robolectric logs
-# A suite is any tools/tests/*/run.sh that takes the three Robolectric arguments.
-suites=$(grep -l 'android-all jars' tools/tests/*/run.sh)
+# A suite is any tools/tests/*/run.sh that takes the directory of Robolectric platform jars.
+suites=$(grep -l 'platform=' tools/tests/*/run.sh)
 echo "$suites" | xargs -P 2 -I{} bash -c '
     if bash "$1" "$sdk/android-36/android.jar" "$robolectric/deps" "$robolectric/platform" >"$logs/$(basename "$(dirname "$1")")" 2>&1
     then echo "ok"; else echo "failed"; fi >"$logs/$(basename "$(dirname "$1")").result"' _ {}
