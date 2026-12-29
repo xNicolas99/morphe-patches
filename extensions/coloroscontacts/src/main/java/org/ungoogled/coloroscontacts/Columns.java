@@ -1,5 +1,6 @@
 package org.ungoogled.coloroscontacts;
 
+import android.database.CharArrayBuffer;
 import android.database.Cursor;
 import android.database.CursorWrapper;
 
@@ -72,6 +73,23 @@ final class Columns extends CursorWrapper {
         if (from[column] >= 0) return super.getString(from[column]);
         Object d = defaults[column];
         return d == null ? null : String.valueOf(d);
+    }
+
+    @Override
+    public void copyStringToBuffer(int column, CharArrayBuffer buffer) {
+        if (outside(column)) super.copyStringToBuffer(column, buffer);
+        else if (from[column] >= 0) super.copyStringToBuffer(from[column], buffer);
+        else copy(getString(column), buffer);
+    }
+
+    /** A text into a buffer the way Android's cursors do it (nothing: size 0). */
+    static void copy(String text, CharArrayBuffer buffer) {
+        int length = text == null ? 0 : text.length();
+        if (length > 0) {
+            if (buffer.data == null || buffer.data.length < length) buffer.data = text.toCharArray();
+            else text.getChars(0, length, buffer.data, 0);
+        }
+        buffer.sizeCopied = length;
     }
 
     @Override

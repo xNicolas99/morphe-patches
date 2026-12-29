@@ -1,6 +1,7 @@
 package org.ungoogled.coloroscontacts;
 
 import android.content.ContentValues;
+import android.database.CharArrayBuffer;
 import android.database.Cursor;
 import android.database.CursorWrapper;
 
@@ -54,6 +55,12 @@ final class LocalAccount {
         public String getString(int column) {
             if (!local(column)) return super.getString(column);
             return column == type ? TYPE : NAME;
+        }
+
+        @Override
+        public void copyStringToBuffer(int column, CharArrayBuffer buffer) {
+            if (local(column)) Columns.copy(getString(column), buffer);
+            else super.copyStringToBuffer(column, buffer);
         }
 
         @Override

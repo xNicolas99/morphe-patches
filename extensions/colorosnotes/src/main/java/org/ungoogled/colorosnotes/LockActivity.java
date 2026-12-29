@@ -19,17 +19,22 @@ import android.widget.Toast;
  */
 public class LockActivity extends Activity {
     private static final int CHOOSE = 2;
+    private static final String CHOOSING = "choosing";
     private CancellationSignal cancel;
+    private boolean choosing;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (savedInstanceState != null) return;
+        // Made again while "set a screen lock" is open: its answer still comes. The prompt is gone and is shown again.
+        choosing = savedInstanceState != null && savedInstanceState.getBoolean(CHOOSING);
+        if (choosing) return;
         KeyguardManager keyguard = getSystemService(KeyguardManager.class);
         if (keyguard != null && keyguard.isDeviceSecure()) {
             confirm();
             return;
         }
+        choosing = true;
         Toast.makeText(this, "Set a screen lock to lock notes", Toast.LENGTH_LONG).show();
         try {
             startActivityForResult(new Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD), CHOOSE);
@@ -76,8 +81,21 @@ public class LockActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(CHOOSING, choosing);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (cancel != null) cancel.cancel();
+    }
+
     private void done(int result) {
-        if (isFinishing()) return;
+        // The late answer of a prompt whose activity was made again must not close the new one.
+        if (isFinishing() || isDestroyed()) return;
         setResult(result);
         finish();
     }

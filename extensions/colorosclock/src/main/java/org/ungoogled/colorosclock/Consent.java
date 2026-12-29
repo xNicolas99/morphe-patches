@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 
+import java.lang.ref.WeakReference;
+
 /**
  * Whether Clock may fetch its cloud settings from OPPO's servers (HeyTap cloud config, cloudconf-app-*.heytapmobile.com:
  * today only how many timers may run at once). Clock's export build asks nobody -- on OxygenOS the phone's setup
@@ -17,7 +19,8 @@ public final class Consent {
     private static final String ALLOWED = "oppo_servers_allowed";
     private static final String ASKED = "oppo_servers_asked";
 
-    private static boolean asking;
+    /** The activity showing the question: one Android has destroyed (a rotation) took the question with it. */
+    private static WeakReference<Activity> asking = new WeakReference<>(null);
 
     private Consent() {
     }
@@ -44,21 +47,22 @@ public final class Consent {
     public static void ask(Activity activity) {
         try {
             SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            if (asking || prefs.getBoolean(ASKED, false) || activity.isFinishing()) return;
+            Activity shown = asking.get();
+            if ((shown != null && !shown.isDestroyed()) || prefs.getBoolean(ASKED, false) || activity.isFinishing()) return;
             boolean night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                     == Configuration.UI_MODE_NIGHT_YES;
             int theme = night ? android.R.style.Theme_DeviceDefault_Dialog_Alert
                     : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
-            asking = true;
+            asking = new WeakReference<>(activity);
             AlertDialog dialog = new AlertDialog.Builder(activity, theme)
                     .setMessage("OnePlus Clock can download settings, such as how many timers can run at once, from OPPO's servers.")
                     .setCancelable(false)
                     .setPositiveButton("Allow", (d, which) -> {
-                        asking = false;
+                        asking.clear();
                         prefs.edit().putBoolean(ASKED, true).putBoolean(ALLOWED, true).apply();
                     })
                     .setNegativeButton("Don't allow", (d, which) -> {
-                        asking = false;
+                        asking.clear();
                         prefs.edit().putBoolean(ASKED, true).putBoolean(ALLOWED, false).apply();
                     })
                     .show();
@@ -69,7 +73,7 @@ public final class Consent {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(accent);
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(accent);
         } catch (RuntimeException e) {
-            asking = false;
+            asking.clear();
         }
     }
 }

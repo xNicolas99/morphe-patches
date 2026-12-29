@@ -35,7 +35,7 @@ public final class ProviderCalls {
     static final Object DEFAULT = null;
     private static final Pattern NO_COLUMN = Pattern.compile("(?:no such column: |has no column named |Invalid column |Invalid token )([A-Za-z0-9_.]+)");
 
-    /** Columns the provider lacks, per authority and table (first path segment). */
+    /** Columns the provider lacks, per authority and kind of path (see shape). */
     private static final ConcurrentHashMap<String, Set<String>> MISSING = new ConcurrentHashMap<>();
 
     /** ColorOS's names for its call history (and its renamed OPPO-era names): Android's call log is "calls". */
@@ -166,9 +166,30 @@ public final class ProviderCalls {
     }
 
     private static Set<String> missing(Uri uri) {
-        List<String> path = uri.getPathSegments();
-        String key = uri.getAuthority() + "/" + (path.isEmpty() ? "" : path.get(0));
-        return MISSING.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet());
+        return MISSING.computeIfAbsent(shape(uri), k -> ConcurrentHashMap.newKeySet());
+    }
+
+    /** Path segments that name a view of their own; what follows a FREE one is a key or a search text. */
+    private static final Set<String> VIEWS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "lookup", "entities", "entity", "data", "photo", "display_photo", "filter", "filter_enterprise", "group", "groups",
+            "strequent", "frequent", "starred", "suggestions", "stream_items", "as_vcard", "as_multi_vcard", "contacts",
+            "raw_contacts", "phones", "emails", "postals", "callables", "contactables", "usagefeedback", "calls", "part"));
+    private static final Set<String> FREE = new java.util.HashSet<>(java.util.Arrays.asList(
+            "lookup", "filter", "filter_enterprise", "group", "phone_lookup", "phone_lookup_enterprise"));
+
+    /**
+     * Authority and path with ids, lookup keys and search texts as "*". Android serves each kind of path from a view of
+     * its own: contacts has no account_type, contacts/lookup/KEY/ID/entities does.
+     */
+    private static String shape(Uri uri) {
+        StringBuilder out = new StringBuilder(String.valueOf(uri.getAuthority()));
+        String before = null;
+        for (String segment : uri.getPathSegments()) {
+            boolean named = before == null || (!FREE.contains(before) && VIEWS.contains(segment));
+            before = named ? segment : "*";
+            out.append('/').append(before);
+        }
+        return out.toString();
     }
 
     private static final Set<String> KEYWORDS = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -462,20 +483,7 @@ public final class ProviderCalls {
         if (!"com.android.contacts".equals(authority) && !"call_log".equals(authority)) {
             return ColorOS.applyBatch(r, authority, operations);
         }
-        operations = fitBatch(operations);
-        try {
-            return r.applyBatch(authority, operations);
-        } catch (SQLiteException | IllegalArgumentException e) {
-            // A column Android's provider lacks (the batch was rolled back): again, fitted like single calls.
-            if (unknownColumn(e) == null) throw e;
-            Log.i(TAG, "provider batch refused (" + e.getClass().getSimpleName() + "), applied one by one");
-        } catch (android.content.OperationApplicationException e) {
-            // Android's contacts provider swallows an insert's unknown column (raw_contacts.phone_number) and answers
-            // nothing: the batch was rolled back; again, fitted like single calls.
-            if (e.getMessage() == null || !e.getMessage().contains("returned no result")) throw e;
-            Log.i(TAG, "provider batch refused (" + e.getClass().getSimpleName() + "), applied one by one");
-        }
-        return oneByOne(of(r), operations);
+        return batch(of(r), fitted -> r.applyBatch(authority, fitted), operations);
     }
 
     // ContentProviderClient (ColorOS's ProviderUtils reads through one)
@@ -517,19 +525,89 @@ public final class ProviderCalls {
     public static android.content.ContentProviderResult[] applyBatch(ContentProviderClient c,
             ArrayList<android.content.ContentProviderOperation> operations)
             throws RemoteException, android.content.OperationApplicationException {
+        return batch(of(c), c::applyBatch, operations);
+    }
+
+    // Batches: always sent as one, so that a refused one changes nothing.
+
+    private interface Sender {
+        android.content.ContentProviderResult[] send(ArrayList<android.content.ContentProviderOperation> operations)
+                throws RemoteException, android.content.OperationApplicationException;
+    }
+
+    /**
+     * Sends a batch; where the provider refuses it for a column it lacks (it was rolled back), again as one batch
+     * without that column, fitted like single calls. A batch refused for anything else fails as it does on ColorOS.
+     */
+    private static android.content.ContentProviderResult[] batch(Provider p, Sender sender,
+            ArrayList<android.content.ContentProviderOperation> operations)
+            throws RemoteException, android.content.OperationApplicationException {
         operations = fitBatch(operations);
-        try {
-            return c.applyBatch(operations);
-        } catch (SQLiteException | IllegalArgumentException e) {
-            if (unknownColumn(e) == null) throw e;
-            Log.i(TAG, "provider batch refused (" + e.getClass().getSimpleName() + "), applied one by one");
-        } catch (android.content.OperationApplicationException e) {
-            // Android's contacts provider swallows an insert's unknown column (raw_contacts.phone_number) and answers
-            // nothing: the batch was rolled back; again, fitted like single calls.
-            if (e.getMessage() == null || !e.getMessage().contains("returned no result")) throw e;
-            Log.i(TAG, "provider batch refused (" + e.getClass().getSimpleName() + "), applied one by one");
+        Set<String> refused = new java.util.HashSet<>();
+        while (true) {
+            ArrayList<android.content.ContentProviderOperation> fitted;
+            try {
+                return sender.send(operations);
+            } catch (SQLiteException | IllegalArgumentException e) {
+                String column = unknownColumn(e);
+                if (column == null || !refused.add(column)) throw e;
+                learnt(column);
+                fitted = refit(p, operations, refused);
+                if (fitted == operations) throw e;
+            } catch (android.content.OperationApplicationException e) {
+                // Android's contacts provider swallows an insert's unknown column (raw_contacts.phone_number) and
+                // answers nothing.
+                if (e.getMessage() == null || !e.getMessage().contains("returned no result")) throw e;
+                fitted = refit(p, operations, refused);
+                if (fitted == operations) throw e;
+            }
+            Log.i(TAG, "provider batch refused, sent again without the columns Android lacks");
+            operations = fitted;
         }
-        return oneByOne(of(c), operations);
+    }
+
+    /** The operations without the columns their tables lack, or [operations] itself if that changes none. */
+    private static ArrayList<android.content.ContentProviderOperation> refit(Provider p,
+            ArrayList<android.content.ContentProviderOperation> operations, Set<String> refused) {
+        ArrayList<android.content.ContentProviderOperation> out = null;
+        for (int i = 0; i < operations.size(); i++) {
+            if (!telephony(operations.get(i).getUri())) continue;
+            BatchOperation op = BatchOperation.read(operations, i);
+            if (op == null) continue;
+            Uri uri = map(op.uri);
+            String[] t = table(uri);
+            Set<String> stock = t == null ? null : columns(p, t);
+            Set<String> lacking = new java.util.HashSet<>(missing(uri));
+            // The error names a column, not its table: a table known to have it keeps it.
+            for (String c : refused) if (stock == null || !stock.contains(c)) lacking.add(c);
+            ContentValues values = op.values;
+            if (values != null && op.original.isAssertQuery()) {
+                values = new ContentValues(values);
+                for (String c : lacking) {
+                    // What single queries read there; an assertion of anything else is left to fail.
+                    Object d = defaultFor(c);
+                    if (java.util.Objects.equals(values.getAsString(c), d == null ? null : String.valueOf(d))) values.remove(c);
+                }
+            } else if (values != null) {
+                values = fit(p, uri, keep(values, lacking));
+            }
+            String selection = rewrite(op.selection, lacking);
+            if (java.util.Objects.equals(values, op.values) && java.util.Objects.equals(selection, op.selection)
+                    && uri.equals(op.uri)) continue;
+            boolean nothing = op.original.isUpdate() && values != null && values.size() == 0;
+            op.values = values;
+            op.selection = selection;
+            if (out == null) out = new ArrayList<>(operations);
+            out.set(i, nothing ? nothing() : op.build(uri));
+        }
+        return out != null ? out : operations;
+    }
+
+    /** An operation that changes nothing, in place of one Android's provider has no use for (the positions stay). */
+    private static android.content.ContentProviderOperation nothing() {
+        return android.content.ContentProviderOperation
+                .newAssertQuery(android.provider.ContactsContract.RawContacts.CONTENT_URI)
+                .withSelection("_id=-1", null).withExpectedCount(0).build();
     }
 
     /** The contacts provider's paths Android has (ColorOS adds contact_uri_query, ringtone_update, ... of its own). */
@@ -544,8 +622,8 @@ public final class ProviderCalls {
     /**
      * A contacts batch as Android's provider takes it, still applied as one transaction: an operation on a path only
      * ColorOS's provider has (the editor's contact_uri_query and ringtone_update) becomes a query that changes nothing
-     * (same position, so back references and the app's reading of the results stay right), and a raw contact or group
-     * inserted under ColorOS's local account goes to Android's local account.
+     * (same position, so back references and the app's reading of the results stay right), and ColorOS's local account
+     * is Android's in written values and in selections, as in single calls.
      */
     private static ArrayList<android.content.ContentProviderOperation> fitBatch(
             ArrayList<android.content.ContentProviderOperation> operations) {
@@ -558,19 +636,18 @@ public final class ProviderCalls {
             android.content.ContentProviderOperation fitted = null;
             if (path.isEmpty() || !CONTACTS_PATHS.contains(path.get(0))) {
                 if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "provider batch: unknown path skipped");
-                fitted = android.content.ContentProviderOperation
-                        .newAssertQuery(android.provider.ContactsContract.RawContacts.CONTENT_URI)
-                        .withSelection("_id=-1", null).withExpectedCount(0).build();
-            } else if (op.isInsert() && path.size() == 1 && ("raw_contacts".equals(path.get(0)) || "groups".equals(path.get(0)))) {
-                try {
-                    ContentValues values = op.resolveValueBackReferences(new android.content.ContentProviderResult[i], i);
-                    ContentValues local = LocalAccount.toAndroid(values);
-                    if (local != values) {
-                        fitted = android.content.ContentProviderOperation.newInsert(uri).withValues(local)
-                                .withYieldAllowed(op.isYieldAllowed()).build();
+                fitted = nothing();
+            } else {
+                BatchOperation local = BatchOperation.read(operations, i);
+                if (local != null) {
+                    ContentValues values = LocalAccount.toAndroid(local.values);
+                    LocalAccount.Where where = LocalAccount.toAndroid(local.selection, local.args);
+                    if (values != local.values || !java.util.Objects.equals(where.selection, local.selection)) {
+                        local.values = values;
+                        local.selection = where.selection;
+                        local.args = where.args;
+                        fitted = local.build(uri);
                     }
-                } catch (RuntimeException e) {
-                    // Values that refer back to other results: not an account the app chose, left as they are.
                 }
             }
             if (fitted == null) continue;
@@ -578,69 +655,5 @@ public final class ProviderCalls {
             out.set(i, fitted);
         }
         return out != null ? out : operations;
-    }
-
-    /** One at a time through the same fitting as single calls; back references resolve from the results so far. */
-    private static android.content.ContentProviderResult[] oneByOne(Provider p,
-            ArrayList<android.content.ContentProviderOperation> operations) throws android.content.OperationApplicationException {
-        Through through = new Through(p);
-        android.content.ContentProviderResult[] results = new android.content.ContentProviderResult[operations.size()];
-        for (int i = 0; i < results.length; i++) results[i] = operations.get(i).apply(through, results, i);
-        return results;
-    }
-
-    /** A provider object (never registered) for ContentProviderOperation.apply to call. */
-    private static final class Through extends android.content.ContentProvider {
-        private final Provider p;
-
-        Through(Provider p) {
-            this.p = p;
-        }
-
-        @Override
-        public boolean onCreate() {
-            return true;
-        }
-
-        @Override
-        public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
-            try {
-                return ProviderCalls.query(p, uri, projection, selection, args, sort, null);
-            } catch (RemoteException e) {
-                throw unexpected(e);
-            }
-        }
-
-        @Override
-        public String getType(Uri uri) {
-            return null;
-        }
-
-        @Override
-        public Uri insert(Uri uri, ContentValues values) {
-            try {
-                return ProviderCalls.insert(p, uri, values);
-            } catch (RemoteException e) {
-                throw unexpected(e);
-            }
-        }
-
-        @Override
-        public int delete(Uri uri, String selection, String[] args) {
-            try {
-                return ProviderCalls.delete(p, uri, selection, args);
-            } catch (RemoteException e) {
-                throw unexpected(e);
-            }
-        }
-
-        @Override
-        public int update(Uri uri, ContentValues values, String selection, String[] args) {
-            try {
-                return ProviderCalls.update(p, uri, values, selection, args);
-            } catch (RemoteException e) {
-                throw unexpected(e);
-            }
-        }
     }
 }

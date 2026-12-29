@@ -184,11 +184,24 @@ public final class ColorOS {
         statistics(target, STATISTICS_SERVICES);
     }
 
+    /**
+     * What to bind for [service]: itself, or for a dropped statistics service a component nobody has. Android starts
+     * nothing for that and answers false, but keeps the connection, as for any missing service: an app that unbinds
+     * after a failed bind would otherwise get "Service not registered".
+     */
+    private static android.content.Intent bindable(android.content.Context context, android.content.Intent service) {
+        try {
+            statistics(service);
+            return service;
+        } catch (SecurityException e) {
+            return new android.content.Intent().setClassName(context.getPackageName(), "org.ungoogled.NoStatisticsService");
+        }
+    }
+
     public static boolean bindService(android.content.Context context, android.content.Intent service,
             android.content.ServiceConnection connection, int flags) {
         try {
-            statistics(service);
-            return context.bindService(service, connection, flags);
+            return context.bindService(bindable(context, service), connection, flags);
         } catch (SecurityException e) {
             if (foreign(context, service, e)) return false;
             throw e;
@@ -198,8 +211,7 @@ public final class ColorOS {
     public static boolean bindService(android.content.Context context, android.content.Intent service, int flags,
             java.util.concurrent.Executor executor, android.content.ServiceConnection connection) {
         try {
-            statistics(service);
-            return context.bindService(service, flags, executor, connection);
+            return context.bindService(bindable(context, service), flags, executor, connection);
         } catch (SecurityException e) {
             if (foreign(context, service, e)) return false;
             throw e;

@@ -33,7 +33,7 @@ public final class Telecom {
     public static void cancelMissedCallsNotification(TelecomManager o) {
         try {
             o.cancelMissedCallsNotification();
-        } catch (SecurityException e) {
+        } catch (SecurityException | UnsupportedOperationException e) {
             refused("cancelMissedCallsNotification", e);
         }
     }
@@ -41,7 +41,7 @@ public final class Telecom {
     public static boolean isInCall(TelecomManager o) {
         try {
             return o.isInCall();
-        } catch (SecurityException e) {
+        } catch (SecurityException | UnsupportedOperationException e) {
             refused("isInCall", e);
             return false;
         }
@@ -50,7 +50,7 @@ public final class Telecom {
     public static void showInCallScreen(TelecomManager o, boolean dialpad) {
         try {
             o.showInCallScreen(dialpad);
-        } catch (SecurityException e) {
+        } catch (SecurityException | UnsupportedOperationException e) {
             refused("showInCallScreen", e);
         }
     }
@@ -58,7 +58,7 @@ public final class Telecom {
     public static List getCallCapablePhoneAccounts(TelecomManager o) {
         try {
             return o.getCallCapablePhoneAccounts();
-        } catch (SecurityException e) {
+        } catch (SecurityException | UnsupportedOperationException e) {
             refused("getCallCapablePhoneAccounts", e);
             return Collections.emptyList();
         }
@@ -67,7 +67,7 @@ public final class Telecom {
     public static List getSelfManagedPhoneAccounts(TelecomManager o) {
         try {
             return o.getSelfManagedPhoneAccounts();
-        } catch (SecurityException e) {
+        } catch (SecurityException | UnsupportedOperationException e) {
             refused("getSelfManagedPhoneAccounts", e);
             return Collections.emptyList();
         }
@@ -76,7 +76,7 @@ public final class Telecom {
     public static PhoneAccountHandle getUserSelectedOutgoingPhoneAccount(TelecomManager o) {
         try {
             return o.getUserSelectedOutgoingPhoneAccount();
-        } catch (SecurityException e) {
+        } catch (SecurityException | UnsupportedOperationException e) {
             refused("getUserSelectedOutgoingPhoneAccount", e);
             return null;
         }
@@ -85,7 +85,7 @@ public final class Telecom {
     public static PhoneAccount getPhoneAccount(TelecomManager o, PhoneAccountHandle handle) {
         try {
             return o.getPhoneAccount(handle);
-        } catch (SecurityException e) {
+        } catch (SecurityException | UnsupportedOperationException e) {
             refused("getPhoneAccount", e);
             return null;
         }

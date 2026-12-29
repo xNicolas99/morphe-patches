@@ -146,6 +146,14 @@ private val manifestPatch = resourcePatch {
             if (root.getAttribute("android:sharedUserId").isEmpty()) throw PatchException("no shared user id in the manifest")
             root.removeAttribute("android:sharedUserId")
             root.removeAttribute("android:sharedUserLabel")
+            // Android's uninstall prompt (see Uninstall) only opens for apps that ask for this permission.
+            val delete = "android.permission.REQUEST_DELETE_PACKAGES"
+            val permissions = manifest.getElementsByTagName("uses-permission")
+            if ((0 until permissions.length).none { (permissions.item(it) as org.w3c.dom.Element).getAttribute("android:name") == delete }) {
+                val permission = manifest.createElement("uses-permission")
+                permission.setAttribute("android:name", delete)
+                root.insertBefore(permission, manifest.getElementsByTagName("application").item(0))
+            }
         }
         enablePageSizeCompat()
     }
@@ -456,7 +464,7 @@ private val backgroundsPatch = bytecodePatch {
         if (animReturns.isEmpty()) throw PatchException("PopupBlurView.createBlurAnim has no return")
         for ((index, insn) in animReturns.reversed()) {
             val register = (insn as OneRegisterInstruction).registerA
-            anim.addInstructions(index, "invoke-static/range { v$register .. v$register }, $ext->popupAnimator(Landroid/animation/ObjectAnimator;)V")
+            anim.addInstructionsAtLabel(index, "invoke-static/range { v$register .. v$register }, $ext->popupAnimator(Landroid/animation/ObjectAnimator;)V")
         }
         val finish = popup.methods.firstOrNull { it.name == "finish" && it.returnType == "V" }
             ?: throw PatchException("PopupBlurView.finish not found")
@@ -469,7 +477,7 @@ private val backgroundsPatch = bytecodePatch {
         val returns = settings.implementation!!.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }.map { it.index }
         if (returns.isEmpty()) throw PatchException("LauncherSettingsFragment.onCreatePreferences has no return")
         for (index in returns.reversed()) {
-            settings.addInstructions(index, "invoke-static { p0 }, $ext->attach(Ljava/lang/Object;)V")
+            settings.addInstructionsAtLabel(index, "invoke-static { p0 }, $ext->attach(Ljava/lang/Object;)V")
         }
     }
 }

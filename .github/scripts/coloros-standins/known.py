@@ -145,10 +145,13 @@ METHODS = {
         'try { return android.provider.Settings.System.getString(p0, p1); } catch (RuntimeException e) { return null; }',
     'Lcom/oplus/wrapper/provider/Settings$Secure;->getStringForUser(Landroid/content/ContentResolver;Ljava/lang/String;I)Ljava/lang/String;':
         'try { return android.provider.Settings.Secure.getString(p0, p1); } catch (RuntimeException e) { return null; }',
-    # A slot's subscription id, through Android's public call.
+    # A slot's subscription id, through Android's public calls (the static one is Android 14's).
     'Lcom/oplus/wrapper/telephony/SubscriptionManager;->getSubId(I)[I':
-        'int s = android.telephony.SubscriptionManager.getSubscriptionId(p0); '
-        'return s == android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID ? null : new int[] { s };',
+        'try { if (android.os.Build.VERSION.SDK_INT >= 34) { int s = android.telephony.SubscriptionManager.getSubscriptionId(p0); '
+        'return s == android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID ? null : new int[] { s }; } '
+        'android.content.Context c = (android.content.Context) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null); '
+        'int[] ids = c.getSystemService(android.telephony.SubscriptionManager.class).getSubscriptionIds(p0); '
+        'return ids == null || ids.length == 0 ? null : ids; } catch (ReflectiveOperationException | RuntimeException e) { return null; }',
     # ColorOS's floating ("zoom") and flexible windows don't exist: their state is "no such window", never null.
     'Lcom/oplus/zoomwindow/OplusZoomWindowManager;->getCurrentZoomWindowState()Lcom/oplus/zoomwindow/OplusZoomWindowInfo;':
         'return new com.oplus.zoomwindow.OplusZoomWindowInfo();',

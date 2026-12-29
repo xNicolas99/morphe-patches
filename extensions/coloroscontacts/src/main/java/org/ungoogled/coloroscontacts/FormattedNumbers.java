@@ -1,5 +1,6 @@
 package org.ungoogled.coloroscontacts;
 
+import android.database.CharArrayBuffer;
 import android.database.Cursor;
 import android.database.CursorWrapper;
 
@@ -32,6 +33,11 @@ final class FormattedNumbers extends CursorWrapper {
     @Override
     public String getString(int column) {
         return filled(column) ? super.getString(number) : super.getString(column);
+    }
+
+    @Override
+    public void copyStringToBuffer(int column, CharArrayBuffer buffer) {
+        super.copyStringToBuffer(filled(column) ? number : column, buffer);
     }
 
     @Override
