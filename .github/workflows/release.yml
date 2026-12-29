@@ -29,6 +29,9 @@ jobs:
         run: |
           pending=$(python3 -B tools/signing/publish.py pending)
           echo "pending=$pending" >> "$GITHUB_OUTPUT"
+      - name: Test signing with throwaway keys
+        # Same interpreter as the sign and publish jobs. It has the cryptography package.
+        run: /usr/bin/python3 -B tools/signing/test_bundle.py
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
