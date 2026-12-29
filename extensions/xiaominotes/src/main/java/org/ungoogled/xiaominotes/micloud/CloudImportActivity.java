@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -112,13 +113,20 @@ public final class CloudImportActivity extends Activity {
         getWindow().setNavigationBarColor(background());
         root.setFitsSystemWindows(false);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT < 30) {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                return insets.consumeSystemWindowInsets();
+            }
             int types = WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout();
             android.graphics.Insets i = insets.getInsets(types);
             v.setPadding(i.left, i.top, i.right, i.bottom);
             return WindowInsets.CONSUMED;
         });
         setContentView(root);
-        if (!night && getWindow().getInsetsController() != null) {
+        if (!night && Build.VERSION.SDK_INT < 30) {
+            root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        } else if (!night && getWindow().getInsetsController() != null) {
             // Dark status and navigation bar icons on the white page (the decor exists once the content is set).
             int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -277,6 +285,8 @@ public final class CloudImportActivity extends Activity {
         else if (last == null) status = "Not synced yet.";
         else status = "Last sync: " + DateFormat.getDateFormat(this).format(Long.parseLong(last)) + " "
             + DateFormat.getTimeFormat(this).format(Long.parseLong(last)) + ".";
+        String failed = state.get("lastSyncError");
+        if (failed != null && !state.flag("needsSignIn")) status += "\nThe last attempt failed. " + failed;
         if (state.flag("e2ee")) status += " This account uses end-to-end encryption, so sync only downloads.";
         text(column, status, 14, false);
         button(column, "Sync now", v -> {
@@ -595,13 +605,14 @@ public final class CloudImportActivity extends Activity {
             String summary = null, error = null, movedTo = null;
             CloudImporter job = null;
             try (NotesStore store = new NotesStore(app)) {
-                accountCheck(userId);
                 CloudImporter.Listener progress = (what, done, total) -> ui(a -> a.showWork(what, done, total));
                 job = sync ? new CloudSync(app, api, state, store, progress) : new CloudImporter(app, api, state, store, progress);
                 if (!CloudImporter.claim(job)) {
                     job = null;
                     throw new IOException("Notes is already syncing with Xiaomi Cloud; try again in a moment.");
                 }
+                // Only once no other run is using the records.
+                accountCheck(userId);
                 summary = sync ? summaryOf((CloudSync) job) : job.run().summary();
             } catch (MiCloudApi.RegionMoved e) {
                 movedTo = e.target;
@@ -615,7 +626,7 @@ public final class CloudImportActivity extends Activity {
                 } else {
                     error = (sync ? "Couldn't sync: " : "Couldn't import: ") + e.getMessage();
                 }
-                if (sync) state.set("lastSyncError", String.valueOf(error));
+                if (sync && (job == null || !job.cancelled)) state.set("lastSyncError", String.valueOf(error));
                 MiCloudApi.trace((sync ? "sync" : "import") + " failed @" + api.host + ": " + error);
             } finally {
                 if (job != null) CloudImporter.release(job);

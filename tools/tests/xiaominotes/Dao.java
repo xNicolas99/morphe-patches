@@ -15,9 +15,30 @@ final class Dao {
         values.put("content", note.body);
         values.put("deletedAt", note.deleted);
         try (SQLiteDatabase notes = ((Context) db).openOrCreateDatabase(NotesStore.DB_NAME, 0, null)) {
-            return notes.insertWithOnConflict("documents", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+            if (note.id == 0) return notes.insertWithOnConflict("documents", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+            // As the patched method: Room's update function runs inside an immediate write transaction.
+            Statement update = connection -> ((SQLiteDatabase) connection).update("documents", values, "id = " + note.id, null);
+            Runnable before = beforeUpdate;
+            beforeUpdate = null;
+            if (before != null) before.run();
+            notes.beginTransactionNonExclusive();
+            try {
+                ((Statement) NotesStore.guarded(update)).invoke(notes);
+                notes.setTransactionSuccessful();
+            } finally {
+                notes.endTransaction();
+            }
+            return note.id;
         }
     }
+
+    /** Stands for kotlin.jvm.functions.Function1. */
+    interface Statement {
+        Object invoke(Object connection);
+    }
+
+    /** Runs once after the last check outside the transaction. */
+    static Runnable beforeUpdate;
 
     static long addFolder(Object db, Object folder) {
         throw new AssertionError("Unexpected folder");

@@ -34,7 +34,7 @@ class CloudImporter {
     }
 
     static final class Result {
-        int imported, updated, conflicts, unchanged, folders, encrypted, hidden, unsupported, deletedHere, failedFiles, released;
+        int imported, updated, conflicts, unchanged, folders, encrypted, hidden, unsupported, deletedHere, failedFiles, released, unreadable, deferred;
         int uploaded, uploadedChanges, deletedInCloud, deletedFromCloud;
 
         String summary() {
@@ -53,6 +53,8 @@ class CloudImporter {
             if (released > 0) more.add(released + (released == 1 ? " note" : " notes")
                 + " neither on this phone nor available from the cloud (removed from the sync list)");
             if (failedFiles > 0) more.add(failedFiles + (failedFiles == 1 ? " picture or recording" : " pictures or recordings") + " could not be downloaded");
+            if (deferred > 0) more.add(deferred + (deferred == 1 ? " note" : " notes") + " left for the next time while Notes has a note open");
+            if (unreadable > 0) more.add(unreadable + (unreadable == 1 ? " note" : " notes") + " could not be read from the cloud (tried again next time)");
             if (!more.isEmpty()) sb.append("\n").append(join(more)).append('.');
             return sb.toString();
         }
@@ -62,6 +64,10 @@ class CloudImporter {
     static final String EXTERNAL_PREFIX = "micloud:";
     /** The cloud's built-in folder ids (the website's names): 0 = no folder, 2 = hidden ("private") notes. */
     static final String NO_FOLDER = "0", HIDDEN_FOLDER = "2";
+    /** Our own fields in a recorded entry (never sent): the local note it belongs to, cards Notes cannot show, an entry of the format before. */
+    static final String LOCAL_NOTE = "ungoogledLocal", CARDS = "ungoogledCards", OLD_FORMAT = "ungoogledOldFormat";
+    static final String CARDS_KEPT = "kept", CARDS_LOST = "lost";
+    private static final long FILE_RETRY = 24 * 60 * 60_000L;
     private static final Map<String, String> SYSTEM_FOLDERS = new HashMap<>();
 
     static {
@@ -88,6 +94,11 @@ class CloudImporter {
     volatile boolean cancelled;
     /** Sync: a note deleted here but changed in the cloud comes back (the edit wins over the deletion). */
     boolean syncMode;
+    /** Asked for by the user: attachments that failed lately are tried again as well. */
+    boolean retryFiles = true;
+    private final long started = System.currentTimeMillis();
+    private final Set<String> attempted = new HashSet<>();
+    private int failuresInARow;
 
     /** One import or sync at a time. */
     private static final java.util.concurrent.atomic.AtomicReference<CloudImporter> ACTIVE = new java.util.concurrent.atomic.AtomicReference<>();
@@ -141,6 +152,8 @@ class CloudImporter {
             done++;
         }
         progress("Importing notes…", done, notes.size());
+        retryUnread(listing);
+        repairFiles();
         releaseMissing();
         if (listing.syncTag != null) state.set("syncTag", listing.syncTag);
         state.set("format", format);
@@ -156,9 +169,12 @@ class CloudImporter {
      */
     private void releaseMissing() {
         Set<Long> missing = store.missing(state.trackedIds());
-        if (missing == null || missing.isEmpty()) return;
+        if (missing == null) return;
+        missing.addAll(store.strangers(state.notes()));
+        if (missing.isEmpty()) return;
+        Set<String> unread = state.unread().keySet();
         for (State.Note n : state.notes()) {
-            if (!missing.contains(n.localId)) continue;
+            if (!missing.contains(n.localId) || unread.contains(n.cloudId)) continue;
             state.removeNote(n.cloudId);
             result.released++;
         }
@@ -173,9 +189,9 @@ class CloudImporter {
         format = api.usesV2() ? "/v2" : "";
         String previous = state.get("format");
         if (previous != null && !previous.equals(format)) {
-            // The account moved to the new format: the notes have new ids there, start the record afresh.
+            // The account moved to the new format: the notes can have new ids there, so all are listed again.
             MiCloudApi.log("format changed " + previous + " -> " + format);
-            state.set("syncTag", null);
+            state.changeFormat(format);
         }
         MiCloudApi.trace("format " + (format.isEmpty() ? "v1" : "v2") + " @" + api.host);
     }
@@ -292,45 +308,154 @@ class CloudImporter {
     void importNote(JSONObject listed) throws IOException {
         String id = str(listed, "id");
         if (id.isEmpty()) return;
-        if (encrypted(listed)) {
-            result.encrypted++;
-            return;
-        }
-        String folder = str(listed, "folderId");
-        if (HIDDEN_FOLDER.equals(folder)) {
-            result.hidden++;
+        attempted.add(id);
+        if (skipped(listed)) {
+            state.read(id);
             return;
         }
         State.Note known = state.note(id);
         Object[] local = known != null ? store.note(known.localId) : null;
+        if (local != null && !store.strangers(java.util.Collections.singletonList(known)).isEmpty()) local = null;
         if (known != null && local != null && str(listed, "tag").equals(known.tag)) {
+            // Still the same id after a format change: the record goes on.
+            if (json(known.entry).has(OLD_FORMAT)) state.change(id, "entry", with(known.entry, OLD_FORMAT, null));
+            state.read(id);
             result.unchanged++;
             return;
         }
-        if (!syncMode && local != null && local[NotesStore.DELETED] != null && known != null) {
-            // Deleted on this phone (in Recently deleted): leave it there.
-            known.tag = str(listed, "tag");
-            known.modify = listed.optLong("modifyDate", known.modify);
-            state.put(known);
+        // Deleted on this phone (in Recently deleted): leave it there. The tag stays as well, so the cloud still notices
+        // that it has a newer version when the deletion is sent.
+        boolean deletedHere = !syncMode && local != null && local[NotesStore.DELETED] != null;
+        if (deletedHere && !state.isUnconfirmed(known.localId)) {
             result.deletedHere++;
             return;
         }
-        JSONObject entry = detail(id, listed);
-        if (entry == null) return;
-        if (encrypted(entry)) {
-            result.encrypted++;
+        JSONObject entry;
+        Content content;
+        try {
+            entry = detail(id, listed);
+            String status = entry.optString("status", "normal");
+            if (skipped(entry) || !status.isEmpty() && !"normal".equals(status)) {
+                state.read(id);
+                return;
+            }
+            content = content(entry);
+        } catch (MiCloudApi.ApiError | MiCloudApi.HttpError | RuntimeException e) {
+            unreadable(id, listed, e);
             return;
         }
-        Content content = content(entry);
+        failuresInARow = 0;
         if (content == null) {
+            state.read(id);
             result.unsupported++;
             return;
         }
         if (adopt(entry, known)) {
+            state.read(id);
             result.unchanged++;
             return;
         }
+        if (deletedHere) {
+            result.deletedHere++;
+            return;
+        }
+        State.Note before = known == null ? moved(entry, content) : null;
+        if (before != null) {
+            known = before;
+            local = store.note(before.localId);
+            if (local != null && sameText(local, content)) {
+                remember(entry, before.localId, hash(local));
+                state.removeNote(before.cloudId);
+                state.read(id);
+                result.unchanged++;
+                return;
+            }
+        }
         writeLocal(entry, content, known, local, false);
+        if (before != null && state.note(id) != null) state.removeNote(before.cloudId);
+    }
+
+    /** Encrypted and hidden notes are counted and left alone. */
+    boolean skipped(JSONObject entry) {
+        if (encrypted(entry)) {
+            result.encrypted++;
+            return true;
+        }
+        if (HIDDEN_FOLDER.equals(str(entry, "folderId"))) {
+            result.hidden++;
+            return true;
+        }
+        return false;
+    }
+
+    /** One note the cloud does not give out must not hold up the others: it is noted and asked for again next time. */
+    private void unreadable(String id, JSONObject listed, Exception e) throws IOException {
+        MiCloudApi.log("note not read: " + e.getMessage());
+        state.unread(id, str(listed, "tag"));
+        result.unreadable++;
+        boolean server = e instanceof MiCloudApi.HttpError
+            && (((MiCloudApi.HttpError) e).status == 429 || ((MiCloudApi.HttpError) e).status >= 500);
+        // Not this note but the whole site.
+        if (server && ++failuresInARow >= 3) throw (IOException) e;
+    }
+
+    /** Notes put off by an earlier run that this one did not come across. [listing]: the complete list, if it was read. */
+    void retryUnread(Listing listing) throws IOException {
+        Set<String> there = new HashSet<>();
+        if (listing != null) for (JSONObject e : listing.entries) there.add(str(e, "id"));
+        for (Map.Entry<String, String> e : state.unread().entrySet()) {
+            if (cancelled) throw new IOException("cancelled");
+            if (attempted.contains(e.getKey())) continue;
+            if (listing != null) {
+                // Listed, but not as a normal note; or gone.
+                state.read(e.getKey());
+                continue;
+            }
+            try {
+                importNote(new JSONObject().put("id", e.getKey()).put("tag", e.getValue()));
+            } catch (JSONException impossible) {
+                throw new IOException(impossible);
+            }
+        }
+    }
+
+    static String hash(Object[] local) {
+        return State.hash((String) local[NotesStore.TITLE], (String) local[NotesStore.CONTENT]);
+    }
+
+    /** The same title and text apart from spacing and the converters' own way to write formatting. */
+    private static boolean sameText(Object[] local, Content c) {
+        String title = local[NotesStore.TITLE] == null ? "" : ((String) local[NotesStore.TITLE]).trim();
+        return title.equals(c.title.trim()) && plain((String) local[NotesStore.CONTENT]).equals(plain(c.markdown));
+    }
+
+    private static String plain(String markdown) {
+        return markdown == null ? "" : markdown.replaceAll("[\\s\\\\*~=#>-]+", " ").trim();
+    }
+
+    /**
+     * After a format change: the record of the same note under its id from before, or null. It is the one created at the
+     * same moment; if several were or the time is not known, the one with the same text. Anything unclear is no match.
+     */
+    private State.Note moved(JSONObject entry, Content content) {
+        List<State.Note> sameTime = new ArrayList<>(), sameText = new ArrayList<>();
+        long created = entry.optLong("createDate", 0);
+        List<State.Note> notes = state.notes();
+        Set<Long> strangers = null;
+        for (State.Note n : notes) {
+            JSONObject old = json(n.entry);
+            if (!old.has(OLD_FORMAT)) continue;
+            if (strangers == null) strangers = store.strangers(notes);
+            Object[] local = store.note(n.localId);
+            if (local == null || strangers.contains(n.localId)) continue;
+            long at = old.optLong("createDate", 0);
+            if (at <= 0 && local[NotesStore.CREATED] instanceof Long) at = (Long) local[NotesStore.CREATED];
+            boolean text = sameText(local, content);
+            if (created > 0 && at == created) sameTime.add(n);
+            if (text && (sameTime.contains(n) || created <= 0 || at <= 0)) sameText.add(n);
+        }
+        if (sameTime.size() == 1) return sameTime.get(0);
+        return sameText.size() == 1 ? sameText.get(0) : null;
     }
 
     /** Title and body as compared between what was sent and what the cloud lists; files by their cloud ids. */
@@ -367,7 +492,7 @@ class CloudImporter {
         pause(100);
         JSONObject data = api.get(path("/note/" + id + "/"), null);
         JSONObject entry = data.optJSONObject("entry");
-        if (entry == null) throw new IOException("note " + id + " came back empty");
+        if (entry == null) throw new MiCloudApi.HttpError(api.host, MiCloudApi.step("GET", path("/note/" + id + "/")), 200, "without the note");
         JSONObject merged = new JSONObject();
         try {
             for (java.util.Iterator<String> it = listed.keys(); it.hasNext(); ) {
@@ -429,8 +554,20 @@ class CloudImporter {
     /**
      * New-format notes embed checklists and other cards as links to separate sub-notes; Notes keeps its cards as
      * separate entries of its own, so the card's items are put into the note instead (a checklist stays a checklist).
+     * A card that cannot be shown leaves a short note in its place.
      */
     static String expandCards(String markdown, Object subNotes) {
+        return cards(markdown, subNotes, new boolean[1]);
+    }
+
+    /** Whether {@link #expandCards} leaves something out: then the text here must not replace the cloud's note. */
+    static boolean losesCards(String markdown, Object subNotes) {
+        boolean[] lost = new boolean[1];
+        cards(markdown, subNotes, lost);
+        return lost[0];
+    }
+
+    private static String cards(String markdown, Object subNotes, boolean[] lost) {
         if (markdown == null) return "";
         Map<String, JSONObject> cards = new HashMap<>();
         JSONArray list = null;
@@ -449,14 +586,14 @@ class CloudImporter {
         StringBuffer out = new StringBuffer();
         while (m.find()) {
             JSONObject card = cards.get(m.group(2));
+            String type = card != null ? card.optString("type", m.group(1)) : m.group(1);
             String replacement = "";
-            if (card != null) {
-                String type = card.optString("type", m.group(1));
-                if ("checklist".equals(type)) {
-                    replacement = card.optString("content", "").trim();
-                } else if ("schedule".equals(type)) {
-                    replacement = json(card.opt("extraInfo")).optString("title", "").trim();
-                }
+            if (card != null && "checklist".equals(type)) {
+                replacement = card.optString("content", "").trim();
+            } else {
+                lost[0] = true;
+                if (card != null && "schedule".equals(type)) replacement = json(card.opt("extraInfo")).optString("title", "").trim();
+                if (replacement.isEmpty()) replacement = "(Card only in Xiaomi Cloud: " + type.replaceAll("[^A-Za-z0-9 ]", " ").trim() + ")";
             }
             m.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
@@ -497,7 +634,7 @@ class CloudImporter {
                     throw e;
                 } catch (IOException e) {
                     MiCloudApi.log("audio " + id + ": " + e.getMessage());
-                    result.failedFiles++;
+                    failed(id);
                 }
             }
             audio.put(id, name);
@@ -507,6 +644,69 @@ class CloudImporter {
         while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement("https://com.miui.notes/audio/" + audio.get(m.group(1))));
         m.appendTail(out);
         return out.toString();
+    }
+
+    private void failed(String fileId) {
+        result.failedFiles++;
+        state.fileTried(fileId, System.currentTimeMillis());
+    }
+
+    /**
+     * Fetches pictures and recordings of synced notes that an earlier run could not download. Only a picture's link is
+     * changed in the note (its name gets the file's extension then), and only if the note was not written meanwhile.
+     */
+    void repairFiles() throws IOException {
+        Set<Long> strangers = store.strangers(state.notes());
+        for (State.Note n : state.notes()) {
+            if (cancelled) throw new IOException("cancelled");
+            Object[] local = strangers.contains(n.localId) ? null : store.note(n.localId);
+            if (local == null || local[NotesStore.DELETED] != null || local[NotesStore.CONTENT] == null) continue;
+            String body = (String) local[NotesStore.CONTENT];
+            JSONObject entry = json(n.entry);
+            Map<String, String> ids = new HashMap<>();
+            for (String id : cloudFiles(entry)) ids.put(safeName(id), id);
+            Matcher audio = AUDIO.matcher(body);
+            while (audio.find()) {
+                String id = ids.get(audio.group(1));
+                if (id == null && !audio.group(1).contains(".") && !audio.group(1).startsWith("mc_")) id = audio.group(1);
+                File file = new File(new File(context.getFilesDir(), "audio"), audio.group(1));
+                if (id != null && !(file.isFile() && file.length() > 0) && mayTry(id) && download(id, file)) state.fileTried(id, 0);
+            }
+            Map<String, String> mime = new HashMap<>();
+            collectMime(mime, json(entry.opt("setting")).optJSONArray("data"));
+            collectMime(mime, json(entry.opt("extraInfo")).optJSONArray("attachments"));
+            StringBuffer out = new StringBuffer();
+            Matcher image = IMAGE.matcher(body);
+            while (image.find()) {
+                String name = image.group(1), ext = extension(name);
+                String id = ids.get(name);
+                if (id == null && ext != null) id = ids.get(name.substring(0, name.lastIndexOf('.')));
+                if (id == null && ext == null && safeName(name).equals(name) && !name.startsWith("mc_")) id = name;
+                File file = new File(new File(context.getFilesDir(), "images"), name);
+                if (id != null && !(ext != null && file.isFile() && file.length() > 0) && mayTry(id)) {
+                    String saved = saveImage(id, mime.get(id));
+                    if (saved != null) {
+                        state.fileTried(id, 0);
+                        name = saved;
+                    }
+                }
+                image.appendReplacement(out, Matcher.quoteReplacement("https://com.miui.notes/image/" + name));
+            }
+            image.appendTail(out);
+            if (out.toString().equals(body) || OpenNotes.any()) continue;
+            Object[] next = local.clone();
+            next[NotesStore.CONTENT] = out.toString();
+            try {
+                if (store.replaceNote(local, next) > 0 && hash(local).equals(n.hash)) state.change(n.cloudId, "hash", hash(next));
+            } catch (Exception e) {
+                throw new IOException("could not save note: " + e, e);
+            }
+        }
+    }
+
+    private boolean mayTry(String fileId) {
+        long tried = state.fileTried(fileId);
+        return tried < started && (retryFiles || System.currentTimeMillis() - tried > FILE_RETRY || tried > System.currentTimeMillis());
     }
 
     private static void collectMime(Map<String, String> mime, JSONArray list) {
@@ -543,7 +743,7 @@ class CloudImporter {
             throw e;
         } catch (IOException e) {
             MiCloudApi.log("image " + id + ": " + e.getMessage());
-            result.failedFiles++;
+            failed(id);
             tmp.delete();
             return null;
         }
@@ -553,7 +753,7 @@ class CloudImporter {
         File dest = new File(dir, safe + "." + ext);
         if (!tmp.renameTo(dest)) {
             tmp.delete();
-            result.failedFiles++;
+            failed(id);
             return null;
         }
         return dest.getName();
@@ -567,7 +767,7 @@ class CloudImporter {
             throw e;
         } catch (IOException e) {
             MiCloudApi.log("file " + id + ": " + e.getMessage());
-            result.failedFiles++;
+            failed(id);
             return false;
         }
     }
@@ -644,27 +844,54 @@ class CloudImporter {
         String title = c.title;
         long localId;
         try {
-            if (local != null && local[NotesStore.DELETED] == null && known != null
-                && matchesCloud(local, known)) {
+            for (int attempt = 0; local != null && local[NotesStore.DELETED] == null && known != null && matchesCloud(local, known); attempt++) {
                 // Unchanged on this phone since it came from the cloud: take the cloud's version.
-                local[NotesStore.TITLE] = title;
-                local[NotesStore.CONTENT] = c.markdown;
-                local[NotesStore.UPDATED] = modified;
-                local[NotesStore.FOLDER] = folder;
-                local[NotesStore.STICK] = sticky;
-                localId = store.putNote(local);
-                result.updated++;
-            } else {
-                boolean conflict = asConflict || (local != null && local[NotesStore.DELETED] == null);
-                if (conflict) title = conflictTitle(title, c.markdown);
-                Object[] v = NotesStore.newNote(title, c.markdown, created, modified);
-                v[NotesStore.FOLDER] = folder;
-                v[NotesStore.STICK] = sticky;
-                v[NotesStore.EXTERNAL] = EXTERNAL_PREFIX + id;
-                localId = store.putNote(v);
-                if (!conflict) result.imported++;
-                else if (!asConflict) result.conflicts++;
+                if (OpenNotes.any()) {
+                    // Notes may have this note open and would save its older text over ours.
+                    state.unread(id, str(entry, "tag"));
+                    result.deferred++;
+                    return known.localId;
+                }
+                Object[] next = local.clone();
+                next[NotesStore.TITLE] = title;
+                next[NotesStore.CONTENT] = c.markdown;
+                next[NotesStore.UPDATED] = modified;
+                next[NotesStore.FOLDER] = folder;
+                next[NotesStore.STICK] = sticky;
+                localId = store.replaceNote(local, next);
+                if (localId > 0) {
+                    String replaced = hash(local), written = State.hash(title, c.markdown);
+                    remember(entry, localId, written);
+                    if (!replaced.equals(written)) state.replaced(localId, replaced);
+                    state.read(id);
+                    result.updated++;
+                    return localId;
+                }
+                // Changed on this phone while the cloud's version was being downloaded: look at it again.
+                if (attempt == 4) throw new IOException("the note is being edited");
+                local = store.note(known.localId);
             }
+            if (local != null && local[NotesStore.DELETED] != null && known != null && !syncMode) {
+                result.deletedHere++;
+                return known.localId;
+            }
+            if (!asConflict && known != null && local != null && local[NotesStore.DELETED] == null
+                && hash(local).equals(State.hash(title, c.markdown))) {
+                // Both sides already say the same.
+                remember(entry, known.localId, hash(local));
+                state.read(id);
+                result.unchanged++;
+                return known.localId;
+            }
+            boolean conflict = asConflict || (local != null && local[NotesStore.DELETED] == null);
+            if (conflict) title = conflictTitle(title, c.markdown);
+            Object[] v = NotesStore.newNote(title, c.markdown, created, modified);
+            v[NotesStore.FOLDER] = folder;
+            v[NotesStore.STICK] = sticky;
+            v[NotesStore.EXTERNAL] = EXTERNAL_PREFIX + id;
+            localId = store.putNote(v);
+            if (!conflict) result.imported++;
+            else if (!asConflict) result.conflicts++;
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
@@ -672,6 +899,7 @@ class CloudImporter {
         }
         if (localId <= 0) throw new IOException("Notes did not save the note");
         remember(entry, localId, State.hash(title, c.markdown));
+        state.read(id);
         return localId;
     }
 
@@ -701,10 +929,28 @@ class CloudImporter {
                 String k = it.next();
                 if (!k.equals("content") && !k.equals("snippet") && !k.equals("subNotes")) meta.put(k, entry.get(k));
             }
+            if (!format.isEmpty() && entry.has("content")) {
+                meta.put(CARDS, losesCards(entry.optString("content", ""), entry.opt("subNotes")) ? CARDS_LOST : CARDS_KEPT);
+            }
         } catch (JSONException ignored) {
         }
-        n.entry = meta.toString();
+        record(n, meta, store.note(localId));
+    }
+
+    /** Stores a note's record with the cloud entry's fields and what tells its local note from another one. */
+    void record(State.Note n, JSONObject meta, Object[] local) {
+        n.entry = with(meta.toString(), LOCAL_NOTE, local == null ? "" : NotesStore.localNote(local));
         state.put(n);
+    }
+
+    /** [entry] with [key] set (null: without it). */
+    static String with(String entry, String key, Object value) {
+        JSONObject o = json(entry);
+        try {
+            o.put(key, value);
+        } catch (JSONException ignored) {
+        }
+        return o.toString();
     }
 
     // ---- helpers

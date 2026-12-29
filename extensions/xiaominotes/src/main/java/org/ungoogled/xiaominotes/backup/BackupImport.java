@@ -77,6 +77,14 @@ public final class BackupImport {
 
     /** Runs the whole import; call it off the main thread. */
     public static Result run(Context context, Uri uri) {
+        return run(context, uri, false);
+    }
+
+    /**
+     * [everything]: also hands over the notes and tasks an earlier import brought in (deleted since, or not restored
+     * then). Notes' restore code still leaves out what it finds on the phone.
+     */
+    static Result run(Context context, Uri uri, boolean everything) {
         synchronized (LOCK) {
             Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
             Result result = new Result();
@@ -86,7 +94,7 @@ public final class BackupImport {
                 if (!work.mkdirs()) throw new IOException("cannot create " + work);
                 Extracted backup = extract(app.getContentResolver(), uri, work, result);
                 if (result.problem != 0) return result;
-                importExtracted(app, backup, work, result);
+                importExtracted(app, backup, work, result, everything);
             } catch (MiuiBackupFile.Problem p) {
                 Log.w(TAG, "backup refused: " + p.getMessage());
                 result.problem = p.kind;
@@ -191,12 +199,12 @@ public final class BackupImport {
 
     // ------------------------------------------------------------------------------------------------ importing
 
-    private static void importExtracted(Context app, Extracted backup, File work, Result result) throws Exception {
+    private static void importExtracted(Context app, Extracted backup, File work, Result result, boolean everything) throws Exception {
         SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Set<String> imported = new HashSet<>(prefs.getStringSet(IMPORTED, new HashSet<String>()));
 
         BackupData data = new BackupData();
-        byte[] record = data.filter(readAll(backup.data), imported, alertMode(app));
+        byte[] record = data.filter(readAll(backup.data), everything ? new HashSet<>() : imported, alertMode(app));
         File filtered = new File(work, "record");
         try (OutputStream o = new FileOutputStream(filtered)) {
             o.write(record);
@@ -269,6 +277,9 @@ public final class BackupImport {
         result.notes = notes < 0 || oldNotes < 0 ? -1 : notes + oldNotes;
         result.folders = folders < 0 || oldFolders < 0 ? -1 : folders + oldFolders;
         result.tasks = diff(before, after, 2);
+        // Nothing came in at all: either everything was here already, or Notes logged an error and went on. Remembering
+        // these notes would only keep them out next time.
+        if (result.notes == 0 && result.tasks == 0 && result.folders == 0) return;
         imported.addAll(data.keys);
         prefs.edit().putStringSet(IMPORTED, imported).commit();
     }

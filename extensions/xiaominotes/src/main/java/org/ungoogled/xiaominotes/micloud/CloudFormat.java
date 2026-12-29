@@ -133,9 +133,9 @@ final class CloudFormat {
         t = t.replaceAll("\\*\\*(.+?)\\*\\*", "<b>$1</b>");
         t = t.replaceAll("(?<![\\\\*])\\*(?!\\s)(.+?)(?<![\\\\\\s])\\*", "<i>$1</i>");
         t = t.replaceAll("~~(.+?)~~", "<delete>$1</delete>");
-        t = t.replaceAll("&lt;u&gt;(.+?)&lt;/u&gt;", "<u>$1</u>");
+        t = t.replaceAll("(?<!\\\\)&lt;u&gt;(.+?)(?<!\\\\)&lt;/u&gt;", "<u>$1</u>");
         t = t.replaceAll("==(.+?)==", "$1");
-        return t.replaceAll("\\\\([\\\\`*\\[\\]~_<=])", "$1");
+        return t.replaceAll("\\\\([\\\\`*\\[\\]~_=]|&lt;)", "$1");
     }
 
     static String escape(String s) {

@@ -50,7 +50,7 @@ public final class CloudSync extends CloudImporter {
 
     Result sync() throws IOException {
         // The sync map lives in a separate database. A missing row is not a deletion request.
-        if (!store.containsAll(state.trackedIds())) throw new IOException(MISSING_NOTES);
+        if (!store.containsAll(state.trackedIds()) || !store.strangers(state.notes()).isEmpty()) throw new IOException(MISSING_NOTES);
         detectFormat();
         String tag = state.get("syncTag");
         e2ee = state.flag("e2ee");
@@ -66,10 +66,13 @@ public final class CloudSync extends CloudImporter {
                 if (isNote(e) && isNormal(e)) importNote(e);
                 progress("Syncing…", ++done, listing.entries.size());
             }
+            retryUnread(listing);
             tag = listing.syncTag;
         } else {
             tag = pull(tag);
+            retryUnread(null);
         }
+        repairFiles();
         if (tag != null) state.set("syncTag", tag);
         state.set("format", format);
         state.flag("e2ee", e2ee);
@@ -78,9 +81,14 @@ public final class CloudSync extends CloudImporter {
         } else {
             push();
         }
-        if (unsentMediaNotes == 0 && refused == 0) state.set("lastSync", String.valueOf(System.currentTimeMillis()));
+        if (complete()) state.set("lastSync", String.valueOf(System.currentTimeMillis()));
         state.set("needsSignIn", null);
+        state.set("lastSyncError", null);
         return result;
+    }
+
+    private boolean complete() {
+        return unsentMediaNotes == 0 && refused == 0 && unmatched == 0 && state.unread().isEmpty();
     }
 
     static boolean isNormal(JSONObject e) {
@@ -136,25 +144,30 @@ public final class CloudSync extends CloudImporter {
 
     /** A synced note deleted in the cloud goes to Recently deleted here, unless it was edited here since. */
     private void deletedInCloud(JSONObject e) throws IOException {
-        State.Note known = state.note(str(e, "id"));
+        String id = str(e, "id");
+        state.read(id);
+        State.Note known = state.note(id);
         if (known == null) return;
-        Object[] local = store.note(known.localId);
-        if (local == null) throw new IOException(MISSING_NOTES);
-        if (local[NotesStore.DELETED] != null) {
-            state.removeNote(known.cloudId);
-            return;
-        }
-        if (matchesCloud(local, known)) {
-            local[NotesStore.DELETED] = System.currentTimeMillis();
+        for (int attempt = 0; ; attempt++) {
+            Object[] local = store.note(known.localId);
+            if (local == null) throw new IOException(MISSING_NOTES);
+            if (local[NotesStore.DELETED] != null) break;
+            if (!matchesCloud(local, known)) {
+                // Edited here, deleted there: keep the edit; it goes up again as a new note.
+                result.conflicts++;
+                break;
+            }
+            Object[] next = local.clone();
+            next[NotesStore.DELETED] = System.currentTimeMillis();
             try {
-                store.putNote(local);
+                if (store.replaceNote(local, next) > 0) {
+                    result.deletedFromCloud++;
+                    break;
+                }
             } catch (Exception ex) {
                 throw new IOException("could not delete note: " + ex, ex);
             }
-            result.deletedFromCloud++;
-        } else {
-            // Edited here, deleted there: keep the edit; it goes up again as a new note.
-            result.conflicts++;
+            if (attempt == 4) throw new IOException("the note is being edited");
         }
         state.removeNote(known.cloudId);
     }
@@ -162,6 +175,8 @@ public final class CloudSync extends CloudImporter {
     // ---- push
 
     private int refused;
+    /** Notes changed or deleted here whose cloud id from before a format change is not in the new list. */
+    private int unmatched;
 
     private interface Step {
         void run() throws IOException;
@@ -174,36 +189,78 @@ public final class CloudSync extends CloudImporter {
         } catch (MiCloudApi.ApiError e) {
             Log.w(MiCloudApi.TAG, "upload refused: " + e.getMessage());
             refused++;
+        } catch (MiCloudApi.HttpError e) {
+            if (!refused(e)) throw e;
+            Log.w(MiCloudApi.TAG, "upload refused: " + e.getMessage());
+            refused++;
+        }
+    }
+
+    /** An answer about this one request (too large, malformed), after which nothing can have been stored. */
+    private static boolean refused(MiCloudApi.HttpError e) {
+        return e.status >= 400 && e.status < 500 && e.status != 408 && e.status != 429;
+    }
+
+    /** The cloud's own version of one note, while sending: if it cannot be read, only this note waits. */
+    private JSONObject current(String id, JSONObject listed) throws IOException {
+        try {
+            listed.put("id", id);
+            return detail(id, listed);
+        } catch (MiCloudApi.HttpError e) {
+            throw new MiCloudApi.ApiError(e.host, e.step, e.status, "HTTP " + e.status);
+        } catch (JSONException e) {
+            throw new IOException(e);
         }
     }
 
     private void push() throws IOException {
         progress("Sending changes to Xiaomi Cloud…", 0, 0);
+        // A cloud note that could not be read may be the one an unconfirmed upload made: do not send that one again yet.
+        Set<Long> held = new HashSet<>();
+        if (!state.unread().isEmpty()) for (State.Unconfirmed u : state.unconfirmed()) held.add(u.localId);
         for (State.Note n : state.notes()) {
             if (cancelled) throw new IOException("cancelled");
+            if (e2ee) return;
+            if (HIDDEN_FOLDER.equals(n.cloudFolder) || held.contains(n.localId)) continue;
             Object[] local = store.note(n.localId);
             if (local == null) throw new IOException(MISSING_NOTES);
+            JSONObject entry = json(n.entry);
+            if (entry.has(OLD_FORMAT)) {
+                if (local[NotesStore.DELETED] != null || !hash(local).equals(n.hash)) unmatched++;
+                continue;
+            }
             if (local[NotesStore.DELETED] != null) {
                 attempt(() -> deleteInCloud(n));
                 continue;
             }
             if (Boolean.TRUE.equals(local[NotesStore.PRIVATE])) continue;
-            String hash = State.hash((String) local[NotesStore.TITLE], (String) local[NotesStore.CONTENT]);
-            if (keepLocal(local, cloudFiles(json(n.entry)))) continue;
+            String hash = hash(local);
+            if (keepLocal(local, cloudFiles(entry))) continue;
             if (hash.equals(n.hash)) continue;
-            if (special(json(n.entry))) {
-                // A mind map or handwriting note came down as text; the text goes up as a note of its own instead of
-                // replacing the original.
-                state.removeNote(n.cloudId);
-                attempt(() -> createInCloud(local));
-                continue;
-            }
-            attempt(() -> updateInCloud(n, local, hash));
+            attempt(() -> {
+                if (special(entry) || losesCards(n, entry)) {
+                    // A mind map or handwriting note, or cards Notes cannot show, came down as text; the text goes up as
+                    // a note of its own instead of replacing the original.
+                    if (keepLocal(local, java.util.Collections.emptySet())) return;
+                    state.removeNote(n.cloudId);
+                    createInCloud(local);
+                    return;
+                }
+                if (hash.equals(state.replaced(n.localId))) {
+                    // The text the cloud's version had replaced is back: a screen that still had it open saved it again.
+                    JSONObject full = current(n.cloudId, new JSONObject());
+                    if (leave(n, full)) return;
+                    keepBoth(n, local, full);
+                    return;
+                }
+                updateInCloud(n, local, hash);
+            });
         }
         Set<Long> mapped = state.trackedIds();
         for (long[] row : store.plainNotes()) {
             if (cancelled) throw new IOException("cancelled");
-            if (row[2] != 0 || mapped.contains(row[0])) continue;
+            if (e2ee) return;
+            if (row[2] != 0 || mapped.contains(row[0]) || held.contains(row[0])) continue;
             Object[] local = store.note(row[0]);
             if (local == null || blank(local[NotesStore.TITLE]) && blank(local[NotesStore.CONTENT])) continue;
             attempt(() -> createInCloud(local));
@@ -219,6 +276,14 @@ public final class CloudSync extends CloudImporter {
         String type = entry.optString("type", "");
         return "mind".equals(json(entry.opt("extraInfo")).optString("note_content_type")) || "mindMap".equals(type)
             || "handNote".equals(type);
+    }
+
+    /** Notes recorded by an older version of this sync do not say it yet: the cloud's own text does. */
+    private boolean losesCards(State.Note n, JSONObject entry) throws IOException {
+        if (format.isEmpty()) return false;
+        if (entry.has(CARDS)) return CARDS_LOST.equals(entry.optString(CARDS));
+        JSONObject full = current(n.cloudId, new JSONObject());
+        return losesCards(full.optString("content", ""), full.opt("subNotes"));
     }
 
     private int unsentMediaNotes;
@@ -261,26 +326,17 @@ public final class CloudSync extends CloudImporter {
         }
         data = send(path("/note/" + n.cloudId), strip(entry), local);
         if (data.optBoolean("conflict", false)) {
-            state.confirmed(n.localId);
-            // Changed in the cloud meanwhile: bring the cloud's version down as a copy; ours goes up as a new note.
+            // The upload stays marked until the cloud's version was read and dealt with.
             JSONObject theirs = data.optJSONObject("conflictEntry");
-            String id = n.cloudId;
-            JSONObject listed = theirs != null ? theirs : new JSONObject();
-            try {
-                listed.put("id", id);
-            } catch (JSONException ignored) {
-            }
-            JSONObject full = detail(id, listed);
+            JSONObject full = current(n.cloudId, theirs != null ? theirs : new JSONObject());
+            if (leave(n, full)) return;
             if (fingerprint(full).equals(fingerprint(entry))) {
                 // An earlier attempt of ours arrived late: both sides already say the same.
                 remember(full, n.localId, hash);
                 return;
             }
-            state.removeNote(id);
-            result.conflicts++;
-            Content c = content(full);
-            if (c != null) writeLocal(full, c, null, null, true);
-            createInCloud(local);
+            // Changed in the cloud meanwhile.
+            keepBoth(n, local, full);
             return;
         }
         n.tag = str(data, "tag").isEmpty() ? n.tag : str(data, "tag");
@@ -292,9 +348,36 @@ public final class CloudSync extends CloudImporter {
             entry.put("modifyDate", n.modify);
         } catch (JSONException ignored) {
         }
-        n.entry = strip(entry).toString();
-        state.put(n);
+        JSONObject meta = strip(entry);
+        try {
+            if (!format.isEmpty()) meta.put(CARDS, CARDS_KEPT);
+        } catch (JSONException ignored) {
+        }
+        record(n, meta, local);
         result.uploadedChanges++;
+    }
+
+    /** The cloud's version comes down as a copy, ours goes up as a new note. */
+    private void keepBoth(State.Note n, Object[] local, JSONObject full) throws IOException {
+        Content c = content(full);
+        if (c != null) writeLocal(full, c, null, null, true);
+        else state.removeNote(n.cloudId);
+        state.confirmed(n.localId);
+        result.conflicts++;
+        createInCloud(local);
+    }
+
+    /** A note that was hidden or encrypted in the cloud meanwhile stays there as it is, and the one here stays here. */
+    private boolean leave(State.Note n, JSONObject full) {
+        if (!skipped(full)) return false;
+        if (encrypted(full)) {
+            e2ee = true;
+            state.flag("e2ee", true);
+        } else {
+            n.cloudFolder = HIDDEN_FOLDER;
+            state.put(n);
+        }
+        return true;
     }
 
     /**
@@ -313,6 +396,9 @@ public final class CloudSync extends CloudImporter {
         } catch (MiCloudApi.ApiError | MiCloudApi.SessionExpired | MiCloudApi.RegionMoved notAccepted) {
             state.confirmed(u.localId);
             throw notAccepted;
+        } catch (MiCloudApi.HttpError e) {
+            if (refused(e)) state.confirmed(u.localId);
+            throw e;
         }
     }
 
@@ -342,31 +428,27 @@ public final class CloudSync extends CloudImporter {
         JSONObject meta = strip(made);
         try {
             if (!meta.has("extraInfo")) meta.put("extraInfo", entry.get("extraInfo"));
+            if (!format.isEmpty()) meta.put(CARDS, CARDS_KEPT);
         } catch (JSONException ignored) {
         }
-        n.entry = meta.toString();
-        state.put(n);
+        record(n, meta, local);
         result.uploaded++;
     }
 
     /** A synced note deleted here goes to the cloud's trash (recoverable there), unless the cloud changed it since. */
     private void deleteInCloud(State.Note n) throws IOException {
         JSONObject data = api.post(path("/full/" + n.cloudId + "/delete"), MiCloudApi.map("tag", n.tag, "purge", "false"));
-        state.removeNote(n.cloudId);
         if (data.optBoolean("conflict", false)) {
-            // Edited in the cloud meanwhile: keep the edit and bring it back here.
+            // Edited in the cloud meanwhile: keep the edit and bring it back here. Until that worked the record stays.
             JSONObject listed = data.optJSONObject("conflictEntry");
-            if (listed == null) listed = new JSONObject();
-            try {
-                listed.put("id", n.cloudId);
-            } catch (JSONException ignored) {
-            }
-            JSONObject full = detail(n.cloudId, listed);
-            Content c = content(full);
+            JSONObject full = current(n.cloudId, listed != null ? listed : new JSONObject());
+            Content c = skipped(full) ? null : content(full);
             if (c != null) writeLocal(full, c, null, null, false);
+            else state.removeNote(n.cloudId);
             result.conflicts++;
             return;
         }
+        state.removeNote(n.cloudId);
         result.deletedInCloud++;
     }
 
@@ -411,7 +493,7 @@ public final class CloudSync extends CloudImporter {
     }
 
     String syncSummary() {
-        StringBuilder sb = new StringBuilder(unsentMediaNotes > 0 || refused > 0 ? "Sync incomplete." : "Synced.");
+        StringBuilder sb = new StringBuilder(!complete() ? "Sync incomplete." : "Synced.");
         java.util.List<String> parts = new java.util.ArrayList<>();
         if (result.imported > 0) parts.add(result.imported + " new from the cloud");
         if (result.updated > 0) parts.add(result.updated + " updated from the cloud");
@@ -426,6 +508,10 @@ public final class CloudSync extends CloudImporter {
         if (report.localOnlyFiles > 0) parts.add(report.localOnlyFiles + (report.localOnlyFiles == 1
             ? " picture or recording was not uploaded (it stays on this phone)" : " pictures or recordings were not uploaded (they stay on this phone)"));
         if (refused > 0) parts.add(refused + (refused == 1 ? " note was" : " notes were") + " refused by the cloud (kept here)");
+        if (result.unreadable > 0) parts.add(result.unreadable + (result.unreadable == 1 ? " note" : " notes") + " could not be read from the cloud (tried again next time)");
+        if (result.deferred > 0) parts.add(result.deferred + (result.deferred == 1 ? " note" : " notes") + " left for the next sync while Notes has a note open");
+        if (unmatched > 0) parts.add(unmatched + (unmatched == 1 ? " changed note was" : " changed notes were")
+            + " not found again after Xiaomi changed the account's note format (kept here, not sent)");
         if (e2ee) parts.add("end-to-end encrypted account: nothing was uploaded");
         if (parts.isEmpty()) parts.add("Everything is up to date");
         sb.append(' ').append(join(parts)).append('.');
@@ -436,6 +522,11 @@ public final class CloudSync extends CloudImporter {
 
     /** Called by Notes' note list when it comes to the front: syncs in the background if sync is on. */
     public static void onAppOpen(Activity activity) {
+        try {
+            OpenNotes.watch(activity);
+        } catch (RuntimeException e) {
+            Log.w(MiCloudApi.TAG, "cannot watch Notes' screens", e);
+        }
         long now = System.currentTimeMillis();
         if (now - lastCheck < CHECK_INTERVAL || now - lastAppOpenRun < APP_OPEN_INTERVAL || CloudImporter.active() != null) return;
         lastCheck = now;
@@ -467,9 +558,12 @@ public final class CloudSync extends CloudImporter {
             }
             try (NotesStore store = new NotesStore(app)) {
                 CloudSync job = new CloudSync(app, api, state, store, null);
+                job.retryFiles = false;
                 if (!CloudImporter.claim(job)) return;
                 try {
                     job.sync();
+                    // Go on as soon as the list is back in front.
+                    if (job.result.deferred > 0) lastAppOpenRun = 0;
                     MiCloudApi.trace("sync on open @" + api.host + ": " + job.syncSummary());
                 } finally {
                     CloudImporter.release(job);

@@ -31,6 +31,7 @@ private val log = java.util.logging.Logger.getLogger("XiaomiNotesCloudImport")
 
 internal const val CLOUD_IMPORT_ACTIVITY = "org.ungoogled.xiaominotes.micloud.CloudImportActivity"
 private const val DAO = "Lorg/ungoogled/xiaominotes/micloud/Dao;"
+private const val NOTES_STORE = "Lorg/ungoogled/xiaominotes/micloud/NotesStore;"
 private const val APP_DATABASE = "Lcom/miui/notes/storage/AppDatabase;"
 private const val NOTE_ENTITY = "Lcom/miui/notes/storage/entity/NoteEntity;"
 private const val FOLDER_ENTITY = "Lcom/miui/notes/storage/entity/FolderEntity;"
@@ -158,7 +159,8 @@ private fun BytecodePatchContext.checkDocumentColumns() {
  * tells the note list to reload. Dao.putNote does the same with the lambda variant whose statement is `INSERT OR REPLACE
  * INTO documents` for a new note (id 0) and `UPDATE OR ABORT documents ... WHERE id = ?` for an existing one (an update
  * keeps the row, unlike REPLACE, so nothing hanging off the note is dropped). The variants are read from the lambda's
- * switch and the DAO's adapters, not assumed.
+ * switch and the DAO's adapters, not assumed. The update passes through NotesStore.guarded, which can check inside the
+ * transaction that the row is still the one it was made from.
  */
 private fun BytecodePatchContext.noteInsertSmali(): String {
     // The DAO's synchronous insert, `long x(NoteEntity)`: its body names the lambda, Room's call and the database field.
@@ -226,6 +228,9 @@ private fun BytecodePatchContext.noteInsertSmali(): String {
         new-instance v2, $lambda
         ${literal(updateVariant)}
         invoke-direct { v2, v0, p1, v3 }, $init
+        invoke-static { v2 }, $NOTES_STORE->guarded(Ljava/lang/Object;)Ljava/lang/Object;
+        move-result-object v2
+        check-cast v2, ${perform.parameterTypes[3]}
         const/4 v3, 0x0
         const/4 v4, 0x1
         invoke-static { v1, v3, v4, v2 }, $perform

@@ -61,25 +61,25 @@ public final class ImportBackupActivity extends Activity {
             finish();
             return;
         }
-        start(uri);
+        start(uri, false);
     }
 
-    private void start(final Uri uri) {
+    private void start(final Uri uri, final boolean everything) {
         running = true;
         final AlertDialog progress = builder().setView(progressView()).setCancelable(false).create();
         progress.show();
         new Thread(() -> {
-            final BackupImport.Result r = BackupImport.run(getApplicationContext(), uri);
+            final BackupImport.Result r = BackupImport.run(getApplicationContext(), uri, everything);
             runOnUiThread(() -> {
                 running = false;
                 if (isFinishing() || isDestroyed()) return;
                 progress.dismiss();
-                show(r);
+                show(r, uri, everything);
             });
         }, "MiuiBackupImport").start();
     }
 
-    private void show(BackupImport.Result r) {
+    private void show(BackupImport.Result r, final Uri uri, boolean everything) {
         String title;
         String message;
         switch (r.problem) {
@@ -116,13 +116,20 @@ public final class ImportBackupActivity extends Activity {
         // Notes fills in the list previews of new notes and offers to convert old-format ones when it starts, so it
         // starts again once something came in.
         final boolean restart = r.problem == 0 && (r.notes != 0 || r.folders > 0 || r.tasks > 0);
-        builder().setTitle(title).setMessage(message)
+        final boolean[] again = new boolean[1];
+        AlertDialog.Builder dialog = builder().setTitle(title)
             .setPositiveButton(android.R.string.ok, null)
             .setOnDismissListener(d -> {
-                if (restart) restartNotes();
+                if (again[0]) start(uri, true);
+                else if (restart) restartNotes();
                 else finish();
-            })
-            .show();
+            });
+        if (r.problem == 0 && !everything && (r.alreadyImported > 0 || r.filesFailed > 0)) {
+            message += "\n\nNotes from an earlier import are left out, also if you have deleted them. \"Import all again\" "
+                + "brings them back; notes you have changed since can then appear twice.";
+            dialog.setNeutralButton("Import all again", (d, which) -> again[0] = true);
+        }
+        dialog.setMessage(message).show();
     }
 
     private void restartNotes() {
@@ -141,7 +148,8 @@ public final class ImportBackupActivity extends Activity {
         if (r.notes < 0) {
             s.append("Imported the backup's ").append(plural(r.backupNotes, "note")).append('.');
         } else if (r.notes == 0 && r.folders == 0 && r.tasks == 0) {
-            s.append("No new notes: everything in this backup is already here.");
+            s.append(r.alreadyImported > 0 && r.backupNotes == 0 ? "No new notes: this backup was imported before."
+                : "No new notes were added.");
         } else {
             s.append("Imported ").append(plural(r.notes, "note"));
             if (r.folders >= 0) s.append(", ").append(plural(r.folders, "folder"));
