@@ -411,7 +411,7 @@ final class Factory {
                 int total = 0;
                 boolean zero = false;
                 try (InputStream input = packed ? apk.getInputStream(files.get(name)) : new FileInputStream(file)) {
-                    for (int n; (n = input.readNBytes(buffer, 0, buffer.length)) > 0;) {
+                    for (int n; (n = LanguagePackPolicy.fill(input, buffer)) > 0;) {
                         if (total == 0 && LanguagePackPolicy.blockedHeader(buffer, n))
                             throw rejected(report, "Programm oder Archiv im Modellordner.");
                         remaining -= n;

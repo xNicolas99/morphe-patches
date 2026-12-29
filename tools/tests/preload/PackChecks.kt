@@ -80,6 +80,7 @@ fun main(args: Array<String>) {
     val config = "<Config><Version>1.3.8</Version></Config>".toByteArray()
     pack(File(root, "tf.zip")) { File(root, "tf-assets/$it") }
     check(pack(File(root, "multi.zip")) { File(root, "multi-assets/$it") } == 3)
+    check(pack(File(root, "large-config.zip")) { File(root, "large-assets/$it") } == 1)
     check(pack(File(root, "trio.zip")) { File(root, "trio-assets/$it") } == 3)
     check(pack(File(root, "korean.zip")) { File(root, "ko-assets/$it") } == 1)
     val korean = ZipFile(File(root, "korean.zip")).use { archive ->

@@ -312,6 +312,13 @@ public class FactoryChecks {
         var confirmed = LanguagePacks.scan(catalog, current.toFile(), tf.getParent().toFile(), firmware.toFile());
         assert confirmed.choices.size() == 16 : confirmed.report();
         confirmed.save(new java.util.ArrayList<>(confirmed.choices.keySet()), Files.newOutputStream(work.resolve("batch.zip")));
+        // The exporter, the patch and the manager accept the same .config sizes.
+        Path large = Files.createDirectories(work.resolve("large/nl"));
+        Files.writeString(large.resolve("config.xml"), config);
+        Files.writeString(large.resolve(".config"), "{}" + " ".repeat(70000));
+        Files.write(large.resolve("mock.lm"), binary);
+        LanguagePacks.scan(catalog, large.getParent().toFile()).save(new java.util.ArrayList<>(java.util.List.of("nl")),
+                Files.newOutputStream(work.resolve("large-config.zip")));
         System.out.println("Exact .config references, compound suffixes and escaped UTF-8 filenames passed");
         System.out.println("16 packs exported. Numbered-only variants, metadata binding and emoji isolation passed");
         System.out.println("Korean .vf export, nested diagnostics and DE/US/KO selection passed");

@@ -37,7 +37,12 @@ val honeyboardManagerPatch = resourcePatch(
                 setAttribute("android:theme", "@android:style/Theme.Material.NoActionBar")
                 setAttribute("android:exported", "true")
                 setAttribute("android:directBootAware", "false")
-                setAttribute("android:configChanges", "orientation|screenSize|keyboardHidden")
+                // A new activity would drop an open import preview or backup.
+                setAttribute(
+                    "android:configChanges",
+                    "orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|" +
+                        "uiMode|density|fontScale|locale|layoutDirection",
+                )
                 appendChild(manifest.createElement("intent-filter").apply {
                     appendChild(manifest.createElement("action").apply {
                         setAttribute("android:name", "android.intent.action.MAIN")

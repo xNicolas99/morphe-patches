@@ -3,11 +3,14 @@ package org.ungoogled.samsungkeyboard;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -35,6 +38,10 @@ public class HoneyboardManager extends Activity {
     private boolean ready;
     private boolean recovery;
     private boolean restart;
+    // The packs embedded in this APK could not be taken over on the first opening.
+    private boolean missed;
+    // Selected languages for which the keyboard keeps to a Samsung download.
+    private List<String> downloaded = Collections.emptyList();
 
     // Overridden only in the separate, permissionless migration app.
     protected boolean backupOnly() { return false; }
@@ -76,8 +83,13 @@ public class HoneyboardManager extends Activity {
             pending = source;
             active = source.incoming;
         } else {
+            boolean failed = false;
             try {
                 active = next.current();
+                if (active == null) {
+                    failed = !takeOver(next, apk);
+                    active = next.current();
+                }
             } catch (IOException unreadable) {
                 store = next;
                 active = null;
@@ -86,19 +98,36 @@ public class HoneyboardManager extends Activity {
                 show("");
                 return;
             }
-            if (active == null) {
-                try (ZipFile zip = new ZipFile(apk)) {
-                    if (PackStore.embedded(zip)) {
-                        try (PackStore.Change tx = next.prepare(apk)) { tx.apply(); }
-                        active = next.current();
-                    }
-                }
-            }
+            next.collectUnused();
+            missed = failed;
+            downloaded = downloads();
         }
         store = next;
         recovery = false;
         ready = true;
         show("");
+    }
+
+    // A failure leaves no selection behind. The page then still offers an import and another try.
+    private static boolean takeOver(PackStore next, File apk) {
+        try (ZipFile zip = new ZipFile(apk)) {
+            if (PackStore.embedded(zip)) {
+                try (PackStore.Change tx = next.prepare(apk)) { tx.apply(); }
+            }
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private List<String> downloads() {
+        if (backupOnly() || active == null || active.isEmpty()) return Collections.emptyList();
+        File folder = getDir("SwiftKey", MODE_PRIVATE);
+        List<String> names = new ArrayList<>();
+        for (String id : active.sizes().keySet())
+            if (!PackStore.FONT.equals(id) && (PackStore.occupied(new File(folder, id)) ||
+                    PackStore.occupied(new File(folder, id + "_tf")))) names.add(label(id));
+        return names;
     }
 
     private void discard() {
@@ -184,12 +213,16 @@ public class HoneyboardManager extends Activity {
             } else if (recovery) {
                 text("Die gespeicherte Paketauswahl lässt sich nicht lesen. Du kannst sie erneut prüfen oder aus deiner Sicherung vollständig ersetzen.", 16, TEXT);
                 button("Sicherung wiederherstellen", true, this::choose);
-                button("Erneut prüfen", false, () -> work("Pakete werden geprüft …", () -> load(findKeyboard())));
+                button("Erneut prüfen", false, this::reload);
             } else if (ready) {
+                if (missed) text("Die Pakete aus dieser APK wurden noch nicht übernommen. Prüfe den freien Speicher und versuche es erneut. Nach einem eigenen Import übernimmt der Manager sie nicht mehr von selbst.", 16, 0xffffcf8e);
                 text("Eigene Sicherung, Galaxy-Export oder bisherige gepatchte APK auswählen. Weitere Sprachen lassen sich später ergänzen.", 16, TEXT);
                 button("Pakete importieren", true, this::choose);
+                if (missed) button("Erneut prüfen", false, this::reload);
                 if (filled) button("Sicherung speichern", false, this::save);
                 if (restart) text("Starte das Gerät neu, damit die Tastatur die Änderungen beim nächsten Start einlesen kann.", 16, BLUE);
+            } else {
+                button("Erneut prüfen", true, this::reload);
             }
             if (filled) {
                 Map<String, Long> sizes = active.sizes();
@@ -200,12 +233,18 @@ public class HoneyboardManager extends Activity {
                     if (backupOnly()) text(item(e), 16, TEXT);
                     else button(item(e) + "   −", false, () -> remove(e.getKey())).setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                 }
+                if (!downloaded.isEmpty()) text("Samsung-Download vorhanden: " + String.join(", ", downloaded) +
+                        ". Dafür verwendet die Tastatur nicht das importierte Paket.", 15, 0xffffcf8e);
                 if (!backupOnly()) text("Tippe auf ein Paket, um es aus der Auswahl zu entfernen.", 14, TEXT);
             }
             text("Privat aufbewahren", 17, 0xffffffff).setTypeface(Typeface.DEFAULT_BOLD);
             text(backupOnly() ? "Speichere die ZIP lokal. Prüfe die Liste und warte auf „Sicherung geprüft“, bevor du die Tastatur aktualisierst." :
                     "Pakete bleiben bei Updates mit gleichem Paketnamen und Signierschlüssel erhalten. Eine Deinstallation oder das Löschen der App-Daten entfernt sie. Bewahre die ZIP separat auf.", 15, TEXT);
         });
+    }
+
+    private void reload() {
+        work("Pakete werden geprüft …", () -> load(findKeyboard()));
     }
 
     private void remove(String id) {
@@ -221,6 +260,8 @@ public class HoneyboardManager extends Activity {
     private void refresh() throws IOException {
         active = store.current();
         recovery = false;
+        missed = false;
+        downloaded = downloads();
         ready = true;
         restart = true;
         show("");
@@ -261,6 +302,7 @@ public class HoneyboardManager extends Activity {
     private void backup(Uri uri, PackStore.Snapshot expected) throws IOException {
         // Android can recreate this activity and auto-select a different APK while the picker is open.
         if (expected == null || expected != active || expected.isEmpty()) {
+            deleteEmpty(uri);
             show("Auswahl geändert. Bitte die Quelle erneut auswählen und die Sicherung neu starten.");
             return;
         }
@@ -275,6 +317,16 @@ public class HoneyboardManager extends Activity {
             }
         }
         show("Sicherung geprüft. Alle aufgeführten Dateien stimmen mit der ZIP überein.");
+    }
+
+    // The picker created the file before we refused it. A file with content may be an older backup.
+    private void deleteEmpty(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
+            if (c == null || !c.moveToFirst() || c.isNull(0) || c.getLong(0) != 0) return;
+            DocumentsContract.deleteDocument(getContentResolver(), uri);
+        } catch (IOException | RuntimeException ignored) {
+            // The provider may not support deleting.
+        }
     }
 
     private void preview(File input) throws IOException {

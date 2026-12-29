@@ -30,6 +30,8 @@ public final class PackStore {
     private static final String LEASE = ".owner";
     // Never open a second channel to a local lease: closing it can release POSIX locks.
     private static final Set<File> ACTIVE = new HashSet<>();
+    // Serializes changes of a library here. Its own lease does the same between processes.
+    private static final Object LIBRARY = new Object();
     private final File dir;
     private final Set<String> catalog;
 
@@ -195,12 +197,17 @@ public final class PackStore {
         } finally { tmp.delete(); }
     }
 
-    public synchronized void remove(String id) throws IOException {
-        Snapshot s = current();
-        require(s != null && s.sizes().containsKey(id));
-        s.parts.keySet().removeIf(path -> key(path).equals(id));
-        save(s);
-        collect(s);
+    public void remove(String id) throws IOException {
+        synchronized (LIBRARY) {
+            require(dir.isDirectory());
+            try (FileChannel channel = lease(dir); FileLock ignored = channel.lock()) {
+                Snapshot s = current();
+                require(s != null && s.sizes().containsKey(id));
+                s.parts.keySet().removeIf(path -> key(path).equals(id));
+                save(s);
+                collect(s);
+            }
+        }
     }
 
     private void collect(Snapshot keep) {
@@ -209,6 +216,28 @@ public final class PackStore {
         File[] list = dir.listFiles();
         if (list != null) for (File f : list)
             if (f.getName().matches("[a-f0-9]{64}") && !live.contains(f.getName())) f.delete();
+    }
+
+    // A process killed between moving the parts and writing the index leaves parts no
+    // selection names. Without a readable index nothing can tell which parts those are.
+    void collectUnused() {
+        synchronized (LIBRARY) {
+            if (!dir.isDirectory()) return;
+            try (FileChannel channel = lease(dir); FileLock lock = channel.tryLock()) {
+                Snapshot s = lock == null ? null : current();
+                if (s != null) collect(s);
+            } catch (IOException | RuntimeException ignored) {
+                // Cleanup is optional.
+            }
+        }
+    }
+
+    // A failed download may leave an empty directory. Never replace or write into it.
+    static boolean occupied(File file) {
+        if (Files.isSymbolicLink(file.toPath())) return true;
+        if (!file.exists()) return false;
+        String[] entries = file.list();
+        return entries == null || entries.length != 0;
     }
 
     private static FileChannel lease(File folder) throws IOException {
@@ -381,19 +410,36 @@ public final class PackStore {
             return existing == null ? new Snapshot() : existing;
         }
         private void commit(boolean restore) throws IOException {
-            synchronized (PackStore.this) {
+            synchronized (LIBRARY) {
                 require(!incoming.isEmpty() && work.isDirectory());
-                Snapshot combined = base(restore);
-                final Set<String> updates = incoming.sizes().keySet();
-                combined.parts.keySet().removeIf(path -> updates.contains(key(path)));
-                combined.parts.putAll(incoming.parts);
-                combined.limits();
+                try (FileChannel channel = lease(dir); FileLock ignored = channel.lock()) {
+                    Snapshot combined = base(restore);
+                    final Set<String> updates = incoming.sizes().keySet();
+                    combined.parts.keySet().removeIf(path -> updates.contains(key(path)));
+                    combined.parts.putAll(incoming.parts);
+                    combined.limits();
+                    move(combined);
+                    collect(combined);
+                }
+            }
+        }
+        // On failure only take back parts that were not there before. A damaged library
+        // keeps everything it had.
+        private void move(Snapshot combined) throws IOException {
+            List<File> added = new ArrayList<>();
+            boolean saved = false;
+            try {
                 for (Part p : incoming.parts.values()) {
-                    Files.move(p.file.toPath(), new File(dir, p.hash).toPath(),
+                    File target = new File(dir, p.hash);
+                    boolean known = Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS);
+                    Files.move(p.file.toPath(), target.toPath(),
                             StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    if (!known) added.add(target);
                 }
                 save(combined);
-                collect(combined);
+                saved = true;
+            } finally {
+                if (!saved) for (File f : added) f.delete();
             }
         }
         @Override public void close() {
@@ -473,7 +519,8 @@ public final class PackStore {
                 groups.put(group, new ArrayList<>());
             }
             groups.get(group).add(leaf(path));
-            if (path.endsWith(".json") || path.endsWith("/.config") || path.endsWith("/config.xml"))
+            // Same limits as in the patch and the exporters. LanguagePackPolicy.declared bounds what it reads of a .config.
+            if (path.endsWith(".json") || path.endsWith("/config.xml"))
                 require(entry.getSize() <= 65536);
         }
         Map<String, LanguagePackPolicy.BinaryCheck> probes = new HashMap<>();

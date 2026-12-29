@@ -97,9 +97,10 @@ public final class LanguagePackPolicy {
 
     public static boolean declared(String path, InputStream config) throws IOException {
         if (!companion(path)) return false;
-        byte[] bytes = config.readNBytes(65537);
-        if (bytes.length > 65536) return false;
-        String text = new String(bytes, StandardCharsets.UTF_8);
+        byte[] bytes = new byte[65537];
+        int size = fill(config, bytes);
+        if (size > 65536) return false;
+        String text = new String(bytes, 0, size, StandardCharsets.UTF_8);
         Matcher references = FILE_REFERENCE.matcher(text);
         while (references.find()) {
             String value = references.group(1);
@@ -117,6 +118,13 @@ public final class LanguagePackPolicy {
         // Retain the legacy bare-token format for simple extensionless names only.
         return PLAIN.matcher(path).matches() && Pattern.compile(
                 "(?:^|[\\s\"'=,:\\[])" + Pattern.quote(path) + "(?=$|[\\s\"',;\\]}])").matcher(text).find();
+    }
+
+    /** InputStream.readNBytes, which Android has only from 13 on. The Galaxy exporter runs from 8. */
+    public static int fill(InputStream input, byte[] buffer) throws IOException {
+        int count = 0;
+        for (int n; count < buffer.length && (n = input.read(buffer, count, buffer.length - count)) != -1;) count += n;
+        return count;
     }
 
     public static boolean blockedHeader(byte[] bytes, int length) {

@@ -1,5 +1,6 @@
 package org.ungoogled.patches.samsungkeyboard.sboard
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
@@ -9,9 +10,11 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction20t
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
@@ -253,6 +256,37 @@ val noContactsAccessPatch = resourcePatch(
     }
 }
 
+/** Every register [instruction] names, with the second half of wide values taken for granted (too many is safe here). */
+private fun registersOf(instruction: Instruction): Set<Int> = buildSet {
+    fun add(register: Int) { this.add(register); this.add(register + 1) }
+    if (instruction is OneRegisterInstruction) add(instruction.registerA)
+    if (instruction is TwoRegisterInstruction) add(instruction.registerB)
+    if (instruction is ThreeRegisterInstruction) add(instruction.registerC)
+    addAll(instruction.argumentRegisters())
+}
+
+/**
+ * The register to read a method's (this, int) parameter from at its returns: p1 while nothing writes it, else a copy
+ * made at the start in a register no instruction names. Without one it stays p1 and the log says so.
+ */
+internal fun MutableMethod.keepIntParameter(): String {
+    val code = instructions()
+    val p1 = implementation!!.registerCount - 1
+    val reused = code.any {
+        it.opcode.setsRegister() && it is OneRegisterInstruction &&
+            (it.registerA == p1 || it.opcode.setsWideRegister() && it.registerA + 1 == p1)
+    }
+    if (!reused) return "p1"
+    val used = code.flatMap(::registersOf).toSet()
+    val free = (0 until minOf(p1 - 1, 16)).firstOrNull { it !in used }
+    if (free == null) {
+        sboardLog.warning("$definingClass->$name reuses its size type and has no free register")
+        return "p1"
+    }
+    addInstructions(0, "move/from16 v$free, p1")
+    return "v$free"
+}
+
 /** Every keyboard size table is checked by name as it is built; the same class answers "table for size type N". */
 private const val SIZE_TABLE_NAME = "NORMAL_HEIGHT"
 
@@ -276,7 +310,8 @@ val biggerSizeRangePatch = bytecodePatch(
         }
         val getter = getters.singleOrNull() ?: throw PatchException("[HB-FT-009] size table getter not found (${getters.size} in $tableClasses)")
         mutable(getter).apply {
-            val type = "p1"
+            // R8 may reuse p1 before a return. Keep the type in a register the method never names, if there is one.
+            val type = keepIntParameter()
             val instructions = implementation!!.instructions
             val returns = instructions.indices.filter { instructions[it].opcode == Opcode.RETURN_OBJECT }
             for (index in returns.reversed()) {

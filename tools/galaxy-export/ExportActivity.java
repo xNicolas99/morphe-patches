@@ -26,7 +26,9 @@ public final class ExportActivity extends Activity {
     private LinearLayout body;
     private TextView status, details;
     private Button action;
-    private Factory found;
+    // Set on the worker, so a save queued behind a new scan after a rotation finds it.
+    private volatile Factory found;
+    private boolean saving;
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private TextView text(String value, int size, int color, int margin) {
@@ -138,18 +140,18 @@ public final class ExportActivity extends Activity {
             }
             StringBuilder packages = new StringBuilder();
             Factory result = search(report, packages);
+            found = result;
             runOnUiThread(() -> {
-                found = result;
-                status.setText(result == null ? "Kein exportierbares Modell" : "Werksdateien gefunden");
+                if (!saving) status.setText(result == null ? "Kein exportierbares Modell" : "Werksdateien gefunden");
                 inventory.setText(result == null ? report.inventory() : report.summary());
                 inventory.setVisibility(inventory.length() == 0 ? TextView.GONE : TextView.VISIBLE);
-                details.setText(packages.toString().trim());
+                if (!saving) details.setText(packages.toString().trim());
                 paths.setText((result == null ? report.summary() + "\n\n" : "") + report.details());
                 toggle.setVisibility(Button.VISIBLE);
                 hint.setText(result == null ?
                         "Die Liste zeigt Dateinamen aus den lesbaren Systemordnern. Nachgeladene Modelle können im geschützten App-Speicher liegen." :
                         "Speichere die ZIP lokal in Downloads und übertrage sie direkt auf dein Xiaomi.");
-                if (result != null) action.setVisibility(Button.VISIBLE);
+                if (result != null && !saving) action.setVisibility(Button.VISIBLE);
             });
         });
     }
@@ -157,6 +159,7 @@ public final class ExportActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request != 1 || result != RESULT_OK || data == null || data.getData() == null) return;
+        saving = true;
         action.setVisibility(Button.GONE);
         status.setText("Speichere …");
         worker.execute(() -> {
