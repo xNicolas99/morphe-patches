@@ -575,7 +575,7 @@ private val permissionScreenPatch = resourcePatch(
                 setAttribute("android:name", "org.ungoogled.lggallery.PermissionRequestActivity")
                 setAttribute("android:exported", "false")
                 setAttribute("android:excludeFromRecents", "true")
-                setAttribute("android:noHistory", "true")
+                // Not noHistory: Android would close it behind its own dialog, and the answer would never arrive.
                 setAttribute("android:theme", "@android:style/Theme.Translucent.NoTitleBar")
                 setAttribute("android:configChanges", "orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden")
             })

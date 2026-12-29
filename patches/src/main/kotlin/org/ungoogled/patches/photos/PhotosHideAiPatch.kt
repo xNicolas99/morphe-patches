@@ -21,6 +21,7 @@ import org.ungoogled.patches.gmail.single
 import org.ungoogled.patches.gmail.stringOrNull
 import org.ungoogled.patches.photos.PhotosConstants.COMPATIBILITY_PHOTOS
 import org.ungoogled.patches.photos.PhotosConstants.PHOTOS_EXTENSION
+import org.ungoogled.patches.shared.addInstructionsAtLabel
 
 /** Ask Photos (Gemini in Photos): the per-account store every entry point asks whether to show it. */
 private const val ASK_PHOTOS_AVAILABILITY = "Could not get availability of Ask Photos"
@@ -123,7 +124,7 @@ val photosHideAiPatch = bytecodePatch(
                 val list = (implementation!!.instructions[index] as OneRegisterInstruction).registerA
                 val scratch = if (list == 0) 1 else 0
                 if (list > 15) throw PatchException("Create tab tool row returns from v$list")
-                addInstructions(
+                addInstructionsAtLabel(
                     index,
                     """
                         const-string v$scratch, "$titles"

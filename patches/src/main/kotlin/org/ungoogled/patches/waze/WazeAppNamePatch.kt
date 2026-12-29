@@ -3,6 +3,8 @@ package org.ungoogled.patches.waze
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.stringOption
+import org.ungoogled.patches.shared.appNameText
+import org.ungoogled.patches.shared.isAppName
 import org.ungoogled.patches.waze.WazeConstants.COMPATIBILITY_WAZE
 import org.w3c.dom.Element
 
@@ -30,7 +32,7 @@ val wazeChangeAppNamePatch = resourcePatch(
         title = "App name",
         description = "Shown on the home screen and Android Auto.",
         required = true,
-    )
+    ) { isAppName(it) }
 
     execute {
         var relabeled = 0
@@ -51,7 +53,7 @@ val wazeChangeAppNamePatch = resourcePatch(
             resources.appendChild(
                 strings.createElement("string").apply {
                     setAttribute("name", "dewaze_app_name")
-                    textContent = appName.value!!
+                    textContent = appNameText(appName.value!!)
                 },
             )
         }

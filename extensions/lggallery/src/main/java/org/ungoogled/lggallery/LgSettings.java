@@ -28,7 +28,11 @@ public final class LgSettings {
 
     public static boolean putInt(ContentResolver resolver, String key, int value) {
         try {
-            return Settings.System.putInt(resolver, key, value);
+            boolean written = Settings.System.putInt(resolver, key, value);
+            // The value kept from before the app could write settings is out of date now.
+            SharedPreferences prefs = written ? local() : null;
+            if (prefs != null && prefs.contains(key)) prefs.edit().remove(key).apply();
+            return written;
         } catch (SecurityException | IllegalArgumentException e) {
             SharedPreferences prefs = local();
             if (prefs == null) return false;

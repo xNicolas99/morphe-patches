@@ -1,7 +1,9 @@
 package org.ungoogled.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Application;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -9,7 +11,10 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -21,7 +26,10 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.widget.Toast;
 
+import java.lang.ref.WeakReference;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -38,7 +46,8 @@ import java.util.Map;
  * so the pins need not wait for Waze's next minute. Off until switched on in Waze
  * Features. Waze has to be signed in and open -- in the background is enough -- with a GPS fix of its
  * own. Which kinds show is chosen in Waze alert types, police alone to begin with; the list is dropped
- * three minutes after the last word from Waze. An alert is "ahead" by the speed cameras' test: on the
+ * three minutes after the last word from Waze. Only a Waze signed with the same key as this Maps, or allowed by
+ * hand in "Waze now", is listened to and started (see trusted). An alert is "ahead" by the speed cameras' test: on the
  * line you are driving along, within the distance Waze itself would warn at.
  */
 public final class WazeAlerts {
@@ -65,6 +74,12 @@ public final class WazeAlerts {
     private static final String WAZE = "com.waze", WAZE_SERVICE = "com.waze.AIDLService";
     /** The package the last alerts came from: Waze, whatever it is called. */
     private static final String KEY_FROM = "waze_alerts_from";
+    /** + package: the signing certificates of a Waze signed with another key, as they were when it was allowed. */
+    private static final String KEY_ALLOWED = "waze_alerts_allowed:";
+    /** "package|when it was installed" of the Waze that proved its name; a bare name is not enough from then on. */
+    private static final String KEY_PROVED = "waze_alerts_proved";
+    /** The extra by which each side shows who it is: a PendingIntent, whose maker Android itself names. */
+    private static final String EXTRA_PROOF = "proof";
 
     /** The kinds Waze alert types offers; Waze's own alert types (AlerterType numbers) are grouped into them. */
     static final int POLICE = 0, CRASH = 1, HAZARD = 2, JAM = 3, CLOSURE = 4, CAMERA = 5, OTHER = 6;
@@ -121,6 +136,9 @@ public final class WazeAlerts {
     private static boolean navigating, listening, tracking, registered;
     private static Context host;
     private static int resumed;
+    private static WeakReference<Activity> front = new WeakReference<>(null);
+    /** A Waze that is not signed like this Maps and not allowed yet, or null: "Waze now" offers to allow it. */
+    private static volatile String waiting;
 
     /** Waze's AlerterType number to one of the kinds above. */
     static int kind(int type) {
@@ -252,8 +270,8 @@ public final class WazeAlerts {
                     @Override public void onServiceConnected(ComponentName n, IBinder b) {
                         android.util.Log.i("UA", "waze alerts: Waze started");
                         // Waze's bridge is up with its process; its engine follows. Ask now and once it is online.
-                        MAIN.postDelayed(WazeAlerts::ask, 2_000L);
-                        MAIN.postDelayed(WazeAlerts::ask, 20_000L);
+                        MAIN.postDelayed(WazeAlerts::request, 2_000L);
+                        MAIN.postDelayed(WazeAlerts::request, 20_000L);
                     }
                     @Override public void onServiceDisconnected(ComponentName n) {
                         android.util.Log.i("UA", "waze alerts: Waze closed");
@@ -264,9 +282,18 @@ public final class WazeAlerts {
                     android.util.Log.i("UA", "waze alerts: no Waze to start");
                     return;
                 }
+                if (!trusted(c, service.getPackageName())) {
+                    waiting = service.getPackageName();
+                    android.util.Log.i("UA", "waze alerts: " + waiting + " is signed with another key and not allowed yet");
+                    return;
+                }
                 int flags = Context.BIND_AUTO_CREATE;
                 if (Build.VERSION.SDK_INT >= 30) flags |= Context.BIND_INCLUDE_CAPABILITIES;
-                Intent i = new Intent(ACTION_WAKE).setComponent(service).putExtra("from", c.getPackageName());
+                Intent i = new Intent(ACTION_WAKE).setComponent(service).putExtra("from", c.getPackageName())
+                        .putExtra(EXTRA_PROOF, PendingIntent.getBroadcast(c, 0,
+                                new Intent("org.ungoogled.waze.PROOF").setPackage(c.getPackageName()), PendingIntent.FLAG_IMMUTABLE));
+                // Android asks a service once per kind of intent: another app's bind must not have used up this one.
+                i.setIdentifier(java.util.UUID.randomUUID().toString());
                 if (c.bindService(i, conn, flags)) {
                     android.util.Log.i("UA", "waze alerts: starting " + service.getPackageName());
                     waze = conn;
@@ -290,33 +317,125 @@ public final class WazeAlerts {
     /**
      * Waze's wake-up service under whatever package name Waze has: the one answering ACTION_WAKE; else (a Waze
      * patched before that, or a root mount install, whose stock manifest has no such filter) AIDLService in the
-     * package the last alerts came from, or in Waze's own package. Null when none is installed (or visible).
+     * package the last alerts came from, or in Waze's own package. One that is trusted comes first; the caller
+     * checks. Null when none is installed (or visible).
      */
     static ComponentName wazeService(Context c) {
         PackageManager pm = c.getPackageManager();
+        List<ComponentName> found = new ArrayList<>();
         try {
             for (android.content.pm.ResolveInfo r : pm.queryIntentServices(new Intent(ACTION_WAKE), 0)) {
-                if (r.serviceInfo != null && r.serviceInfo.exported) return new ComponentName(r.serviceInfo.packageName, r.serviceInfo.name);
+                if (r.serviceInfo != null && r.serviceInfo.exported) found.add(new ComponentName(r.serviceInfo.packageName, r.serviceInfo.name));
             }
         } catch (Throwable ignored) {
         }
         for (String pkg : new String[] {prefs(c).getString(KEY_FROM, null), WAZE}) {
-            if (pkg == null || pkg.isEmpty()) continue;
-            try {
-                ComponentName n = new ComponentName(pkg, WAZE_SERVICE);
-                if (pm.getServiceInfo(n, 0).exported) return n;
-            } catch (Throwable ignored) {
-            }
+            if (hasWazeService(c, pkg)) found.add(new ComponentName(pkg, WAZE_SERVICE));
         }
-        return null;
+        for (ComponentName n : found) if (trusted(c, n.getPackageName())) return n;
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    private static boolean hasWazeService(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        try {
+            return c.getPackageManager().getServiceInfo(new ComponentName(pkg, WAZE_SERVICE), 0).exported;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** For Waze & external data source: why Start Waze with Maps can't be used now, or null. */
     static String startUnusable(Context c) {
         if (!Shapes.wazeAlertsPatched()) return "Needs Maps patched with Waze alerts";
         if (!enabled(c)) return "Turn on Alerts from Waze first";
-        if (wazeService(c) == null) return "Needs Waze patched with Share alerts with Maps";
+        ComponentName service = wazeService(c);
+        if (service == null) return "Needs Waze patched with Share alerts with Maps";
+        if (!trusted(c, service.getPackageName())) {
+            waiting = service.getPackageName();
+            return "Waze is signed with another key than Maps. Allow it in Waze now, below";
+        }
         return null;
+    }
+
+    // ---- which Waze to trust -----------------------------------------------------------
+
+    /** Signed with the key this Maps is signed with, or allowed by hand and still signed as it was then. */
+    static boolean trusted(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty() || pkg.equals(c.getPackageName())) return false;
+        if (c.getPackageManager().checkSignatures(c.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH) return true;
+        String then = prefs(c).getString(KEY_ALLOWED + pkg, null);
+        return then != null && !then.isEmpty() && then.equals(certificates(c, pkg));
+    }
+
+    /** After the question in "Waze now": [pkg], as it is signed now. */
+    static void allow(Context c, String pkg) {
+        prefs(c).edit().putString(KEY_ALLOWED + pkg, certificates(c, pkg)).commit();
+        waiting = null;
+        MAIN.post(() -> {
+            request();
+            wake();
+        });
+    }
+
+    /**
+     * The package a list came from, or null when it is not from a Waze to trust. A list with a proof counts by the
+     * proof's maker. One without is from a Waze patched before the proof, which can only name itself: taken while
+     * that Waze is installed and no Waze has proved its name yet.
+     */
+    @SuppressWarnings("deprecation")
+    private static String sender(Context c, Intent in) {
+        Object proof = in.getParcelableExtra(EXTRA_PROOF);
+        if (proof instanceof PendingIntent) {
+            String pkg = ((PendingIntent) proof).getCreatorPackage();
+            if (!trusted(c, pkg)) {
+                if (hasWazeService(c, pkg)) waiting = pkg;
+                return null;
+            }
+            String proved = pkg + "|" + installed(c, pkg);
+            if (!proved.equals(prefs(c).getString(KEY_PROVED, null))) prefs(c).edit().putString(KEY_PROVED, proved).apply();
+            return pkg;
+        }
+        String pkg = in.getStringExtra("from");
+        if (!hasWazeService(c, pkg)) return null;
+        String proved = prefs(c).getString(KEY_PROVED, null);
+        int bar = proved == null ? -1 : proved.lastIndexOf('|');
+        if (bar > 0) {
+            String before = proved.substring(0, bar);
+            // Uninstalled, or an older one installed since: names count again.
+            if (proved.equals(before + "|" + installed(c, before))) return null;
+        }
+        return pkg;
+    }
+
+    private static long installed(Context c, String pkg) {
+        try {
+            return c.getPackageManager().getPackageInfo(pkg, 0).firstInstallTime;
+        } catch (PackageManager.NameNotFoundException e) {
+            return -1;
+        }
+    }
+
+    /** SHA-256 of each signing certificate, or "" when the package is not installed or not visible. */
+    private static String certificates(Context c, String pkg) {
+        try {
+            PackageInfo info = c.getPackageManager().getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+            SigningInfo signing = info.signingInfo;
+            Signature[] signers = signing == null ? null : signing.getApkContentsSigners();
+            if (signers == null || signers.length == 0) return "";
+            String[] out = new String[signers.length];
+            for (int i = 0; i < signers.length; i++) {
+                StringBuilder hex = new StringBuilder();
+                for (byte b : MessageDigest.getInstance("SHA-256").digest(signers[i].toByteArray())) {
+                    hex.append(Character.forDigit(b >> 4 & 15, 16)).append(Character.forDigit(b & 15, 16));
+                }
+                out[i] = hex.toString();
+            }
+            Arrays.sort(out);
+            return String.join(",", out);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     // ---- the list from Waze ------------------------------------------------------------
@@ -331,7 +450,7 @@ public final class WazeAlerts {
                 else app.registerReceiver(RECEIVER, f);
                 host = app;
                 registered = true;
-                ask();
+                request();
             } else {
                 if (host != null) host.unregisterReceiver(RECEIVER);
                 host = null;
@@ -358,6 +477,12 @@ public final class WazeAlerts {
     /** Main thread: the whole list Waze is tracking now, in place of the last one. */
     private static void received(Intent in) {
         if (!ON) return;
+        Context c = host;
+        String from = c == null ? null : sender(c, in);
+        if (from == null) {
+            android.util.Log.i("UA", "waze alerts: a list not from a Waze to trust, dropped");
+            return;
+        }
         int[] type = in.getIntArrayExtra("type"), lat = in.getIntArrayExtra("lat"), lng = in.getIntArrayExtra("lng");
         int[] trigger = in.getIntArrayExtra("trigger");
         String[] id = in.getStringArrayExtra("id"), title = in.getStringArrayExtra("title");
@@ -373,11 +498,8 @@ public final class WazeAlerts {
         alerts = Collections.unmodifiableList(out);
         receivedAt = SystemClock.elapsedRealtime();
         receivedCount = out.size();
-        String from = in.getStringExtra("from");
         android.util.Log.i("UA", "waze alerts: " + out.size() + " from " + from);
-        if (from != null && host != null && !from.equals(prefs(host).getString(KEY_FROM, null))) {
-            prefs(host).edit().putString(KEY_FROM, from).apply();
-        }
+        if (!from.equals(prefs(c).getString(KEY_FROM, null))) prefs(c).edit().putString(KEY_FROM, from).apply();
         MAIN.removeCallbacks(EXPIRE);
         if (!out.isEmpty()) MAIN.postDelayed(EXPIRE, STALE_MS + 1000L);
         if (MAP) SavedOnMap.refresh();
@@ -386,8 +508,30 @@ public final class WazeAlerts {
         if (l != null && SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos() < 15_000_000_000L) alert(l);
     }
 
-    /** Asks Waze's bridge for its list now; it answers only while Waze runs. Main thread. */
+    /** The tap on "Waze now": a Waze waiting to be allowed is asked about, any other for its list. Main thread. */
     static void ask() {
+        String pkg = waiting;
+        Activity a = front.get();
+        if (pkg != null && a != null && !a.isFinishing() && !trusted(a, pkg)) {
+            String label = pkg;
+            try {
+                PackageManager pm = a.getPackageManager();
+                label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)) + " (" + pkg + ")";
+            } catch (PackageManager.NameNotFoundException ignored) {
+            }
+            new AlertDialog.Builder(a)
+                    .setTitle("Allow this Waze?")
+                    .setMessage(label + " is signed with another key than Maps. Its alerts are shown, and Maps can start it, "
+                            + "once you allow it. Allow it only if this is your Waze.")
+                    .setPositiveButton("Allow", (d, w) -> allow(a.getApplicationContext(), pkg))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }
+        request();
+    }
+
+    /** Asks Waze's bridge for its list now; it answers only while Waze runs. Main thread. */
+    private static void request() {
         Context c = host;
         if (c == null || !ON) return;
         try {
@@ -403,7 +547,13 @@ public final class WazeAlerts {
     static String status() {
         if (!ON) return "Off";
         long at = receivedAt;
-        if (at == 0) return "Nothing from Waze yet. Waze sends its alerts while it is open; tap to ask again";
+        if (waiting != null && (at == 0 || SystemClock.elapsedRealtime() - at > STALE_MS)) {
+            return waiting + " is signed with another key than Maps. Tap to allow its alerts";
+        }
+        if (at == 0) {
+            return "Nothing from Waze yet. Waze sends its alerts while it is open; tap to ask again. "
+                    + "If nothing comes, look in Waze's Customization for a Maps to allow";
+        }
         int n = receivedCount, shown = 0;
         for (Alert a : alerts) if ((KINDS & (1 << a.kind)) != 0) shown++;
         String count = n == 1 ? "1 alert" : n + " alerts";
@@ -630,9 +780,10 @@ public final class WazeAlerts {
     private static final class Lifecycle implements Application.ActivityLifecycleCallbacks {
         @Override public void onActivityResumed(Activity a) {
             resumed++;
+            front = new WeakReference<>(a);
             listen();
             // Back on screen with nothing recent from Waze: ask, rather than wait for its next minute.
-            if (registered && SystemClock.elapsedRealtime() - receivedAt > ASK_AFTER_MS) ask();
+            if (registered && SystemClock.elapsedRealtime() - receivedAt > ASK_AFTER_MS) request();
         }
         @Override public void onActivityPaused(Activity a) { resumed = Math.max(0, resumed - 1); listen(); }
         @Override public void onActivityCreated(Activity a, Bundle b) {}

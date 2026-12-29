@@ -56,6 +56,8 @@ public final class ZoneBar {
     private static final int AVERAGE_SPEED_CAMERA = 7, WITHIN = 1;
     /** A zone with no word from Waze for this long is over. */
     private static final long STALE_MS = 90_000L;
+    /** More metres left than before, beyond what a rough position gives: the next zone. */
+    private static final int NEXT_ZONE_M = 100;
     private static final int GREEN = 0xFF2EB85C, ORANGE = 0xFFFF9800, RED = 0xFFE53935, BLUE = 0xFF2F80ED;
     private static final Pattern MAX_SPEED = Pattern.compile("maxSpeedRoad=(-?\\d+)");
     private static final Pattern UNITS = Pattern.compile("units=([^,]*)");
@@ -99,7 +101,7 @@ public final class ZoneBar {
             int p = (Integer) call(update, "getPercent"), l = (Integer) call(update, "getLeftDistance");
             long now = now();
             if (inZone && byInsights) return;
-            if (!inZone) {
+            if (!inZone || another(l)) {
                 start(l, p > 0 && p < 100 ? Math.round(l / (1f - p / 100f)) : l, now);
                 byInsights = false;
             }
@@ -146,7 +148,7 @@ public final class ZoneBar {
             }
             if (inZone && !byInsights) return;
             long now = now();
-            if (!inZone) {
+            if (!inZone || another(remaining)) {
                 start(remaining, remaining, now);
                 byInsights = true;
             }
@@ -186,6 +188,11 @@ public final class ZoneBar {
 
     private static long now() {
         return virtualNow >= 0 ? virtualNow : SystemClock.elapsedRealtime();
+    }
+
+    /** The way left only shrinks within a zone: well above the last one, it is the next zone's, right after this one. */
+    private static boolean another(int leftNow) {
+        return leftNow - left > NEXT_ZONE_M;
     }
 
     private static void start(int left0, int length0, long now) {

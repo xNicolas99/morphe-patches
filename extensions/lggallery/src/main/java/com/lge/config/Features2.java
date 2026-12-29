@@ -6,6 +6,6 @@ public class Features2 {
         return java.util.Optional.empty();
     }
     public static java.util.Optional lge_display_type() {
-        return null;
+        return java.util.Optional.empty();
     }
 }

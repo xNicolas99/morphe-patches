@@ -13,6 +13,8 @@ public class PermissionRequestActivity extends Activity {
     private static final String EXTRA_PERMISSIONS = "org.ungoogled.lggallery.permissions";
     private static final String EXTRA_TARGET = "org.ungoogled.lggallery.target";
 
+    private boolean recreated;
+
     /** Closes [activity] and asks for [permissions] in its place. */
     public static void start(Activity activity, String[] permissions) {
         Intent intent = new Intent(activity, PermissionRequestActivity.class)
@@ -26,13 +28,30 @@ public class PermissionRequestActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (savedInstanceState != null) return;
+        // Created again while Android's dialog is open: its answer still comes here.
+        recreated = savedInstanceState != null;
+        if (recreated) return;
         String[] permissions = getIntent().getStringArrayExtra(EXTRA_PERMISSIONS);
         if (permissions == null || permissions.length == 0) {
             done(true);
             return;
         }
         requestPermissions(permissions, 1);
+    }
+
+    /** Created again with no dialog in front and no answer: asks once more, so this invisible screen never just stays. */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus || !recreated || isFinishing()) return;
+        recreated = false;
+        String[] permissions = getIntent().getStringArrayExtra(EXTRA_PERMISSIONS);
+        boolean granted = true;
+        if (permissions != null) {
+            for (String p : permissions) granted &= checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
+        }
+        if (granted) done(true);
+        else requestPermissions(permissions, 1);
     }
 
     @Override
@@ -42,8 +61,9 @@ public class PermissionRequestActivity extends Activity {
         done(granted);
     }
 
+    @SuppressWarnings("deprecation") // the call with a class is Android 13's; LG Gallery runs from Android 11
     private void done(boolean granted) {
-        Intent target = getIntent().getParcelableExtra(EXTRA_TARGET, Intent.class);
+        Intent target = getIntent().getParcelableExtra(EXTRA_TARGET);
         if (granted && target != null) {
             target.removeFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(target);

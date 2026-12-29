@@ -143,7 +143,7 @@ public final class RedMagic {
                 try {
                     return ((android.content.pm.PackageManager) receiver).getPackageInfo((String) args[0], (Integer) args[1]);
                 } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-                    throw new RuntimeException(e);
+                    throw RedMagic.<RuntimeException>sneaky(e);
                 }
             case "Landroid/content/pm/PackageManager;->queryIntentServicesAsUser(Landroid/content/Intent;II)Ljava/util/List;":
                 return ((android.content.pm.PackageManager) receiver).queryIntentServices((android.content.Intent) args[0], (Integer) args[1]);
@@ -198,11 +198,14 @@ public final class RedMagic {
         return null;
     }
 
+    /** What the member itself threw, checked ones too: the app catches those (NameNotFoundException) itself. */
     private static RuntimeException rethrow(InvocationTargetException e) {
-        Throwable cause = e.getCause();
-        if (cause instanceof RuntimeException) return (RuntimeException) cause;
-        if (cause instanceof Error) throw (Error) cause;
-        return new RuntimeException(cause);
+        return RedMagic.<RuntimeException>sneaky(e.getCause());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> RuntimeException sneaky(Throwable t) throws T {
+        throw (T) t;
     }
 
     public static Object call(Object receiver, String key, Object[] args) {

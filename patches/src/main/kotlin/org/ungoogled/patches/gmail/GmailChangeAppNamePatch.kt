@@ -28,6 +28,8 @@ val gmailChangeAppNamePatch = resourcePatch(
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_GMAIL)
+    // This patch rewrites strings.xml.
+    dependsOn(gmailMenuShortcutPatch)
 
     val appName = stringOption(
         key = "appName",

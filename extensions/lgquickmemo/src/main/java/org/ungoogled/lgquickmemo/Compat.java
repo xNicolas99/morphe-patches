@@ -23,6 +23,10 @@ public final class Compat {
      * once an app targets Android 11, which QuickMemo+ does; LG's ROM answered the phone's screen. So does this.
      */
     public static Display getDisplay(Context context) {
+        // Not public before Android 11.
+        if (android.os.Build.VERSION.SDK_INT < 30) {
+            return context.getSystemService(android.view.WindowManager.class).getDefaultDisplay();
+        }
         try {
             return context.getDisplay();
         } catch (UnsupportedOperationException e) {

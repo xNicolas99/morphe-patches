@@ -1,7 +1,10 @@
 package org.ungoogled.patches.sonyalbum.misc
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
@@ -77,17 +80,20 @@ private val offlinePatch = bytecodePatch(
         val moveResult = instructions[tokenIndex + 1]
         if (moveResult.opcode != Opcode.MOVE_RESULT_OBJECT) throw PatchException("getToken: no move-result after the token lookup")
         val r = (moveResult as OneRegisterInstruction).registerA
+        // The question takes the lookup's own place, so a branch to the lookup (no stored token) asks it too.
+        val lookup = instructions[tokenIndex]
+        getToken.replaceInstruction(tokenIndex, "invoke-static { }, $FACEBOOK_SDK->isInitialized()Z")
+        getToken.addInstructions(tokenIndex + 1, listOf(lookup))
         getToken.addInstructionsWithLabels(
-            tokenIndex,
+            tokenIndex + 1,
             """
-                invoke-static { }, $FACEBOOK_SDK->isInitialized()Z
                 move-result v$r
                 if-nez v$r, :sdk
                 const/4 v$r, 0x0
                 goto :after
             """,
-            ExternalLabel("sdk", instructions[tokenIndex]),
-            ExternalLabel("after", instructions[tokenIndex + 2]),
+            ExternalLabel("sdk", getToken.getInstruction(tokenIndex + 1)),
+            ExternalLabel("after", getToken.getInstruction(tokenIndex + 3)),
         )
 
         // Nothing else in Album starts the SDK (measured against 9.9.A.0.20).
